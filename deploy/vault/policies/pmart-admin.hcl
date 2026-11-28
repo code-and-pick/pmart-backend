@@ -28,6 +28,13 @@ path "sys/mounts/config" {
 path "config/*" {
   capabilities = ["create", "read", "update", "patch", "delete", "list"]
 }
+# config-server Vault-only 시험(2026-11-29 사용자 결정 — Eum 구조, 일반 설정까지 Vault): KV v2 appconfig/ 만들기·쓰기
+path "sys/mounts/appconfig" {
+  capabilities = ["create", "read", "update"]
+}
+path "appconfig/*" {
+  capabilities = ["create", "read", "update", "patch", "delete", "list"]
+}
 # config-server AppRole secret-id 발급(배포 때)
 path "auth/approle/role/config-server/secret-id" {
   capabilities = ["update"]
