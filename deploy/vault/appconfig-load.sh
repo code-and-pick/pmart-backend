@@ -35,5 +35,19 @@ for f in "$dir"/*.json; do
   dc exec -T -e VAULT_TOKEN vault vault kv put -mount=appconfig "$p" - < "$f" >/dev/null
   ok=$((ok + 1))
 done
+# 확인: 경로마다 Vault 에서 다시 읽어 묶음 파일과 JSON 이 똑같은지(키·값·형). 값은 내지 않고 다른 경로 이름만
+PY="$(command -v python || command -v python3 || command -v py)" || { echo "python 이 없어 확인 단계를 건너뜀" >&2; PY=""; }
+bad=0
+if [ -n "$PY" ]; then
+  for f in "$dir"/*.json; do
+    p="$(basename "$f" .json)"
+    if ! dc exec -T -e VAULT_TOKEN vault vault kv get -mount=appconfig -format=json "$p" </dev/null \
+        | "$PY" -X utf8 -c 'import json,sys; got=json.load(sys.stdin)["data"]["data"]; want=json.load(open(sys.argv[1],encoding="utf-8")); sys.exit(0 if got==want else 1)' "$(cygpath -w "$f" 2>/dev/null || echo "$f")"; then
+      echo "[appconfig] 다름: $p" >&2; bad=$((bad + 1))
+    fi
+  done
+  echo "[appconfig] 확인: $((n - bad))/$n 경로가 묶음과 같음"
+fi
 unset VAULT_TOKEN
 echo "[appconfig] $ok/$n 경로 넣음 — 묶음 폴더는 지우세요(비밀 포함): rm -rf \"$dir\""
+[ "$bad" -eq 0 ]
