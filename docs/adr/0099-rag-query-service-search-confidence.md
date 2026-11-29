@@ -27,3 +27,8 @@
 ## ③ 답 생성 (2026-11-29 사용자 "추천안") — 코드만, LAN 꺼 둠
 - 벡터까지 간 질문(HYBRID)만, rag-query 안에서 Ollama `qwen3:4b`(옛 RAG 설정값), 실패·25초 초과면 근거만. 계약 0.3.0 `answer`, 설정 `pmart.rag-query.generation`.
 - LAN 확인에서 3/3 시간 초과 → `enabled: false`(pmart-config `79c6152`). 지시문·응답 형식을 다시 정하고 평가셋으로 답 품질·시간을 잰 뒤 켠다.
+
+### 2026-11-29 밤 — 직원 범위만 켬 (사용자 "추천대로")
+- 옛 직원 RAG 지시문·응답 형식(`format: json`, answer·usedIds·grounded) + 검사(근거 없음·인용 없음·근거에 없는 숫자·질문 되풀이면 답 없음). 계약 0.3.1.
+- **고객 범위는 생성하지 않는다**(코드 — 측정에서 18건 중 2건 틀림, 지시문도 직원용). LAN `enabled: true`(pmart-config `902d253`).
+- 남은 위험: 직원 답 24건 중 1건쯤 틀림(근거를 함께 보여 줘야 한다). 측정 `docs/rag/verification/2026-11-29/answer-generation/`.
