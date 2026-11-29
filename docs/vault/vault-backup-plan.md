@@ -47,7 +47,8 @@
 
 **언제 올리나**: Vault 의 비밀·정책을 바꾼 뒤.
 
-## 복원 순서 (아직 시험하지 않음)
+## 복원 순서 (2026-11-29 실제 LAN Vault 에서 한 번 성공 — 삭제 뒤 드라이브 링크 스냅샷으로)
+명령: `python deploy/vault/restore_snapshot.py https://192.168.0.34:8200 deploy/lan/tls/pmart-lan-root-ca.crt @deploy/lan/.secrets/vault-snapshot-url` (링크 저장은 `vault-remote.sh snapshot-url-save`) → `vault-remote.sh restart`(자동 unseal).
 1. 새 Vault 를 띄운다.
 2. 임시 키로 init → 임시 키로 unseal(복원하면 버려진다).
 3. `vault operator raft snapshot restore -force <파일.snap>`
@@ -60,8 +61,8 @@
 - 15:13 스냅샷(`pmart-vault-20261129-151337.snap`)은 pc2 와 PC 1 `pmart-vault-backups` 에 있다. 드라이브에는 아직 올리지 않았다.
 
 ## 할 일 (순서)
-1. [ ] **복원 시험** — PC 1 임시 Vault 에 15:13 스냅샷(실제 Vault 는 건드리지 않음)
-2. [ ] 지금 스냅샷을 드라이브 비공개 폴더에 올리기(사용자, 웹)
+1. [x] **복원 시험** — PC 1 임시 Vault, 이어서 실제 LAN Vault 삭제·복원(2026-11-29 16:21 스냅샷, 293/293 같음)
+2. [ ] 드라이브에 올린 스냅샷의 **링크 공유 끄기**(시험 때 링크 공유로 올림) — 사용자
 3. [x] 자동화 여부 — **하지 않는다**(2026-11-29 사용자, 손으로)
 4. [ ] 로컬 정리(**지우기 전에 대상을 보여 주고 확인**)
    - PC 1 `deploy/lan/.secrets/appconfig-bundle`(평문 106개) — 복원 시험 뒤 다시 확인(전에 "남겨라")
