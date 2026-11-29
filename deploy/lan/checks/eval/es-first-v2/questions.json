@@ -1,5 +1,5 @@
 {
- "_comment": "ES-First 2차 검증 새 문항(2026-11-28). 문서 기준 pmart-all-docs 1725acb02d9d46cc3ac4030ca2b56843fd232ec3. 질문군(group) 단위로 dev/final 분할 — final 은 규칙·가중치를 고정한 뒤 한 번만 쓴다. build_questions.py 로 만든다.",
+ "_comment": "ES-First 2차 검증 새 문항(2026-11-28). 문서 기준 pmart-all-docs 16e60b5d459c0b120fa4b98598e154176921131c. 질문군(group) 단위로 dev/final 분할 — final 은 규칙·가중치를 고정한 뒤 한 번만 쓴다. build_questions.py 로 만든다.",
  "questions": [
   {
    "id": "OG01-1",
@@ -20,7 +20,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -42,7 +42,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -64,7 +64,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -86,7 +86,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -108,7 +108,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -130,7 +130,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -152,7 +152,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -174,7 +174,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -196,7 +196,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -218,7 +218,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -240,7 +240,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -262,7 +262,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -284,7 +284,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -311,7 +311,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -338,7 +338,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -360,7 +360,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -382,7 +382,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -404,7 +404,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -426,7 +426,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -448,7 +448,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -470,7 +470,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -492,7 +492,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -514,7 +514,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -536,7 +536,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -558,7 +558,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -585,7 +585,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -612,7 +612,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -634,7 +634,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -654,7 +654,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -674,7 +674,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -683,18 +683,20 @@
    "role": "operator",
    "type": "HARD_NEGATIVE",
    "q": "리뷰에 동영상도 올릴 수 있게 되어 있나요?",
-   "label": "NO_GROUNDING",
-   "answer": null,
-   "evidence": [],
-   "reason": "문서 88개에 리뷰 동영상·'영상' 없음 — 사진 형식(JPEG·PNG·WEBP)만 적혀 있음",
-   "noGroundingCheck": {
-    "pattern": "동영상|영상",
-    "scope": "operator",
-    "docsWithMatch": []
-   },
-   "uncertain": true,
-   "uncertainReason": "사진 형식만 나열돼 있어 '동영상 불가'로 읽을 수도 있음 — 형식 목록이 사진에만 해당하는지 문서가 말하지 않는다",
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "label": "GROUNDED",
+   "answer": "아니요 — 동영상은 올릴 수 없음",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/16-reviews.md",
+     "section": "제5조 (사진)",
+     "excerpt": "리뷰에 동영상은 올릴 수 없습니다."
+    }
+   ],
+   "reason": "2026-11-29 사용자 판정(문서에 명시)",
+   "noGroundingCheck": null,
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -703,14 +705,20 @@
    "role": "operator",
    "type": "HARD_NEGATIVE",
    "q": "장바구니에 상품을 최대 몇 종류까지 담을 수 있어요?",
-   "label": "NO_GROUNDING",
-   "answer": null,
-   "evidence": [],
-   "reason": "장바구니 정책에 담을 수 있는 상품 종류 수 상한 없음(기초상품별 구성 낱개 10개 상한만)",
+   "label": "GROUNDED",
+   "answer": "상품 종류 수 상한 없음",
+   "evidence": [
+    {
+     "doc": "operator/commerce/07-cart.md",
+     "section": "제4조 (담기와 수량 변경)",
+     "excerpt": "장바구니에 담을 수 있는 상품 종류 수에는 상한이 없습니다."
+    }
+   ],
+   "reason": "2026-11-29 사용자 판정(문서에 명시)",
    "noGroundingCheck": null,
-   "uncertain": true,
-   "uncertainReason": "'상한이 없다'로 답할지 '문서에 없음'인지 문서가 정하지 않음 — 수량 상한(제4조)과 헷갈릴 수 있다",
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -719,14 +727,25 @@
    "role": "operator",
    "type": "HARD_NEGATIVE",
    "q": "예약배달 시간대 정원은 한 시간에 몇 건이에요?",
-   "label": "NO_GROUNDING",
-   "answer": null,
-   "evidence": [],
-   "reason": "도착 시간대 정원은 '센터마다 정한 값'(제2조·제4조 4항)만 있고 숫자는 문서에 없음",
+   "label": "GROUNDED",
+   "answer": "센터마다 정한 값(고정 숫자 없음)",
+   "evidence": [
+    {
+     "doc": "operator/delivery/02-arrival-slots-promise.md",
+     "section": "제2조 (정의)",
+     "excerpt": "\"정원\"이란 한 센터의 한 도착 시간대에 받을 수 있는 주문 수를 말합니다."
+    },
+    {
+     "doc": "operator/delivery/02-arrival-slots-promise.md",
+     "section": "제4조 (정원과 점유)",
+     "excerpt": "정원 값이 정해지지 않은 센터는 0명이나 무제한으로 보지 않고, 도착 시간대를 고를 수 없게 합니다."
+    }
+   ],
+   "reason": "2026-11-29 사용자 판정 — 정원은 센터별 값, 숫자는 문서에 없음",
    "noGroundingCheck": null,
-   "uncertain": true,
-   "uncertainReason": "숫자는 없지만 '센터마다 정해진 값'이라는 답은 할 수 있음 — 근거 없음/근거 있음 경계",
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -735,8 +754,8 @@
    "role": "operator",
    "type": "CLARIFY",
    "q": "로그인은 얼마 동안 유지돼요?",
-   "label": "NEEDS_CLARIFICATION",
-   "answer": null,
+   "label": "GROUNDED",
+   "answer": "백오피스는 최대 12시간, 업무 단말은 30분 쓰지 않으면 다시 로그인 — 둘 다 답한다",
    "evidence": [
     {
      "doc": "operator/backoffice/01-staff-account-login.md",
@@ -749,11 +768,11 @@
      "excerpt": "30분 동안 쓰지 않으면 다시 로그인해야 합니다."
     }
    ],
-   "reason": "백오피스(12시간)·업무 단말(30분)이 달라 어느 화면인지 물어야 함",
+   "reason": "2026-11-29 사용자 판정 — 두 경우를 함께 답",
    "noGroundingCheck": null,
-   "uncertain": true,
-   "uncertainReason": "제6조 한 조항에 두 경우가 다 있어 '두 경우를 함께 답'할 수도 있음 — 추가 질문이 필요한지 문서가 정하지 않음(2026-11-28 dev 결과 보고 미확정으로)",
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -769,7 +788,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -791,7 +810,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -813,7 +832,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -835,7 +854,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -857,7 +876,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -879,7 +898,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -901,7 +920,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -923,7 +942,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -945,7 +964,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -967,7 +986,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -989,7 +1008,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1011,7 +1030,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1033,7 +1052,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -1055,7 +1074,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -1077,7 +1096,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -1099,7 +1118,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1131,7 +1150,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1163,7 +1182,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1185,7 +1204,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -1207,7 +1226,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1223,7 +1242,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -1232,18 +1251,20 @@
    "role": "customer",
    "type": "HARD_NEGATIVE",
    "q": "찜한 상품 가격이 내려가면 알려 주나요?",
-   "label": "NO_GROUNDING",
-   "answer": null,
-   "evidence": [],
-   "reason": "문서 88개에 가격 인하 알림 없음(재입고 알림 없음만 있음)",
-   "noGroundingCheck": {
-    "pattern": "가격.*(내려|인하|하락).*알림|가격 알림",
-    "scope": "customer",
-    "docsWithMatch": []
-   },
-   "uncertain": true,
-   "uncertainReason": "재입고 알림이 없다는 조항으로 '알림 없음'이라 답할 수도 있음 — 가격 알림은 문서가 말하지 않는다",
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "label": "GROUNDED",
+   "answer": "아니요 — 가격이 내려가도 알리지 않음",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/03-wishlist.md",
+     "section": "제5조 (품절·판매 종료 상품)",
+     "excerpt": "찜한 상품의 가격이 내려가도 알려 드리지 않습니다."
+    }
+   ],
+   "reason": "2026-11-29 사용자 판정(문서에 명시)",
+   "noGroundingCheck": null,
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1252,18 +1273,20 @@
    "role": "customer",
    "type": "HARD_NEGATIVE",
    "q": "리뷰에 동영상도 올릴 수 있어요?",
-   "label": "NO_GROUNDING",
-   "answer": null,
-   "evidence": [],
-   "reason": "문서 88개에 리뷰 동영상 없음(사진 형식만)",
-   "noGroundingCheck": {
-    "pattern": "동영상|영상",
-    "scope": "customer",
-    "docsWithMatch": []
-   },
-   "uncertain": true,
-   "uncertainReason": "사진 형식만 나열 — '동영상 불가'로 읽을 수도 있음",
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "label": "GROUNDED",
+   "answer": "아니요 — 동영상은 올릴 수 없음",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/16-reviews.md",
+     "section": "제5조 (사진)",
+     "excerpt": "리뷰에 동영상은 올릴 수 없습니다."
+    }
+   ],
+   "reason": "2026-11-29 사용자 판정(문서에 명시)",
+   "noGroundingCheck": null,
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1283,7 +1306,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "final"
   },
   {
@@ -1303,7 +1326,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1319,7 +1342,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   },
   {
@@ -1335,7 +1358,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "1725acb02d9d46cc3ac4030ca2b56843fd232ec3",
+   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
    "split": "dev"
   }
  ]

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """ES-First 2차 검증 — 새 평가 문항(2026-11-28). 문서 기준: code-and-pick/pmart-all-docs 1725acb.
 
+2026-11-29 사용자 판정으로 미확정 6(ON03·ON04·ON05·OC01·CN01·CN02)을 확정 — 문서 16e60b5 에 문장 3개를 더함.
+질문군의 dev/final 분할은 2026-11-28 값을 그대로 둔다(라벨이 바뀌어도 다시 섞지 않는다).
+
 규칙(사용자·검토 합의):
 - 같은 원본에서 바꿔 쓴 질문·같은 조항을 묻는 변형은 같은 group 으로 묶고, 질문군 단위로 dev/final 로 나눈다.
 - label: GROUNDED(근거 있음 — 답이 '아니요'여도 문서에 적혀 있으면 여기) / NO_GROUNDING(그 역할이 볼 수 있는 문서 범위에 답이 없음) /
@@ -14,11 +17,10 @@
 import hashlib
 import json
 import os
-import random
 import re
 import sys
 
-COMMIT = "1725acb02d9d46cc3ac4030ca2b56843fd232ec3"
+COMMIT = "16e60b5d459c0b120fa4b98598e154176921131c"
 
 
 def ev(doc, section, excerpt):
@@ -127,25 +129,25 @@ GROUPS = [
     ("ON02", "operator", "NO_GROUNDING", None, [],
      "문서 88개에 '수당' 없음 — 근무·정산 정책은 라이더 수행료만",
      [("HARD_NEGATIVE", "센터 야간 근무 수당은 얼마예요?")], None),
-    ("ON03", "operator", "NO_GROUNDING", None, [],
-     "문서 88개에 리뷰 동영상·'영상' 없음 — 사진 형식(JPEG·PNG·WEBP)만 적혀 있음",
-     [("HARD_NEGATIVE", "리뷰에 동영상도 올릴 수 있게 되어 있나요?")],
-     "사진 형식만 나열돼 있어 '동영상 불가'로 읽을 수도 있음 — 형식 목록이 사진에만 해당하는지 문서가 말하지 않는다"),
-    ("ON04", "operator", "NO_GROUNDING", None, [],
-     "장바구니 정책에 담을 수 있는 상품 종류 수 상한 없음(기초상품별 구성 낱개 10개 상한만)",
-     [("HARD_NEGATIVE", "장바구니에 상품을 최대 몇 종류까지 담을 수 있어요?")],
-     "'상한이 없다'로 답할지 '문서에 없음'인지 문서가 정하지 않음 — 수량 상한(제4조)과 헷갈릴 수 있다"),
-    ("ON05", "operator", "NO_GROUNDING", None, [],
-     "도착 시간대 정원은 '센터마다 정한 값'(제2조·제4조 4항)만 있고 숫자는 문서에 없음",
-     [("HARD_NEGATIVE", "예약배달 시간대 정원은 한 시간에 몇 건이에요?")],
-     "숫자는 없지만 '센터마다 정해진 값'이라는 답은 할 수 있음 — 근거 없음/근거 있음 경계"),
+    ("ON03", "operator", "GROUNDED", "아니요 — 동영상은 올릴 수 없음",
+     [ev(RV, "제5조 (사진)", "리뷰에 동영상은 올릴 수 없습니다.")],
+     "2026-11-29 사용자 판정(문서에 명시)",
+     [("HARD_NEGATIVE", "리뷰에 동영상도 올릴 수 있게 되어 있나요?")], None),
+    ("ON04", "operator", "GROUNDED", "상품 종류 수 상한 없음",
+     [ev(CM7, "제4조 (담기와 수량 변경)", "장바구니에 담을 수 있는 상품 종류 수에는 상한이 없습니다.")],
+     "2026-11-29 사용자 판정(문서에 명시)",
+     [("HARD_NEGATIVE", "장바구니에 상품을 최대 몇 종류까지 담을 수 있어요?")], None),
+    ("ON05", "operator", "GROUNDED", "센터마다 정한 값(고정 숫자 없음)",
+     [ev(DL2, "제2조 (정의)", "\"정원\"이란 한 센터의 한 도착 시간대에 받을 수 있는 주문 수를 말합니다."),
+      ev(DL2, "제4조 (정원과 점유)", "정원 값이 정해지지 않은 센터는 0명이나 무제한으로 보지 않고, 도착 시간대를 고를 수 없게 합니다.")],
+     "2026-11-29 사용자 판정 — 정원은 센터별 값, 숫자는 문서에 없음",
+     [("HARD_NEGATIVE", "예약배달 시간대 정원은 한 시간에 몇 건이에요?")], None),
     # 추가 질문·실시간
-    ("OC01", "operator", "NEEDS_CLARIFICATION", None,
+    ("OC01", "operator", "GROUNDED", "백오피스는 최대 12시간, 업무 단말은 30분 쓰지 않으면 다시 로그인 — 둘 다 답한다",
      [ev(BO1, "제6조 (로그인 유지)", "한 번 로그인하면 최대 12시간까지 이어서 쓸 수 있으며, 12시간이 지나면 다시 로그인해야 합니다."),
       ev(BO1, "제6조 (로그인 유지)", "30분 동안 쓰지 않으면 다시 로그인해야 합니다.")],
-     "백오피스(12시간)·업무 단말(30분)이 달라 어느 화면인지 물어야 함",
-     [("CLARIFY", "로그인은 얼마 동안 유지돼요?")],
-     "제6조 한 조항에 두 경우가 다 있어 '두 경우를 함께 답'할 수도 있음 — 추가 질문이 필요한지 문서가 정하지 않음(2026-11-28 dev 결과 보고 미확정으로)"),
+     "2026-11-29 사용자 판정 — 두 경우를 함께 답",
+     [("CLARIFY", "로그인은 얼마 동안 유지돼요?")], None),
     ("OR01", "operator", "REALTIME", None, [], "지금 목록의 건수 — 업무 조회 필요",
      [("REALTIME", "지금 배차 지연 목록에 몇 건 올라와 있어요?")], None),
     # ---------------- 고객 ----------------
@@ -210,14 +212,14 @@ GROUPS = [
     ("CG13", "customer", "NO_GROUNDING", None, [],
      "고객 문서 범위(customer_app·faq)에 '포인트·적립' 없음 — 운영자 문서에만 '없음'이 있어 고객 RAG 근거로 쓸 수 없음(OG15 와 대비)",
      [("HARD_NEGATIVE", "리뷰 쓰면 적립금 주나요?")], None),
-    ("CN01", "customer", "NO_GROUNDING", None, [],
-     "문서 88개에 가격 인하 알림 없음(재입고 알림 없음만 있음)",
-     [("HARD_NEGATIVE", "찜한 상품 가격이 내려가면 알려 주나요?")],
-     "재입고 알림이 없다는 조항으로 '알림 없음'이라 답할 수도 있음 — 가격 알림은 문서가 말하지 않는다"),
-    ("CN02", "customer", "NO_GROUNDING", None, [],
-     "문서 88개에 리뷰 동영상 없음(사진 형식만)",
-     [("HARD_NEGATIVE", "리뷰에 동영상도 올릴 수 있어요?")],
-     "사진 형식만 나열 — '동영상 불가'로 읽을 수도 있음"),
+    ("CN01", "customer", "GROUNDED", "아니요 — 가격이 내려가도 알리지 않음",
+     [ev(WL, "제5조 (품절·판매 종료 상품)", "찜한 상품의 가격이 내려가도 알려 드리지 않습니다.")],
+     "2026-11-29 사용자 판정(문서에 명시)",
+     [("HARD_NEGATIVE", "찜한 상품 가격이 내려가면 알려 주나요?")], None),
+    ("CN02", "customer", "GROUNDED", "아니요 — 동영상은 올릴 수 없음",
+     [ev(RV, "제5조 (사진)", "리뷰에 동영상은 올릴 수 없습니다.")],
+     "2026-11-29 사용자 판정(문서에 명시)",
+     [("HARD_NEGATIVE", "리뷰에 동영상도 올릴 수 있어요?")], None),
     ("CN03", "customer", "NO_GROUNDING", None, [],
      "문서 88개에 알림 소리 설정 없음",
      [("HARD_NEGATIVE", "배송 알림 소리를 바꿀 수 있나요?")], None),
@@ -234,9 +236,6 @@ GROUPS = [
 NO_GROUNDING_CHECKS = {
     "ON01": "비밀번호.*(주기|개월|90일|변경 주기)",
     "ON02": "수당",
-    "ON03": "동영상|영상",
-    "CN02": "동영상|영상",
-    "CN01": "가격.*(내려|인하|하락).*알림|가격 알림",
     "CN03": "알림 소리|소리",
     "CN04": "생일",
 }
@@ -275,18 +274,11 @@ def main():
                 "id": f"{g}-{i + 1}", "group": g, "role": role, "type": t, "q": q, "label": label,
                 "answer": answer, "evidence": evs, "reason": reason, "noGroundingCheck": checked,
                 "uncertain": uncertain is not None, "uncertainReason": uncertain, "commit": COMMIT})
-    # 질문군 단위 dev/final 분할: 역할 × 라벨마다 군을 섞어 약 6:4(고정 seed — 결과 파일로 고정)
-    rng = random.Random(20261128)
-    split = {}
-    strata = {}
-    for g, role, label, *_ in GROUPS:
-        strata.setdefault((role, label), []).append(g)
-    for key, gs in sorted(strata.items()):
-        gs = sorted(gs)
-        rng.shuffle(gs)
-        n_dev = max(1, round(len(gs) * 0.6)) if len(gs) > 1 else 1
-        for i, g in enumerate(gs):
-            split[g] = "dev" if i < n_dev else "final"
+    # 질문군 단위 dev/final 분할: 2026-11-28 에 정한 값(출력 파일에 이미 있으면 그대로) — 라벨이 바뀌어도 다시 섞지 않는다
+    with open(out, encoding="utf-8") as f:
+        split = {q["group"]: q["split"] for q in json.load(f)["questions"]}
+    missing = sorted({g for g, *_ in GROUPS} - set(split))
+    assert not missing, ("분할이 없는 질문군", missing)
     for q in questions:
         q["split"] = split[q["group"]]
     data = {"_comment": "ES-First 2차 검증 새 문항(2026-11-28). 문서 기준 pmart-all-docs " + COMMIT
