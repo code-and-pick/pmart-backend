@@ -120,8 +120,8 @@ unset VAULT_TOKEN
 - 목록 추출 `verify/list-ciphers.py`, 복호화 `verify/CipherFingerprint.java`(config-server 와 같은 EncryptorFactory, Gradle 캐시 jar).
 
 ## PC 1 운영 (2026-11-29 사용자 결정 — 운영 폴더 A, 실행 방식 가)
-Vault 서버는 pc2 그대로, **운영은 PC 1** 이 `deploy/vault/vault-pc1.sh` 로 한다(ssh → pc2 `remote.sh` → `vault.sh`). PMart LAN 배포(render·`lan.sh deploy`)와 합치지 않는다.
-- **운영 폴더(pc2)**: `C:\development\pmart-project\pmart-vault-ops` — pc2 저장소의 **main 전용 worktree(분리 HEAD)**. 개발 폴더(`pmart-backend`)와 떼어, 브랜치·병합이 Vault 의 설정·정책 파일을 바꾸지 않게 한다. 갱신은 `vault-pc1.sh sync`(origin/main, 추적 파일이 깨끗할 때만).
+Vault 서버는 pc2 그대로, **운영은 PC 1** 이 `deploy/vault/vault-remote.sh` 로 한다(ssh → pc2 `remote.sh` → `vault.sh`). PMart LAN 배포(render·`lan.sh deploy`)와 합치지 않는다.
+- **운영 폴더(pc2)**: `C:\development\pmart-project\pmart-vault-ops` — pc2 저장소의 **main 전용 worktree(분리 HEAD)**. 개발 폴더(`pmart-backend`)와 떼어, 브랜치·병합이 Vault 의 설정·정책 파일을 바꾸지 않게 한다. 갱신은 `vault-remote.sh sync`(origin/main, 추적 파일이 깨끗할 때만).
   - `tls/`(인증서·개인키)는 Git 밖 — 운영 폴더의 `deploy/vault/tls/` 에 복사해 둔다. `.init/` 은 만들자마자 옮기고 지운다.
   - 데이터는 named volume `pmart-vault_data`(compose 프로젝트 이름 `pmart-vault` 를 따른다 — 폴더를 바꿔도 같다).
 - **토큰·키**: PC 1 의 **별도 터미널**에서 숨김 입력. 값은 ssh 표준입력으로만 넘긴다(명령줄·로그·파일·저장소에 두지 않는다). pc2 의 ssh 기본 셸(PowerShell)이 줄 끝에 CR 을 붙여 `remote.sh` 가 지운다(2026-11-29 시험 — 그대로면 한 글자 길어진다).

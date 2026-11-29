@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pc2(Vault 서버 PC)에서 돈다 — PC 1 의 deploy/vault/vault-pc1.sh 가 ssh 로 부른다(2026-11-29 사용자: Vault 운영은 PC 1, 실행 방식 "가").
+# pc2(Vault 서버 PC)에서 돈다 — PC 1 의 deploy/vault/vault-remote.sh 가 ssh 로 부른다(2026-11-29 사용자: Vault 운영은 PC 1, 실행 방식 "가").
 #
 #   bash remote.sh <vault.sh|appconfig-load.sh> [인자…]   # 표준입력 = PC 1 에서 숨김 입력한 토큰·키(한 줄씩)
 #

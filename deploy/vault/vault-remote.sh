@@ -3,18 +3,18 @@
 # PC 1 에서 pc2 Vault 를 운영한다(2026-11-29 사용자: 운영 폴더 A — pc2 의 Vault 전용 폴더, 실행 방식 가 — ssh 로 pc2 vault.sh).
 # Vault 서버는 pc2 그대로(데이터 볼륨 pmart-vault_data). PMart LAN 배포(render·lan.sh deploy)와는 합치지 않는다.
 #
-#   bash deploy/vault/vault-pc1.sh status            상태(sealed·버전 — 인증 없는 /sys/health) + pc2 vault.sh status
-#   bash deploy/vault/vault-pc1.sh unseal            unseal 키를 숨김 입력으로 2개 받아 pc2 로(재시작마다)
-#   bash deploy/vault/vault-pc1.sh setup             관리자 토큰 숨김 입력 → vault.sh setup(정책·마운트·AppRole config-server·감사 로그)
-#   bash deploy/vault/vault-pc1.sh snapshot          관리자 토큰 → pc2 에 스냅샷 → PC 1 <pmart-project>/pmart-vault-backups/ 로 복사
-#   bash deploy/vault/vault-pc1.sh renew             갱신할 토큰(관리자·배포) 숨김 입력 → vault.sh renew
-#   bash deploy/vault/vault-pc1.sh deployer-token    관리자 토큰 → 새 배포 토큰을 PC 1 deploy/lan/.secrets/vault-deployer-token 으로(pc2 파일은 지움)
-#   bash deploy/vault/vault-pc1.sh load-appconfig <pc2 묶음 폴더>   관리자 토큰 → appconfig-load.sh(Vault-only 시험 데이터)
-#   bash deploy/vault/vault-pc1.sh up                pc2 운영 폴더에서 vault.sh up(만들기·다시 만들기 — 다시 만들면 sealed → unseal)
-#   bash deploy/vault/vault-pc1.sh start|stop|restart  컨테이너만(docker start/stop/restart — 설정 그대로). 멈췄다 켜면 sealed → unseal
-#   bash deploy/vault/vault-pc1.sh logs              서버 로그 200줄
-#   bash deploy/vault/vault-pc1.sh audit [N]         감사 로그 마지막 N(기본 30)건 요약(시각·종류·경로·주체 — 값 없음)
-#   bash deploy/vault/vault-pc1.sh sync              pc2 운영 폴더를 origin/main 으로(추적 파일이 깨끗할 때만). 설정이 바뀌면 restart 필요
+#   bash deploy/vault/vault-remote.sh status            상태(sealed·버전 — 인증 없는 /sys/health) + pc2 vault.sh status
+#   bash deploy/vault/vault-remote.sh unseal            unseal 키를 숨김 입력으로 2개 받아 pc2 로(재시작마다)
+#   bash deploy/vault/vault-remote.sh setup             관리자 토큰 숨김 입력 → vault.sh setup(정책·마운트·AppRole config-server·감사 로그)
+#   bash deploy/vault/vault-remote.sh snapshot          관리자 토큰 → pc2 에 스냅샷 → PC 1 <pmart-project>/pmart-vault-backups/ 로 복사
+#   bash deploy/vault/vault-remote.sh renew             갱신할 토큰(관리자·배포) 숨김 입력 → vault.sh renew
+#   bash deploy/vault/vault-remote.sh deployer-token    관리자 토큰 → 새 배포 토큰을 PC 1 deploy/lan/.secrets/vault-deployer-token 으로(pc2 파일은 지움)
+#   bash deploy/vault/vault-remote.sh load-appconfig <pc2 묶음 폴더>   관리자 토큰 → appconfig-load.sh(Vault-only 시험 데이터)
+#   bash deploy/vault/vault-remote.sh up                pc2 운영 폴더에서 vault.sh up(만들기·다시 만들기 — 다시 만들면 sealed → unseal)
+#   bash deploy/vault/vault-remote.sh start|stop|restart  컨테이너만(docker start/stop/restart — 설정 그대로). 멈췄다 켜면 sealed → unseal
+#   bash deploy/vault/vault-remote.sh logs              서버 로그 200줄
+#   bash deploy/vault/vault-remote.sh audit [N]         감사 로그 마지막 N(기본 30)건 요약(시각·종류·경로·주체 — 값 없음)
+#   bash deploy/vault/vault-remote.sh sync              pc2 운영 폴더를 origin/main 으로(추적 파일이 깨끗할 때만). 설정이 바뀌면 restart 필요
 #
 # 토큰·키 입력은 **PC 1 의 별도 터미널**에서(이 대화의 ! 명령으로 넣지 않는다 — 기록에 남는다). 값은 명령줄·로그·파일에 두지 않고
 # ssh 표준입력으로만 pc2 remote.sh → vault.sh 숨김 입력에 넘긴다.
@@ -43,16 +43,16 @@ ops_ready() { [ "$(ps_r "Test-Path '$OPS/deploy/vault/remote.sh'")" = True ] || 
 cmd="${1:-}"; shift || true
 case "$cmd" in
   status)
-    echo "Vault: $(health)"
-    echo "컨테이너: $(ps_r "docker ps -a --filter name=$CONTAINER --format '{{.Status}}'")"
+    echo "Vault(pc2): $(health)"
+    echo "컨테이너(pc2): $(ps_r "docker ps -a --filter name=$CONTAINER --format '{{.Status}}'")"
     # PowerShell 5.1 은 명령줄 안의 큰따옴표를 지우므로 라벨은 json 으로 받아 여기서 꺼낸다
-    echo "운영 폴더: $(ps_r "docker inspect --format '{{json .Config.Labels}}' $CONTAINER" | python -c "import json,sys; print(json.load(sys.stdin).get('com.docker.compose.project.working_dir','?'))" 2>/dev/null)"
+    echo "운영 폴더(pc2): $(ps_r "docker inspect --format '{{json .Config.Labels}}' $CONTAINER" | python -c "import json,sys; print(json.load(sys.stdin).get('com.docker.compose.project.working_dir','?'))" 2>/dev/null)"
     ;;
   unseal)
     ops_ready
     k1="$(ask 'unseal 키 1/2')"; k2="$(ask 'unseal 키 2/2')"
     printf '%s\n%s\n' "$k1" "$k2" | vrun vault.sh unseal; unset k1 k2
-    echo "Vault: $(health)"
+    echo "Vault(pc2): $(health)"
     ;;
   setup|renew)
     ops_ready
@@ -89,11 +89,11 @@ case "$cmd" in
   up)
     ops_ready
     vrun vault.sh up </dev/null
-    echo "Vault: $(health) — sealed 면: bash deploy/vault/vault-pc1.sh unseal"
+    echo "Vault(pc2): $(health) — sealed 면: bash deploy/vault/vault-remote.sh unseal"
     ;;
   start|stop|restart)
     ps_r "docker $cmd $CONTAINER" >/dev/null
-    echo "컨테이너 $cmd → Vault: $(health)$([ "$cmd" != stop ] && echo ' — sealed 면 unseal')"
+    echo "컨테이너(pc2) $cmd → Vault: $(health)$([ "$cmd" != stop ] && echo ' — sealed 면 unseal')"
     ;;
   logs) ps_r "docker logs --tail 200 $CONTAINER" ;;
   audit)
