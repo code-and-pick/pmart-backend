@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
  *   <li>{@link SearchConfidenceEvaluator} 가 <b>원래 점수</b>로 판정 — 안전하면 <b>ES 에서 끝</b>(상위 cards 카드, 모델
  *       호출 없음).
  *   <li>아니면 embedding-service 벡터 검색 → BM25 와 RRF → 벡터 1위 코사인 &lt; noAnswerCosine 이면 <b>답변 불가</b>,
- *       아니면 상위 cards 근거. ③ 생성이 켜져 있으면 <b>여기(HYBRID)에서만</b> 근거로 답을 만든다(실패하면 근거만).
+ *       아니면 상위 cards 근거. ③ 생성이 켜져 있고 직원 범위이면 <b>여기(HYBRID)에서만</b> 근거로 답을 만든다(실패하면 근거만).
  * </ol>
  *
  * 질문 원문은 로그에 남기지 않는다(경로·판정·건수·시간만).
@@ -106,7 +106,8 @@ public class RagSearch {
     List<SearchHit> fused = rrf(top(ranked, 10), v.hits(), props.rrfK());
     List<SearchHit> evidence = top(fused, props.cards());
     String answer = null;
-    if (generator.enabled()) {
+    // 직원만 — 고객은 틀린 안내가 민원이 되므로 근거만(2026-11-29 측정: 고객 18건 중 2건 틀림)
+    if ("OPERATOR".equals(scope) && generator.enabled()) {
       long t2 = System.nanoTime();
       List<String> passages = new ArrayList<>();
       for (SearchHit h : evidence) {

@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.3.0
+  version: 0.3.1
   description: |
+    0.3.1(2026-11-29, 사용자 "추천대로"): `answer` 는 **직원 범위에서만**. 모델이 근거 없음이라 했거나 인용이 없거나 답의 숫자가 인용 근거에 없거나 질문을 되풀이하면 null.
     0.3.0(2026-11-29, 사용자 "추천안"): ③ 답 생성 — 벡터까지 간 질문(exit HYBRID)만 `answer`(qwen3:4b, 3문장 이내). ES 에서 끝난 것·답변 불가는 null,
       생성 실패·25초 초과도 null(근거만).
     0.2.0(2026-11-29, 사용자 "추천안"): 화면용 `POST /rag-searches`(토큰 필수, 게이트웨이) — 범위는 서버가 토큰 주체로 정한다(직원 OPERATOR·회원 고객 CUSTOMER,
@@ -88,7 +89,7 @@ components:
       required: [exit, evidence, decision, embeddingCalls, millis]
       properties:
         exit: { type: string, enum: [ES, HYBRID, NO_ANSWER] }
-        answer: { type: [string, 'null'], description: '(0.3.0) exit HYBRID 에서 근거로 만든 답. 그 밖·생성 실패면 null' }
+        answer: { type: [string, 'null'], description: '(0.3.0) exit HYBRID 에서 근거로 만든 답. (0.3.1) 직원 범위만. 그 밖·생성 실패·검사 탈락이면 null' }
         evidence: { type: array, items: { $ref: '#/components/schemas/Hit' } }
         decision:
           type: object

@@ -255,33 +255,55 @@ class HybridFallbackIT {
     assertThat(r.path("evidence").toString()).contains("c-quit"); // 벡터가 되찾은 근거
   }
 
-  /** ③ 생성: 벡터까지 간 질문만, ES 에서 끝난 것은 부르지 않고, 생성이 실패해도 근거는 돌려준다. */
+  /** ③ 생성: 직원의 벡터까지 간 질문만, 검사를 통과한 답만, 실패해도 근거는 돌려준다. */
   @Test
-  void answerIsGeneratedOnlyForHybridAndFailureKeepsEvidence() {
+  void answerIsGeneratedOnlyForHybridAndChecked() {
+    stubChat(
+        "{\"answer\":\"퇴사하면 접속할 수 없습니다.\",\"usedIds\":[\"D1\",\"D2\",\"D3\"],\"grounded\":true}");
+    JsonNode es = ask("로그인 유지 시간은 최대 몇 시간이에요?");
+    assertThat(es.path("exit").asString()).isEqualTo("ES");
+    assertThat(noAnswer(es)).isTrue();
+    assertThat(vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat")))).isEmpty();
+
+    JsonNode hybrid = ask(QUIT);
+    assertThat(hybrid.path("exit").asString()).isEqualTo("HYBRID");
+    assertThat(hybrid.path("answer").asString()).isEqualTo("퇴사하면 접속할 수 없습니다.");
+    String chat =
+        vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat"))).get(0).getBodyAsString();
+    assertThat(chat).contains("\"format\":\"json\"", "\"think\":false", "정지되거나 퇴사하면");
+
+    // 검사 탈락 — 근거 없음, 인용 없음, 근거에 없는 숫자, 질문 되풀이, JSON 아님, 서버 오류
+    for (String bad :
+        List.of(
+            "{\"answer\":\"모릅니다.\",\"usedIds\":[\"D1\"],\"grounded\":false}",
+            "{\"answer\":\"접속할 수 없습니다.\",\"usedIds\":[],\"grounded\":true}",
+            "{\"answer\":\"퇴사 후 77일까지 됩니다.\",\"usedIds\":[\"D1\",\"D2\",\"D3\"],\"grounded\":true}",
+            "{\"answer\":\"" + QUIT + "\",\"usedIds\":[\"D1\"],\"grounded\":true}",
+            "생각해 보면")) {
+      stubChat(bad);
+      JsonNode r = ask(QUIT);
+      assertThat(noAnswer(r)).as(bad).isTrue();
+      assertThat(r.path("evidence").toString()).contains("c-quit");
+    }
+    vec.stubFor(post(urlPathEqualTo("/api/chat")).willReturn(aResponse().withStatus(500)));
+    assertThat(noAnswer(ask(QUIT))).isTrue();
+  }
+
+  static final String QUIT = "회사를 그만둔 사람도 접속이 되나요?";
+
+  private static boolean noAnswer(JsonNode r) {
+    return r.path("answer").isNull() || r.path("answer").isMissingNode();
+  }
+
+  private void stubChat(String content) {
     vec.stubFor(
         post(urlPathEqualTo("/api/chat"))
             .willReturn(
                 aResponse()
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"message\":{\"role\":\"assistant\",\"content\":\"<think>x</think>퇴사하면 접속할 수 없습니다.\"}}")));
-    JsonNode es = ask("로그인 유지 시간은 최대 몇 시간이에요?");
-    assertThat(es.path("exit").asString()).isEqualTo("ES");
-    assertThat(es.path("answer").isNull() || es.path("answer").isMissingNode()).isTrue();
-    assertThat(vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat")))).isEmpty();
-
-    JsonNode hybrid = ask("회사를 그만둔 사람도 접속이 되나요?");
-    assertThat(hybrid.path("exit").asString()).isEqualTo("HYBRID");
-    assertThat(hybrid.path("answer").asString()).isEqualTo("퇴사하면 접속할 수 없습니다.");
-    String chat =
-        vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat"))).get(0).getBodyAsString();
-    assertThat(chat).contains("\"think\":false", "\"num_ctx\":8192", "정지되거나 퇴사하면");
-
-    vec.stubFor(post(urlPathEqualTo("/api/chat")).willReturn(aResponse().withStatus(500)));
-    JsonNode failed = ask("회사를 그만둔 사람도 접속이 되나요?");
-    assertThat(failed.path("exit").asString()).isEqualTo("HYBRID");
-    assertThat(failed.path("answer").isNull() || failed.path("answer").isMissingNode()).isTrue();
-    assertThat(failed.path("evidence").toString()).contains("c-quit");
+                        JsonMapper.shared()
+                            .writeValueAsString(Map.of("message", Map.of("content", content))))));
   }
 
   @Test
