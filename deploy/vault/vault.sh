@@ -6,6 +6,7 @@
 #   status   상태(초기화·봉인 여부)
 #   init     최초 1회: unseal 키·root 토큰 생성 → .init/ 파일로만 저장(화면 출력 없음)
 #   unseal   봉인 해제(재시작할 때마다). 키를 숨김 입력으로 THRESHOLD 번 받는다
+#   unseal-keys-save  자동 unseal(Eum 방식) 키 파일 저장 — <pmart-project>/.pmart-vault/unseal-keys(키 2개). 이후 시작마다 entrypoint-unseal.sh 가 푼다
 #   setup    KV v2 마운트(pmart/)·정책·감사 로그 등록. root 또는 관리자 토큰을 숨김 입력으로 받는다
 #   snapshot 백업(Raft 스냅샷) — 관리자 토큰 숨김 입력, 기본 저장 위치 <pmart-project>/pmart-vault-backups/
 #   renew    관리자·배포 토큰 갱신(32일 안에 한 번) — 숨김 입력
@@ -84,6 +85,24 @@ case "${1:-}" in
       unset VAULT_UNSEAL_KEY
     done
     "$0" status
+    ;;
+
+  unseal-keys-save)
+    # 자동 unseal(Eum 방식, 2026-11-29) 키 파일 — <pmart-project>/.pmart-vault/unseal-keys 에 키 2개(한 줄에 하나).
+    # 숨김 입력(또는 표준입력 두 줄 — PC 1 vault-remote.sh). 저장소·데이터 볼륨 밖. 권한: 이 PC 사용자·SYSTEM 만(상속 끊음).
+    # 다음 컨테이너 시작부터 entrypoint-unseal.sh 가 이 파일로 스스로 푼다. 값은 화면·로그에 내지 않는다
+    kdir="$(cd ../../.. && pwd)/.pmart-vault"
+    read -rsp "unseal 키 1/2 (입력은 보이지 않음): " k1 || true; echo
+    read -rsp "unseal 키 2/2 (입력은 보이지 않음): " k2 || true; echo
+    [ -n "${k1:-}" ] && [ -n "${k2:-}" ] && [ "$k1" != "$k2" ] || { unset k1 k2; echo "[vault] 키 2개(서로 다른 값)가 필요하다 — 중단" >&2; exit 1; }
+    mkdir -p "$kdir"
+    wdir="$(cygpath -w "$kdir" 2>/dev/null || echo "$kdir")"
+    # 쓰기 전에 폴더 권한부터 좁힌다(C:/development 아래는 기본이 모든 로그인 사용자 수정 가능)
+    MSYS_NO_PATHCONV=1 icacls "$wdir" /inheritance:r /grant:r "${USERNAME:-$USER}:(OI)(CI)F" "SYSTEM:(OI)(CI)F" >/dev/null \
+      || { unset k1 k2; echo "[vault] $wdir 권한 설정 실패 — 중단" >&2; exit 1; }
+    (umask 077; printf '%s\n%s\n' "$k1" "$k2" > "$kdir/unseal-keys"); unset k1 k2
+    echo "[vault] 자동 unseal 키 파일: $wdir/unseal-keys (2줄, $(wc -c < "$kdir/unseal-keys") bytes, 권한: ${USERNAME:-$USER}·SYSTEM)"
+    echo "        다음 시작부터 자동으로 풀린다. 지금 확인하려면: restart(또는 up) → status"
     ;;
 
   setup)

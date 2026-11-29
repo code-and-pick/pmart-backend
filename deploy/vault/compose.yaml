@@ -19,6 +19,8 @@ services:
     # [실행 검증 — 학습 LAB 08] 이미지 entrypoint 가 'server' 에 -config=/vault/config 를 자동으로 붙인다.
     #   -config 를 또 주면 listener 가 두 번 로드되어 "address already in use" 로 종료된다 → 'server' 만 준다.
     command: ["server"]
+    # 자동 unseal(Eum 방식, 2026-11-29 사용자): 원래 시작 스크립트로 서버를 띄운 뒤 키 파일이 있으면 시작할 때마다 스스로 푼다
+    entrypoint: ["/bin/sh", "/vault/entrypoint-unseal.sh"]
     environment:
       VAULT_ADDR: ${VAULT_LOCAL_ADDR:-http://127.0.0.1:8200}   # 컨테이너 안 CLI 가 쓰는 주소(vault.sh 가 모드에 맞춰 준다)
       VAULT_SKIP_VERIFY: ${VAULT_SKIP_VERIFY:-false}           # TLS 모드에서 컨테이너 안 127.0.0.1 접속만 — 인증서 SAN 에 127.0.0.1 이 없다
@@ -28,6 +30,10 @@ services:
       - ./config/vault.hcl:/vault/config/vault.hcl:ro
       - ./config/listener-${VAULT_LISTENER:-local}.hcl:/vault/config/listener.hcl:ro   # local(TLS 없음) / tls
       - ./tls:/vault/tls:ro                        # vault.crt·vault.key (Git 제외, LAN 모드에서만)
+      - ./entrypoint-unseal.sh:/vault/entrypoint-unseal.sh:ro
+      # unseal 키 2개(한 줄에 하나) — 저장소·데이터 볼륨 밖: <pmart-project>/.pmart-vault/unseal-keys(권한: 그 PC 사용자·SYSTEM 만).
+      # 폴더가 없으면 Docker 가 빈 폴더를 만들고 자동 unseal 을 건너뛴다(손으로 unseal)
+      - ${VAULT_UNSEAL_DIR:-../../../.pmart-vault}:/vault/unseal:ro
       - ./policies:/vault/policies:ro
       - data:/vault/file
       - logs:/vault/logs                           # 감사 로그(audit.log)

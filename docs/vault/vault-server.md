@@ -72,7 +72,7 @@ bash deploy/vault/vault-remote.sh status     # "운영 폴더"가 ...\pmart-vaul
 - **CR 문제(그래서 `remote.sh` 가 있다)**: pc2 의 ssh 기본 셸(PowerShell)이 표준입력 줄 끝에 CR 을 붙인다. 그대로 넘기면 토큰·키가 한 글자 길어진다(2026-11-29 시험). `remote.sh` 가 CR 을 지운 뒤 `vault.sh` 에 넘긴다. PowerShell 은 명령줄 안의 따옴표·백슬래시도 바꾸므로 명령줄에 셸 코드를 넣지 않고 이 파일을 거친다.
 - **unseal 키는 3개, 해제에는 2개**: 초기화 때 3조각을 만들었고(Shamir, `vault.sh` 의 KEY_SHARES=3·KEY_THRESHOLD=2, ADR-0100 결정 8) 그중 **아무 2개**면 풀린다(순서 상관없음). 하나를 잃어도 나머지 둘로 열 수 있고, 하나만 새면 열리지 않는다. `unseal` 은 2개만 묻는다(첫 키에 이미 풀려 있으면 두 번째는 쓰이지 않는다). 세 번째 키는 따로 보관한다.
 - **보관 위치(기존 그대로)**: unseal 키·관리자 토큰은 관리자 구글 드라이브. 배포 토큰(pmart-deployer)은 원본과 별도로 PC 1 `deploy/lan/.secrets/vault-deployer-token` 에도 둔다(render 가 쓴다). 링크·값은 대화·문서에 적지 않는다.
-- **sealed 가 되는 경우**: 컨테이너를 멈췄다 켜거나(`stop`→`start`, `restart`), 다시 만들거나(`up`), pc2 를 재부팅하면. sealed 동안 config-server 가 비밀을 주지 못해 **서비스가 새로 뜨지 못한다**(이미 떠 있는 것은 그대로). LAN 을 켜기 전에 `status` 로 unsealed 인지 본다.
+- **sealed 가 되는 경우**(자동 unseal 키 파일이 없을 때 — 아래 "자동 unseal" 절): 컨테이너를 멈췄다 켜거나(`stop`→`start`, `restart`), 다시 만들거나(`up`), pc2 를 재부팅하면. sealed 동안 config-server 가 비밀을 주지 못해 **서비스가 새로 뜨지 못한다**(이미 떠 있는 것은 그대로). LAN 을 켜기 전에 `status` 로 unsealed 인지 본다.
 - **LAN 켜기·끄기와 별개**: `deploy/lan/lan-power.sh` 는 Vault 를 건드리지 않는다(프로젝트 `pmart-lan` 만).
 - **ssh 로는 이미지를 새로 받지 못한다**: ssh 세션에서 Docker 자격 증명 저장소가 안 열려 pull 이 실패한다(2026-11-29 pc4 에서 확인). 지금 이미지는 pc2 에 있어 문제없고, 버전을 올릴 때는 pc2 에서 직접 받는다.
 - **필요한 것(PC 1)**: Git Bash 의 `ssh`(pc2 는 키 인증 — 비밀번호 안 물음), `python`(상태·감사 로그 표시), 사설 CA `deploy/lan/tls/pmart-lan-root-ca.crt`.
@@ -90,3 +90,22 @@ bash deploy/vault/vault-remote.sh status     # "운영 폴더"가 ...\pmart-vaul
 - 데이터: LAN 스냅샷 복원 → 기존 unseal 키(3개 중 아무 2개)로 풀리고 비밀·정책·AppRole 이 그대로. 새로 시작하면 init → setup → 비밀 넣기.
 - 같은 PC·같은 Docker 네트워크면 내부 주소(`http://vault:8200`) 가능, 밖으로 열 때만 그 PC 주소로 인증서 새로(지금 인증서는 192.168.0.34 용). config-server 는 주소만 바꾼다. 같은 PC 면 `vault-remote.sh` 대신 `vault.sh` 를 직접.
 - 기동 스크립트가 기동마다 secret-id 를 새로 발급하면 기동마다 쌓인다 — 피한다. 네이티브 쪽 정리: pmart-native `docs/vault.md`(네이티브 세션, 2026-11-29).
+
+## 자동 unseal (Eum 방식, 2026-11-29 사용자 "eum 방식으로 해")
+- **왜**: unseal 은 마스터 키를 Vault **메모리에만** 올리는 동작이라, 재부팅·`docker restart`·`stop`→`start`·`up` 때마다 다시 sealed 가 된다(데이터는 그대로). 2026-11-29 pc2 재시작(12:50) 뒤 실제로 sealed 였다.
+- **방식(Eum 과 같음)**: 컨테이너 시작 스크립트 `deploy/vault/entrypoint-unseal.sh`(compose `entrypoint`)가 공식 이미지의 원래 시작 스크립트(`docker-entrypoint.sh`)로 서버를 띄운 뒤, 키 파일이 있으면 **컨테이너가 시작될 때마다** 스스로 푼다.
+- **Eum 과 다른 점**: Eum 은 키를 Vault 데이터 폴더(`/vault/data/keys.txt`)에 함께 둔다 — 우리는 **저장소·데이터 볼륨·스냅샷 폴더 밖**에 따로 두고 컨테이너에는 읽기 전용으로만 붙인다. 키는 **2개만**(해제 기준) — 3번째는 관리자 구글 드라이브에만. 키는 명령줄 인자가 아니라 `vault write sys/unseal -` 표준입력 JSON 으로 넘겨 프로세스 목록에 보이지 않는다.
+- **키 파일 위치**: pc2 `C:\development\pmart-project\.pmart-vault\unseal-keys`(한 줄에 키 하나, 2줄). compose 는 `${VAULT_UNSEAL_DIR:-../../../.pmart-vault}` 를 `/vault/unseal` 에 읽기 전용으로. 폴더가 없으면 Docker 가 빈 폴더를 만들고 자동 unseal 을 건너뛴다(로그 `[auto-unseal] 키 파일 없음`).
+- **권한(NTFS ACL)**: `C:\development\pmart-project` 는 C 드라이브 루트에서 물려받아 **모든 로그인 사용자가 수정**할 수 있다(2026-11-29 pc2 확인). 그래서 `.pmart-vault` 는 상속을 끊고 그 PC 사용자(jong9)·SYSTEM 만 남긴다(`unseal-keys-save` 가 `icacls … /inheritance:r /grant:r` 로 한다).
+- **위험(받아들인 것)**: 그 PC 사용자·관리자 권한이 있는 사람, 디스크를 가져간 사람은 키를 읽을 수 있다. 같은 `pmart-project` 폴더 아래 스냅샷(`pmart-vault-backups`)이 있어 **이 폴더를 통째로 복사·압축·공유하지 않는다**(키+스냅샷 = Vault 전체).
+- **설정하는 법**(PC 1 별도 Git Bash 터미널, 키 2개 숨김 입력):
+  ```bash
+  cd /c/development/pmart-project/pmart-backend
+  bash deploy/vault/vault-remote.sh sync               # pc2 운영 폴더에 새 compose·entrypoint
+  bash deploy/vault/vault-remote.sh unseal-keys-save   # 키 2개 → pc2 키 파일(권한 설정)
+  bash deploy/vault/vault-remote.sh up                 # 새 entrypoint 로 다시 만듦 → 스스로 풀려야 한다
+  bash deploy/vault/vault-remote.sh status             # Vault(pc2): unsealed
+  bash deploy/vault/vault-remote.sh logs | grep auto-unseal   # [auto-unseal] unsealed
+  ```
+- **시험(2026-11-29 PC 1 임시 Vault 1.21.4)**: `docker restart`·`stop`→`start` 둘 다 자동 unsealed, 키 파일 CRLF·키 1·3 조합도 됨, 프로세스 목록에 키 없음, 멈추기 신호에 정상 종료. `vault operator unseal` 은 표준입력을 받지 않아(터미널 필요) 인자 대신 `vault write sys/unseal -` 를 쓴다.
+- 키를 바꾸면(rekey) 키 파일도 `unseal-keys-save` 로 다시 쓴다. 자동 unseal 을 끄려면 키 파일을 지우면 된다(다음 시작부터 손으로 unseal).

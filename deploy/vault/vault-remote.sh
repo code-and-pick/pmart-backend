@@ -4,7 +4,8 @@
 # Vault 서버는 pc2 그대로(데이터 볼륨 pmart-vault_data). PMart LAN 배포(render·lan.sh deploy)와는 합치지 않는다.
 #
 #   bash deploy/vault/vault-remote.sh status            상태(sealed·버전 — 인증 없는 /sys/health) + pc2 vault.sh status
-#   bash deploy/vault/vault-remote.sh unseal            unseal 키를 숨김 입력으로 2개 받아 pc2 로(재시작마다)
+#   bash deploy/vault/vault-remote.sh unseal            unseal 키를 숨김 입력으로 2개 받아 pc2 로(자동 unseal 키 파일이 없을 때)
+#   bash deploy/vault/vault-remote.sh unseal-keys-save  자동 unseal(Eum 방식) 키 파일을 pc2 <pmart-project>/.pmart-vault/unseal-keys 에(키 2개)
 #   bash deploy/vault/vault-remote.sh setup             관리자 토큰 숨김 입력 → vault.sh setup(정책·마운트·AppRole config-server·감사 로그)
 #   bash deploy/vault/vault-remote.sh snapshot          관리자 토큰 → pc2 에 스냅샷 → PC 1 <pmart-project>/pmart-vault-backups/ 로 복사
 #   bash deploy/vault/vault-remote.sh renew             갱신할 토큰(관리자·배포) 숨김 입력 → vault.sh renew
@@ -53,6 +54,12 @@ case "$cmd" in
     k1="$(ask 'unseal 키 1/2')"; k2="$(ask 'unseal 키 2/2')"
     printf '%s\n%s\n' "$k1" "$k2" | vrun vault.sh unseal; unset k1 k2
     echo "Vault(pc2): $(health)"
+    ;;
+  unseal-keys-save)
+    # 자동 unseal(Eum 방식) 키 파일을 pc2 <pmart-project>/.pmart-vault/unseal-keys 에 저장(키 2개 — 3번째는 구글 드라이브에만)
+    ops_ready
+    k1="$(ask 'unseal 키 1/2')"; k2="$(ask 'unseal 키 2/2')"
+    printf '%s\n%s\n' "$k1" "$k2" | vrun vault.sh unseal-keys-save; unset k1 k2
     ;;
   setup|renew)
     ops_ready
