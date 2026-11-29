@@ -21,5 +21,6 @@
 | [`2026-11-27-quick-commerce-search-review.md`](2026-11-27-quick-commerce-search-review.md) | 「퀵커머스 직원·고객 검색 아키텍처」(PDF, 원본 안 둠) 리뷰 — 종료 지점 ①ES ②벡터 ③생성, 지금 구조와 비교, 보완 A~G, 넣을 조각 5 | **채택**(사용자 2026-11-27) |
 | [`2026-11-27-es-first-hybrid-plan.md`](2026-11-27-es-first-hybrid-plan.md) | ES-First 하이브리드 RAG 계획 — 적재(ES 선 색인 → 임베딩 → pgvector, 폐기 전파), 검색 종료 지점 ①ES ②벡터 ③생성, 부하·시맨틱 캐시·추론 깊이, 단계 P0~P5 | **계획**(방향: PDF 리뷰 채택 11-27, 단계 결정 대기) |
 | [`2026-11-30-rag-assistant-consolidation.md`](2026-11-30-rag-assistant-consolidation.md) | 사용자가 준 설계안 원문 — 옛 두 도우미 서비스(ai-assistant·customer-assistant)의 업무 기능을 새 rag-query-service 에 모듈로 합치는 완전 통합(모듈러 모놀리스) | **제안**(결정 대기 — ADR-0051·0097 을 바꾸므로 확정하면 새 ADR) |
+| [`2026-11-30-rag-assistant-consolidation-review.md`](2026-11-30-rag-assistant-consolidation-review.md) | 위 설계안 리뷰(Claude, PC 1 백엔드 세션) — ADR-0051·0097 과 충돌, 바탕 서비스 앞뒤 다름, 병목은 Ollama, 빠진 정책(C2~C6)·이전 대상, FAQ 정본 | 작성 |
 
 그림을 고치면 영문판(`.en.svg`)도 같은 커밋에서 고친다.
