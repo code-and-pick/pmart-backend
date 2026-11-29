@@ -46,3 +46,4 @@
 - ③ 적용 뒤, 일반 설정까지 Vault 에 넣은 Vault-only config-server(시험용 pc4 :8889, 마운트 `appconfig/`)를 지금 서버(:8888)와 대조: **앱 53개 모두 키·값 같음**. `audit-service` 하나를 :8889 에 붙여 다시 만들어 설정 수신·기동·health UP 확인(업무 동작은 시험하지 않음) 뒤 원복, 시험 서버 삭제.
 - **결정(사용자 "유지해"): 지금 구조(Git + Vault 복합)를 유지한다.** Vault-only 는 가능하나 일반 설정의 Git 이력·PR 검토·웹훅 자동 반영을 잃는다. `appconfig/` 마운트와 AppRole `config-server-vault` 는 시험용으로 남아 있다(정리 전).
 - **④ 완료(2026-11-29 15시대)**: `vault-apps.conf` 에서 서비스 이름을 지우고 pc2 의 앱 20개만 재배포 — 20개 health UP, Vault 환경변수 0, 감사 로그에 config-server 읽기만. 남은 것: ⑤(`{cipher}` 삭제), `svc-*` AppRole 정리.
+- **⑤ 일부 완료(2026-11-29 15:29)**: pmart-config `*-lan.yml` 46개의 `{cipher}` 82개를 지움(`ac62b2f`, 인증 3서비스의 `signing.keys` 목록 포함). 지우기 전·후 53개 앱의 설정(키·값 해시) 같음. 서비스 시험 사본에는 `{cipher}` 가 없어 바꾸지 않음. **비밀의 정본은 Vault `config/<앱>,lan` 하나.** config-server 의 `encrypt.key`·salt 는 남김(되돌리기용).
