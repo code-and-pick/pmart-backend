@@ -132,3 +132,11 @@
   4. `GET /internal/lot-availability?mfcId=&sku=&lotId=…(1~100)&deliveryDate=` → `{mfcId, sku, items:[{lotId, found, lotNo, expiryDate, available(E−R), shippableAvailable}]}`(요청 순서). shippableAvailable = 적격이면 available, 아니면 0, 최소 잔여일 미설정이면 null. 내부(서비스 토큰) — 게이트웨이 경로 없음.
   5. 센터 관리자 LOT 목록: 새 API 없이 기존 `GET /api/v1/mfcs/{mfcId}/stock?sku=`(`lots[]` — lotId·lotNo·소비기한·H/Q/E/R) — 가용 = sellable − reserved. 적격 판정까지 보이려면 백오피스 BFF 가 위 4 를 같이 부른다.
   6. 주의(PC 1): `contracts/events/OrderConfirmed.v1.json` 줄의 `lotConstraint` 는 `{allowedLots[], minExpiryDate}` 꼴이라 예약 계약(`{lotId}`)과 다르다 — orchestration 이 예약을 부를 때 `lotConstraint: {lotId}` 로 바꿔 보내야 한다(allowedLots 여러 개는 받지 않음).
+
+## IV-10. 가용 응답에 "취급 설정 기록이 있는지" 칸 (2026-11-29, 보낸 영역 platform — PC 1)
+
+- **배경**: 사용자 "취급 off 는 품절로 보이게"(BR-114). 지금 `/internal/availability` 는 센터가 **끈** SKU 와 **설정한 적 없는** SKU 를 똑같이 `handlingEnabled=false` 로 준다(레코드 없음 = OFF). 설정 안 한 SKU 가 대부분이라 OFF 를 모두 품절로 보이면 안 된다(BJG 조회 2,000개 중 1,654개, 2026-11-29). 가용 응답의 `version` 은 재고 원장 버전이라 구분에 못 쓴다.
+- **요청**: `Availability` 에 칸 하나 추가 — 예: `handlingRecorded: boolean`(`center_sku_handling` 에 그 센터·SKU 기록이 있으면 true). 기존 칸·동작은 그대로(추가 칸만).
+- **PC 1 이 이어서 할 것**: product-content·cart 가 `handlingRecorded && !handlingEnabled` 인 SKU 만 품절로 표시(설정 없는 SKU 는 지금처럼 미취급). 담기 거절은 이미 둘 다 한다(cart 0.7.0).
+- **참고**: 2026-11-29 LAN 에는 OFF 기록이 0건(ON 만 BJG 504·그 밖 503) — 급하지 않다. 센터 운영자가 상품을 끄기 시작하기 전에 필요.
+- **우선순위**: 낮음. **상태**: 요청.
