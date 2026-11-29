@@ -16,7 +16,7 @@
    2. 이미 같은 chunkId·같은 모델 판으로 다 들어 있으면 끝.
    3. 임베딩할 글 = 제목 경로 + 빈 줄 + 본문(조 제목의 뜻을 함께). 그 해시가 캐시에 없을 때만 Ollama 로(8개씩 묶어). 문서 쪽에는 지시문을 붙이지 않는다(질문 쪽만 — Qwen3-Embedding 권장).
    4. 같은 chunkId 로 pgvector 에 넣고, ES 에 없는 청크(옛 판·RETIRED)는 `is_active=false`(임베딩 없이).
-   - 멱등. 알림 실패·서비스가 꺼져 있던 동안은 **맞춰 보기**(기동 때·10분마다 ES 와 pgvector 의 문서 판 비교)가 채운다.
+   - 멱등. 알림 실패·서비스가 꺼져 있던 동안은 **맞춰 보기**(기동 때·10분마다 ES 와 pgvector 의 문서 판 비교)가 채운다. **알림 방식은 2026-11-29 사용자가 유지로 확정**(ADR-0096 결정 6 — 대안: 알림 없이 맞춰 보기만, Kafka 사건).
 4. **모델**: Spring AI `OllamaApi` 로 `/api/embed` 를 직접(options `num_gpu 0`·`num_ctx 2048`·`keep_alive` 를 싣기 위해 — `OllamaEmbeddingModel` 2.0.2 는 싣지 않음). LAN `qwen3-embedding:0.6b`, 판 `ac6da0dfba84`, 1024차원(지금 RAG 와 같은 모델). 시험·로컬은 `provider: fake`.
 5. 질문 임베딩·벡터 검색(②)은 다음 단계 질문·답 서비스와 함께 정한다(이 서비스 API 로 낼지 포함).
 

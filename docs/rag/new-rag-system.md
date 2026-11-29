@@ -21,7 +21,7 @@ chunking-service (8515)  ── Spring AI MarkdownDocumentReader + TokenTextSpli
    ▼
 Elasticsearch es-search (PC 3)   rag-operator → rag-operator-v1 / rag-customer → rag-customer-v1 (nori, 벡터 없음)
    │  ▲
-   │  │ ① (알림) chunking-service → POST /api/v1/internal/embedding-jobs   ※ 아래 §4 확인 필요
+   │  │ ① (알림) chunking-service → POST /api/v1/internal/embedding-jobs   (§4)
    │  │ ② (맞춰 보기) embedding-service 가 10분마다 ES 와 pgvector 를 비교
    ▼  │
 embedding-service (8516)  ── Spring AI Ollama ──  ADR-0098
@@ -51,12 +51,11 @@ rag-query-service (8517) ── SearchConfidenceEvaluator ──  ADR-0099
 - **pgvector**: `chunk_vector` 키 (범위, chunkId) — ES 와 **같은 chunkId**, vector(1024, HNSW cosine), 문서 판·제목 경로·본문 사본, 모델·판, `is_active`. `embedding_cache` 키 (임베딩한 글 해시, 모델, 판). 임베딩한 글 = 제목 경로 + 빈 줄 + 본문(문서 쪽 지시문 없음).
 - **모델**: `qwen3-embedding:0.6b`, 판 `ac6da0dfba84`, CPU(`num_gpu 0`), `num_ctx 2048` — 기존 RAG 와 같은 모델.
 
-## 4. 확인이 필요한 것 (2026-11-28 사용자 질문)
+## 4. chunking → embedding 알림 (2026-11-29 확정: 알림 유지)
 
-- 사용자: "embedding-service는 청킹을 es에게 전달만 하는 역할 범위만 정의했는데???"
-- 정의와 다른 곳: **chunking-service 가 ES 반영 뒤 embedding-service 를 부르는 알림(`EmbeddingNotifier`, 설정 `embedding-url`)을 더했다.** 정의는 "청킹해서 ES 에 전달"까지.
-  - 알림을 빼면 chunking-service 는 ES 전달까지만 하고, embedding-service 가 ES 를 직접 보고(맞춰 보기 주기를 짧게) 새 청크를 가져온다.
-- 사용자 답을 받으면 이 절과 ADR-0096·0098 을 고친다.
+- 2026-11-28 사용자 질문 "embedding-service는 청킹을 es에게 전달만 하는 역할 범위만 정의했는데???" — chunking-service 가 ES 반영 뒤 embedding-service 를 부르는 알림(`EmbeddingNotifier`, 설정 `embedding-url`)을 더한 것이 정의와 달랐다.
+- **2026-11-29 사용자 "A로 해줘": 지금 방식 유지** — HTTP 알림(문서 ID·범위만, 실패해도 청킹 성공) + embedding-service 의 맞춰 보기(기동 때·10분마다)로 놓친 문서를 채운다. ADR-0096 결정 6·ADR-0098.
+- 택하지 않은 것: 알림 없이 맞춰 보기만(반영이 주기만큼 늦음), Kafka 사건(chunking 에 DB 가 없어 outbox 를 못 해 맞춰 보기가 여전히 필요).
 
 ## 5. LAN 배치 (PC 2 — 2026-11-28 첫 배포: integration·chunking·embedding·rag-query·docs-relay, rag-pgvector embedding_service, es-search rag-*-v2)
 

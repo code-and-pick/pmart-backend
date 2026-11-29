@@ -18,6 +18,7 @@
    - 추가·수정: 그 색인의 ACTIVE 청크 문서 해시가 같으면 UNCHANGED. 다르면 새 판 청크를 bulk 로 넣고(`refresh=wait_for`) 같은 문서의 다른 판 청크를 지운다(빈 틈 없이).
    - 삭제: 지우지 않고 `status=RETIRED`·`retiredAt`(계획 §1-3). 검색은 `status=ACTIVE` 만 본다.
    - 실패는 5xx — integration-service 가 다시 시도한다.
+6. **반영 뒤 알림(2026-11-29 사용자 "A로 해줘" — 유지)**: 문서를 ES 에 반영하면 `embedding-url`(embedding-service `POST /api/v1/internal/embedding-jobs`)에 문서 ID·범위만 알린다. 알림 실패는 기록만 하고 청킹은 성공이다 — embedding-service 의 맞춰 보기(ADR-0098)가 채운다. 주소를 비우면 알리지 않는다.
 
 ## 아직 아닌 것
 - 스냅숏 단위 활성화(DB ACTIVE 와 별칭 동시 전환, 계획 §1-2 단계 5) — 지금은 문서 단위로 바로 반영한다. 임베딩·pgvector 는 embedding-service(ADR-0098) — 문서를 반영한 뒤 `embedding-url` 로 알린다.
