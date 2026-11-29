@@ -6,7 +6,7 @@
 # 하는 일
 #   1. KV v2 마운트 appconfig/ (없으면) — 지금 config/(ADR-0101, 지금 config-server 가 읽는 비밀)와 따로 둔다.
 #      config/ 에 일반 설정까지 넣으면 지금 config-server 가 Vault 를 우선해 Git 에서 고친 값이 조용히 무시되기 때문.
-#   2. 정책 config-server-vault-only(appconfig/data/* 읽기만), AppRole config-server-vault(토큰 1h·최대 24h, secret-id 90일, IP 묶음 없음)
+#   2. 정책 config-server-vault-only(appconfig/data/* 읽기만), AppRole config-server-vault(토큰 1h·최대 24h, secret-id 만료 없음 — 2026-11-29 사용자, IP 묶음 없음)
 #   3. 묶음의 파일 하나 = 경로 하나로 kv put(같은 경로는 통째로 바꾼다 — 시험 데이터라 다시 넣어도 된다)
 # 관리자 토큰은 숨김 입력(또는 셸의 VAULT_TOKEN). 값·토큰은 화면·로그에 내지 않는다(키 수만).
 set -euo pipefail
@@ -25,8 +25,8 @@ dc exec -T -e VAULT_TOKEN vault sh -eu -c '
   printf "path \"appconfig/data/*\" { capabilities = [\"read\"] }\n" | vault policy write config-server-vault-only - >/dev/null
   echo "[appconfig] 정책 config-server-vault-only (appconfig/data/* 읽기만)"
   vault write auth/approle/role/config-server-vault token_policies=config-server-vault-only \
-    token_ttl=1h token_max_ttl=24h secret_id_ttl=2160h secret_id_num_uses=0 >/dev/null
-  echo "[appconfig] AppRole config-server-vault (토큰 1h·최대 24h, secret-id 90일)"
+    token_ttl=1h token_max_ttl=24h secret_id_ttl=0 secret_id_num_uses=0 >/dev/null
+  echo "[appconfig] AppRole config-server-vault (토큰 1h·최대 24h, secret-id 만료 없음)"
 ' </dev/null
 
 ok=0

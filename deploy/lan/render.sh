@@ -1473,7 +1473,7 @@ EOF
     printf '%s' "${hk%% *}" > "$d/spring.cloud.config.server.git.host-key-algorithm"
     printf '%s' "${hk#* }" > "$d/spring.cloud.config.server.git.host-key"
     if vault_cs; then
-      # ADR-0101 결정 4: 배포마다 secret-id 를 새로 받는다(secret-id 90일 — 보관하지 않는다, #569). 값은 이 파일에만
+      # ADR-0101 결정 4: 배포마다 secret-id 를 새로 받는다(만료 없음 — 2026-11-29 사용자, 보관하지 않는다). 값은 이 파일에만
       rid="$(vault_api GET auth/approle/role/config-server/role-id | json_field role_id)"
       sid="$(vault_api POST auth/approle/role/config-server/secret-id | json_field secret_id)"
       [ -n "$rid" ] && [ -n "$sid" ]         || { echo "Vault AppRole config-server 에서 role-id·secret-id 를 못 받음 — pc2 deploy/vault/vault.sh setup" >&2; exit 1; }
