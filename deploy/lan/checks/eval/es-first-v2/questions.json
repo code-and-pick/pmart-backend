@@ -1,5 +1,5 @@
 {
- "_comment": "ES-First 2차 검증 새 문항(2026-11-28). 문서 기준 pmart-all-docs 16e60b5d459c0b120fa4b98598e154176921131c. 질문군(group) 단위로 dev/final 분할 — final 은 규칙·가중치를 고정한 뒤 한 번만 쓴다. build_questions.py 로 만든다.",
+ "_comment": "ES-First 2차 검증 새 문항(2026-11-28). 문서 기준 pmart-all-docs 173f8516127ea1921abfbd438c86c4e7c7ef864c. 질문군(group) 단위로 dev/final 분할 — final 은 규칙·가중치를 고정한 뒤 한 번만 쓴다. build_questions.py 로 만든다.",
  "questions": [
   {
    "id": "OG01-1",
@@ -20,7 +20,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -42,7 +42,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -64,7 +64,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -86,7 +86,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -108,7 +108,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -130,7 +130,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -152,7 +152,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -174,7 +174,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -196,7 +196,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -218,7 +218,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -240,7 +240,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -262,7 +262,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -284,7 +284,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -311,7 +311,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -338,7 +338,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -360,7 +360,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -382,7 +382,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -404,7 +404,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -426,7 +426,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -448,7 +448,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -470,7 +470,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -492,7 +492,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -514,7 +514,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -536,7 +536,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -558,7 +558,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -585,7 +585,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -612,7 +612,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -634,7 +634,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -654,7 +654,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -674,7 +674,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -696,7 +696,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -718,7 +718,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -745,7 +745,29 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
+   "split": "dev"
+  },
+  {
+   "id": "ON06-1",
+   "group": "ON06",
+   "role": "operator",
+   "type": "ORIGINAL",
+   "q": "품절인 상품도 장바구니에 담을 수 있나요?",
+   "label": "GROUNDED",
+   "answer": "담을 수 없음 — 남은 재고가 모자라거나 미취급이면 담기·증가 불가",
+   "evidence": [
+    {
+     "doc": "operator/commerce/07-cart.md",
+     "section": "제4조 (담기와 수량 변경)",
+     "excerpt": "남은 재고가 없거나(품절) 담을 수량보다 적거나 센터가 취급하지 않는 상품은 담거나 수량을 늘릴 수 없습니다."
+    }
+   ],
+   "reason": "2026-11-29 BR-114 문서 수정 뒤 추가 — ES 에서 끝나 제4조가 상위 3 에 들지 않는 것을 본 질문",
+   "noGroundingCheck": null,
+   "uncertain": false,
+   "uncertainReason": null,
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -772,7 +794,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -788,7 +810,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -810,7 +832,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -832,7 +854,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -854,7 +876,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -876,7 +898,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -898,7 +920,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -920,7 +942,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -942,7 +964,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -964,7 +986,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -986,7 +1008,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1008,7 +1030,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1030,7 +1052,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1052,7 +1074,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -1074,7 +1096,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -1096,7 +1118,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -1118,7 +1140,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1150,7 +1172,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1182,7 +1204,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1204,7 +1226,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -1226,7 +1248,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1242,7 +1264,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -1264,7 +1286,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1286,7 +1308,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1306,7 +1328,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "final"
   },
   {
@@ -1326,7 +1348,7 @@
    },
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1342,7 +1364,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   },
   {
@@ -1358,7 +1380,7 @@
    "noGroundingCheck": null,
    "uncertain": false,
    "uncertainReason": null,
-   "commit": "16e60b5d459c0b120fa4b98598e154176921131c",
+   "commit": "173f8516127ea1921abfbd438c86c4e7c7ef864c",
    "split": "dev"
   }
  ]

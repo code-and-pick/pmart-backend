@@ -20,7 +20,7 @@ import os
 import re
 import sys
 
-COMMIT = "16e60b5d459c0b120fa4b98598e154176921131c"
+COMMIT = "173f8516127ea1921abfbd438c86c4e7c7ef864c"
 
 
 def ev(doc, section, excerpt):
@@ -142,6 +142,10 @@ GROUPS = [
       ev(DL2, "제4조 (정원과 점유)", "정원 값이 정해지지 않은 센터는 0명이나 무제한으로 보지 않고, 도착 시간대를 고를 수 없게 합니다.")],
      "2026-11-29 사용자 판정 — 정원은 센터별 값, 숫자는 문서에 없음",
      [("HARD_NEGATIVE", "예약배달 시간대 정원은 한 시간에 몇 건이에요?")], None),
+    ("ON06", "operator", "GROUNDED", "담을 수 없음 — 남은 재고가 모자라거나 미취급이면 담기·증가 불가",
+     [ev(CM7, "제4조 (담기와 수량 변경)", "남은 재고가 없거나(품절) 담을 수량보다 적거나 센터가 취급하지 않는 상품은 담거나 수량을 늘릴 수 없습니다.")],
+     "2026-11-29 BR-114 문서 수정 뒤 추가 — ES 에서 끝나 제4조가 상위 3 에 들지 않는 것을 본 질문",
+     [("ORIGINAL", "품절인 상품도 장바구니에 담을 수 있나요?")], None),
     # 추가 질문·실시간
     ("OC01", "operator", "GROUNDED", "백오피스는 최대 12시간, 업무 단말은 30분 쓰지 않으면 다시 로그인 — 둘 다 답한다",
      [ev(BO1, "제6조 (로그인 유지)", "한 번 로그인하면 최대 12시간까지 이어서 쓸 수 있으며, 12시간이 지나면 다시 로그인해야 합니다."),
@@ -277,6 +281,7 @@ def main():
     # 질문군 단위 dev/final 분할: 2026-11-28 에 정한 값(출력 파일에 이미 있으면 그대로) — 라벨이 바뀌어도 다시 섞지 않는다
     with open(out, encoding="utf-8") as f:
         split = {q["group"]: q["split"] for q in json.load(f)["questions"]}
+    split.setdefault("ON06", "dev")  # 2026-11-29 추가 — 이미 본 질문이라 dev
     missing = sorted({g for g, *_ in GROUPS} - set(split))
     assert not missing, ("분할이 없는 질문군", missing)
     for q in questions:
