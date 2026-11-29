@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param noAnswerCosine 넘긴 질문: 벡터 1위 코사인이 이보다 낮으면 답변 불가
  * @param rrfK RRF 상수
  * @param timeout ES·embedding-service 호출 시간 제한
+ * @param generation ③ 답 생성(벡터까지 간 질문만). 없으면 꺼짐
  */
 @ConfigurationProperties("pmart.rag-query")
 public record RagQueryProperties(
@@ -29,9 +30,41 @@ public record RagQueryProperties(
     int cards,
     double noAnswerCosine,
     int rrfK,
-    Duration timeout) {
+    Duration timeout,
+    Generation generation) {
+
+  /** 답 생성 설정 — 값은 옛 RAG 생성 설정과 같다(qwen3:4b, 온도 0.2, 문맥 8192, 생각 모드 끔, 25s). */
+  public record Generation(
+      boolean enabled,
+      String ollamaBaseUrl,
+      String model,
+      double temperature,
+      int numCtx,
+      String keepAlive,
+      Duration timeout) {
+    public Generation {
+      if (ollamaBaseUrl == null || ollamaBaseUrl.isBlank()) {
+        ollamaBaseUrl = "http://localhost:11434";
+      }
+      if (model == null || model.isBlank()) {
+        model = "qwen3:4b";
+      }
+      if (numCtx <= 0) {
+        numCtx = 8192;
+      }
+      if (keepAlive == null || keepAlive.isBlank()) {
+        keepAlive = "24h";
+      }
+      if (timeout == null) {
+        timeout = Duration.ofSeconds(25);
+      }
+    }
+  }
 
   public RagQueryProperties {
+    if (generation == null) {
+      generation = new Generation(false, null, null, 0.2, 0, null, null);
+    }
     if (elasticsearchUrl == null || elasticsearchUrl.isBlank()) {
       elasticsearchUrl = "http://localhost:9200";
     }

@@ -46,7 +46,12 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {"spring.main.banner-mode=off", "pmart.rag-query.embedding-url=${vec.url}"})
+    properties = {
+      "spring.main.banner-mode=off",
+      "pmart.rag-query.embedding-url=${vec.url}",
+      "pmart.rag-query.generation.enabled=true",
+      "pmart.rag-query.generation.ollama-base-url=${vec.url}"
+    })
 @EnableWireMock(@ConfigureWireMock(name = "vec", baseUrlProperties = "vec.url"))
 @Import(TestJwtConfiguration.class)
 class HybridFallbackIT {
@@ -248,6 +253,35 @@ class HybridFallbackIT {
     assertThat(r.path("embeddingCalls").asInt()).isEqualTo(1);
     assertThat(r.path("vectorTop1Cosine").asDouble()).isEqualTo(0.74);
     assertThat(r.path("evidence").toString()).contains("c-quit"); // 벡터가 되찾은 근거
+  }
+
+  /** ③ 생성: 벡터까지 간 질문만, ES 에서 끝난 것은 부르지 않고, 생성이 실패해도 근거는 돌려준다. */
+  @Test
+  void answerIsGeneratedOnlyForHybridAndFailureKeepsEvidence() {
+    vec.stubFor(
+        post(urlPathEqualTo("/api/chat"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"message\":{\"role\":\"assistant\",\"content\":\"<think>x</think>퇴사하면 접속할 수 없습니다.\"}}")));
+    JsonNode es = ask("로그인 유지 시간은 최대 몇 시간이에요?");
+    assertThat(es.path("exit").asString()).isEqualTo("ES");
+    assertThat(es.path("answer").isNull() || es.path("answer").isMissingNode()).isTrue();
+    assertThat(vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat")))).isEmpty();
+
+    JsonNode hybrid = ask("회사를 그만둔 사람도 접속이 되나요?");
+    assertThat(hybrid.path("exit").asString()).isEqualTo("HYBRID");
+    assertThat(hybrid.path("answer").asString()).isEqualTo("퇴사하면 접속할 수 없습니다.");
+    String chat =
+        vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat"))).get(0).getBodyAsString();
+    assertThat(chat).contains("\"think\":false", "\"num_ctx\":8192", "정지되거나 퇴사하면");
+
+    vec.stubFor(post(urlPathEqualTo("/api/chat")).willReturn(aResponse().withStatus(500)));
+    JsonNode failed = ask("회사를 그만둔 사람도 접속이 되나요?");
+    assertThat(failed.path("exit").asString()).isEqualTo("HYBRID");
+    assertThat(failed.path("answer").isNull() || failed.path("answer").isMissingNode()).isTrue();
+    assertThat(failed.path("evidence").toString()).contains("c-quit");
   }
 
   @Test

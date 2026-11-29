@@ -25,8 +25,9 @@ class RagSearchTest {
   @Test
   void policyBoostReordersOnlyOperatorAndKeepsRaw() {
     var props =
-        new RagQueryProperties(null, null, 1.5, 0, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1));
-    var s = new RagSearch(null, null, props);
+        new RagQueryProperties(
+            null, null, 1.5, 0, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null);
+    var s = new RagSearch(null, null, props, null);
     var raw = List.of(h("app", "APP_GUIDE", 20), h("pol", "POLICY", 15));
     assertThat(s.boost(raw, "OPERATOR"))
         .extracting(SearchHit::chunkId)
