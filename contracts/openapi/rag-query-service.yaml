@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.3.1
+  version: 0.4.0
   description: |
+    0.4.0(2026-11-29, 사용자 "1, 2 해줘"): `evidence[].content` — 근거 청크 본문(화면에 근거를 보여 주기 위한 것).
     0.3.1(2026-11-29, 사용자 "추천대로"): `answer` 는 **직원 범위에서만**. 모델이 근거 없음이라 했거나 인용이 없거나 답의 숫자가 인용 근거에 없거나 질문을 되풀이하면 null.
     0.3.0(2026-11-29, 사용자 "추천안"): ③ 답 생성 — 벡터까지 간 질문(exit HYBRID)만 `answer`(qwen3:4b, 3문장 이내). ES 에서 끝난 것·답변 불가는 null,
       생성 실패·25초 초과도 null(근거만).
@@ -82,6 +83,7 @@ components:
         sectionPath: { type: string }
         heading: { type: string }
         documentType: { type: [string, 'null'], enum: [POLICY, REFERENCE, APP_GUIDE, FAQ, null] }
+        content: { type: [string, 'null'], description: '(0.4.0) 청크 본문(마크다운일 수 있다)' }
         raw: { type: number, description: 원래 점수(BM25 _score 또는 벡터 코사인) }
         score: { type: number, description: 정렬에 쓴 점수(가중치 또는 RRF) }
     RagSearchResult:

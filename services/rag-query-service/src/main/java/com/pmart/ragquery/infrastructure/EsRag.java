@@ -4,6 +4,7 @@ import com.pmart.ragquery.application.RagQueryProperties;
 import com.pmart.ragquery.domain.SearchHit;
 import java.net.http.HttpClient;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -82,6 +83,29 @@ public class EsRag {
     List<String> out = new ArrayList<>();
     for (JsonNode t : r.path("tokens")) {
       out.add(t.path("token").asString());
+    }
+    return out;
+  }
+
+  /** 청크 ID → 본문. 색인에 없는 ID 는 빠진다. */
+  public Map<String, String> contents(String alias, List<String> chunkIds) {
+    if (chunkIds.isEmpty()) {
+      return Map.of();
+    }
+    JsonNode r =
+        post(
+            "/" + alias + "/_search",
+            Map.of(
+                "size",
+                chunkIds.size(),
+                "_source",
+                List.of("chunkId", "content"),
+                "query",
+                Map.of("terms", Map.of("chunkId", chunkIds))));
+    Map<String, String> out = new HashMap<>();
+    for (JsonNode hit : r.path("hits").path("hits")) {
+      JsonNode s = hit.path("_source");
+      out.put(s.path("chunkId").asString(""), s.path("content").asString(""));
     }
     return out;
   }

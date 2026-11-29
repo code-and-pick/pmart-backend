@@ -66,6 +66,12 @@ public class RagSearch {
     this.evaluator = new SearchConfidenceEvaluator(props.minCoverage(), props.minRelGap());
   }
 
+  /** 돌려주는 카드에 본문을 붙인다(화면이 근거를 읽게). */
+  private List<SearchHit> withContents(String alias, List<SearchHit> cards) {
+    Map<String, String> text = es.contents(alias, cards.stream().map(SearchHit::chunkId).toList());
+    return cards.stream().map(h -> h.withContent(text.get(h.chunkId()))).toList();
+  }
+
   /**
    * @param scope OPERATOR 또는 CUSTOMER
    */
@@ -92,7 +98,8 @@ public class RagSearch {
     ms.put("es", (System.nanoTime() - t0) / 1_000_000);
     if (d.acceptAtEs()) {
       log.info("RAG 검색 끝=ES scope={} 판정={} ms={}", scope, d.reason(), ms);
-      return new Result(Exit.ES, top(ranked, props.cards()), d, null, 0, ms, null);
+      return new Result(
+          Exit.ES, withContents(alias, top(ranked, props.cards())), d, null, 0, ms, null);
     }
     long t1 = System.nanoTime();
     VectorClient.Result v = vectors.search(alias, question, 10);
@@ -123,7 +130,7 @@ public class RagSearch {
         cos1,
         answer != null,
         ms);
-    return new Result(Exit.HYBRID, evidence, d, cos1, 1, ms, answer);
+    return new Result(Exit.HYBRID, withContents(alias, evidence), d, cos1, 1, ms, answer);
   }
 
   List<SearchHit> boost(List<SearchHit> raw, String scope) {

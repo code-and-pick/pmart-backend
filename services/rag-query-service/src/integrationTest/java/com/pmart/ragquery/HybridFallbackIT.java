@@ -263,11 +263,14 @@ class HybridFallbackIT {
     JsonNode es = ask("로그인 유지 시간은 최대 몇 시간이에요?");
     assertThat(es.path("exit").asString()).isEqualTo("ES");
     assertThat(noAnswer(es)).isTrue();
+    // 근거에는 본문이 담긴다(화면에 함께 보여 준다)
+    assertThat(es.path("evidence").get(0).path("content").asString()).contains("최대 12시간");
     assertThat(vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat")))).isEmpty();
 
     JsonNode hybrid = ask(QUIT);
     assertThat(hybrid.path("exit").asString()).isEqualTo("HYBRID");
     assertThat(hybrid.path("answer").asString()).isEqualTo("퇴사하면 접속할 수 없습니다.");
+    assertThat(hybrid.path("evidence").toString()).contains("새로 로그인할 수 없습니다");
     String chat =
         vec.findAll(postRequestedFor(urlPathEqualTo("/api/chat"))).get(0).getBodyAsString();
     assertThat(chat).contains("\"format\":\"json\"", "\"think\":false", "정지되거나 퇴사하면");
