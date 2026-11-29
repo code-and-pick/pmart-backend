@@ -16,7 +16,7 @@
 ## 화면용 경로와 권한 (2026-11-29 사용자 "추천안")
 - `POST /api/v1/rag-searches` — 토큰 필수, **범위는 서버가 토큰 주체로**(직원 OPERATOR·회원 고객 CUSTOMER, 비회원·라이더 403). 요청의 범위는 받지 않는다. 계약 0.2.0, `common-security` 추가.
 - 내부 경로는 그대로(ADR-0026 — 게이트웨이에서만 막는다). 포트를 닫지 않는다(감시 수집). 시험 `HybridFallbackIT.userPathDecidesScopeFromToken`.
-- 아직: 게이트웨이 경로(pmart-config)·LAN 배포·화면.
+- 2026-11-29 저녁 게이트웨이 경로·허용 목록과 함께 LAN 배포·확인. 아직: 화면.
 
 ## 확인 (2026-11-28, PC 1)
 - 단위: 판정이 2차 검증 기록 149문항(회귀 88 + dev 38 + final 23)의 Python 판정과 모두 같음, 지표 계산·RRF·가중치 정렬(원래 점수 유지). embedding-service 통합 시험에 벡터 검색 API(범위 밖 청크 안 나옴).
