@@ -32,15 +32,22 @@ bash deploy/vault/vault-remote.sh audit [N]         # 감사 로그 마지막 N 
 bash deploy/vault/vault-remote.sh sync              # pc2 운영 폴더를 origin/main 으로(추적 파일이 깨끗할 때만)
 ```
 
-### 관리자 토큰 작업 — setup 과 appconfig 넣기 (2026-11-29 기준 남은 것)
-PC 1 의 **별도 Git Bash 터미널**에서, 이 순서로(setup 이 `appconfig/` 권한을 넣으므로 먼저):
+### 관리자 토큰 작업 — setup 과 appconfig 넣기 (2026-11-29 12:44 사용자 실행 — 끝남)
+`vault-remote.sh` 의 옛 이름은 `vault-pc1.sh`(같은 스크립트, 2026-11-29 이름만 바꿈 — 옛 이름 파일은 없다).
+PC 1 의 **별도 Git Bash 터미널**에서, 이 순서로(setup 이 관리자 정책에 `appconfig/` 권한을 넣으므로 먼저):
 ```bash
 cd /c/development/pmart-project/pmart-backend
 bash deploy/vault/vault-remote.sh setup
 bash deploy/vault/vault-remote.sh load-appconfig C:/Users/jong9/pmart-appconfig/appconfig-bundle
 ```
-- `setup`: PR #570 관리자 정책(`appconfig/`)과 config-server secret-id 만료 없음을 넣는다. 관리자 토큰 1번.
-- `load-appconfig`: Vault-only 시험 데이터 106 경로를 `appconfig/` 에 넣고 다시 읽어 대조한다(끝에 "확인: 106/106"). 관리자 토큰 1번.
+- `setup`(관리자 토큰 1번) — appconfig 권한만이 아니다:
+  - **정책 다시 등록**(`policies/*.hcl` 5개 — `pmart-admin`·`config-server-read`·`pmart-deployer`·`pmart-ops-read`·`pmart-read`). 이 중 `pmart-admin` 에 **`appconfig/` 권한(PR #570)** — 관리자 토큰으로 appconfig 마운트를 만들고 쓸 수 있게
+  - **AppRole `config-server` 설정 갱신** — secret-id **만료 없음**(`secret_id_ttl=0`), 토큰 1h·최대 24h
+  - `pmart/`·`config/` 마운트·approle 인증·감사 로그는 있으면 확인만
+- `load-appconfig`(관리자 토큰 1번) — appconfig 쪽 나머지:
+  - KV v2 마운트 `appconfig/`, 정책 `config-server-vault-only`(`appconfig/data/*` 읽기만), AppRole `config-server-vault`(만료 없음)
+  - 시험 데이터 106 경로를 넣고 다시 읽어 묶음과 대조(끝에 "확인: 106/106")
+- 2026-11-29 실행 기록(감사 로그): setup 12:44:03 KST(정책 5·AppRole config-server 갱신), load-appconfig 12:44:23~12:45:29(마운트·정책·AppRole config-server-vault, create 106·read 106).
 - 끝나면 비밀이 든 묶음 두 곳을 지운다: pc2 `C:\Users\jong9\pmart-appconfig`, PC 1 `deploy/lan/.secrets/appconfig-bundle`.
 
 ### 옛 폴더에서 운영 폴더로 옮기기 (한 번 — 2026-11-29 11:54 끝남)
