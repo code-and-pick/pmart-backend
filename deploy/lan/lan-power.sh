@@ -11,7 +11,8 @@
 #   --dry-run 은 감시도 건드리지 않는다. PMART_POWER_KEEP_WATCH=1 이면 감시를 건드리지 않는다.
 #
 # 단계마다 **전 PC** 를 함께(PC 별로 끝까지가 아니라) — 앞 단계가 모두 끝난 뒤 다음 단계:
-#   1 입구·보조   api-gateway, *-web, api-docs, relay, connect(Debezium)·registrar, mail-provisioner, exporter, log-janitor
+#   1 입구·보조   api-gateway, *-web, api-docs, relay, connect(Debezium)·registrar, mail-provisioner, exporter, log-janitor,
+#                 zipkin(저장소가 es-logs 라 6 뒤에 켜야 healthy — 2026-11-29 첫 start 에서 9 에 두어 멈춤)
 #   2 업무 서비스 *-service(아래 3 제외), backoffice-bff
 #   3 인증       auth-service, employee-auth-service, rider-auth-service
 #   4 eureka-server
@@ -19,7 +20,7 @@
 #   6 중간 인프라 keycloak, roundcube, mailserver, ollama, kibana, logstash-*, es-*(검색·로그), s3
 #   7 Kafka      kafka-1·2·3
 #   8 저장소     redis, postgres, rag-pgvector (stop 은 정상 종료 시간 60초)
-#   9 관측       log-shipper, host-disk, zipkin, prometheus, alertmanager, grafana(멈출 때 마지막, 켤 때 처음)
+#   9 관측       log-shipper, host-disk, prometheus, alertmanager, grafana(멈출 때 마지막, 켤 때 처음)
 # compose 프로젝트 pmart-lan 만. Vault(pmart-vault)·다른 프로젝트 컨테이너는 건드리지 않는다.
 # start 는 한 번만 도는 컨테이너(restart: "no" — es-init-*, mail-accounts-init, RAG ingest 작업)를 켜지 않는다.
 # 모르는 인자·단계를 모르는 이름이 있으면 **아무것도 하기 전에** 중단한다 — 새 구성요소는 아래 tier_of 에 넣는다.
@@ -35,7 +36,7 @@ WATCH_TASK="PMart LAN Watch"
 
 tier_of() {
   case "$1" in
-    api-gateway|*-web|api-docs|config-relay|docs-relay|connect|connector-registrar|mail-provisioner|*-ingest|es-exporter-*|kafka-exporter|log-janitor) echo 1 ;;
+    api-gateway|*-web|api-docs|config-relay|docs-relay|connect|connector-registrar|mail-provisioner|*-ingest|es-exporter-*|kafka-exporter|log-janitor|zipkin) echo 1 ;;  # zipkin 은 저장소 es-logs(6) 뒤에
     auth-service|employee-auth-service|rider-auth-service) echo 3 ;;
     eureka-server) echo 4 ;;
     config-server) echo 5 ;;
@@ -43,7 +44,7 @@ tier_of() {
     keycloak|roundcube|mailserver|mail-accounts-init|ollama|kibana|logstash-*|es-init-*|es-*|s3) echo 6 ;;
     kafka-*) echo 7 ;;
     redis|postgres|rag-pgvector) echo 8 ;;
-    log-shipper|host-disk|zipkin|prometheus|alertmanager|grafana) echo 9 ;;
+    log-shipper|host-disk|prometheus|alertmanager|grafana) echo 9 ;;
     *) echo 0 ;;
   esac
 }

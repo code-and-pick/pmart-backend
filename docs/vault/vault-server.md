@@ -71,7 +71,9 @@ bash deploy/vault/vault-remote.sh status     # "운영 폴더"가 ...\pmart-vaul
 - **값이 남지 않는다**: 토큰·키는 명령줄 인자·로그·파일·저장소에 두지 않고 ssh 표준입력으로만 pc2 로 간다. `vault-remote.sh`·`remote.sh` 안에 토큰·키 값은 없다.
 - **CR 문제(그래서 `remote.sh` 가 있다)**: pc2 의 ssh 기본 셸(PowerShell)이 표준입력 줄 끝에 CR 을 붙인다. 그대로 넘기면 토큰·키가 한 글자 길어진다(2026-11-29 시험). `remote.sh` 가 CR 을 지운 뒤 `vault.sh` 에 넘긴다. PowerShell 은 명령줄 안의 따옴표·백슬래시도 바꾸므로 명령줄에 셸 코드를 넣지 않고 이 파일을 거친다.
 - **unseal 키는 3개, 해제에는 2개**: 초기화 때 3조각을 만들었고(Shamir, `vault.sh` 의 KEY_SHARES=3·KEY_THRESHOLD=2, ADR-0100 결정 8) 그중 **아무 2개**면 풀린다(순서 상관없음). 하나를 잃어도 나머지 둘로 열 수 있고, 하나만 새면 열리지 않는다. `unseal` 은 2개만 묻는다(첫 키에 이미 풀려 있으면 두 번째는 쓰이지 않는다). 세 번째 키는 따로 보관한다.
-- **보관 위치(기존 그대로)**: unseal 키·관리자 토큰은 관리자 구글 드라이브. 배포 토큰(pmart-deployer)은 원본과 별도로 PC 1 `deploy/lan/.secrets/vault-deployer-token` 에도 둔다(render 가 쓴다). 링크·값은 대화·문서에 적지 않는다.
+- **PC 1 운영은 루트 토큰(2026-11-29, ADR-0102)**: PC 1 `deploy/lan/.secrets/vault-root-token`(git 제외)을 render 와 Vault 작업이 읽는다. 폐기하지 않는다. 아래 명령 표의 "관리자 토큰" 자리에 루트 토큰을 넣어도 된다.
+- **보관 위치**: unseal 키는 관리자 구글 드라이브. 옛 관리자(`pmart-admin`)·배포(`pmart-deployer`) 토큰은 폐기하지 않았지만 평소에 쓰지 않는다(32일 안에 `renew` 하지 않으면 만료). 링크·값은 대화·문서에 적지 않는다.
+- **자동 unseal 링크 파일**: pc2 `.pmart-vault\unseal-keys-url` 과 같은 사본이 PC 1 `C:\development\pmart-project\.pmart-vault\` 에도 있다(2026-11-29 사용자). **파일 링크만** 된다 — 폴더 링크를 넣으면 `키를 못 받음` 으로 실패했다(2026-11-29). 그 뒤 `unseal-url-save` 가 폴더 링크·파일 링크가 아닌 주소를 저장 전에 거절한다(pc2 쪽 `vault.sh` 의 검사는 `vault-remote.sh sync` 뒤에 적용). 파일 링크로 실제 드라이브에서 자동 unseal 확인(14:18).
 - **sealed 가 되는 경우**(자동 unseal 키 파일이 없을 때 — 아래 "자동 unseal" 절): 컨테이너를 멈췄다 켜거나(`stop`→`start`, `restart`), 다시 만들거나(`up`), pc2 를 재부팅하면. sealed 동안 config-server 가 비밀을 주지 못해 **서비스가 새로 뜨지 못한다**(이미 떠 있는 것은 그대로). LAN 을 켜기 전에 `status` 로 unsealed 인지 본다.
 - **LAN 켜기·끄기와 별개**: `deploy/lan/lan-power.sh` 는 Vault 를 건드리지 않는다(프로젝트 `pmart-lan` 만).
 - **ssh 로는 이미지를 새로 받지 못한다**: ssh 세션에서 Docker 자격 증명 저장소가 안 열려 pull 이 실패한다(2026-11-29 pc4 에서 확인). 지금 이미지는 pc2 에 있어 문제없고, 버전을 올릴 때는 pc2 에서 직접 받는다.
@@ -83,7 +85,7 @@ bash deploy/vault/vault-remote.sh status     # "운영 폴더"가 ...\pmart-vaul
 - **쌓이는 때 = secret-id 를 새로 발급할 때**: LAN 은 render·`lan.sh deploy`(PC 4)마다. 컨테이너 재시작·`docker start`·`lan-power.sh start`·감시의 `lan.sh restart` 는 이미 받은 것을 다시 쓰므로 쌓이지 않는다.
 - **쌓이는 곳 = Vault 서버 데이터 볼륨 `pmart-vault_data`**(Raft). 원값이 아니라 HMAC·메타데이터, 하나에 수백 바이트. 스냅샷에도 들어가 복원하면 같이 온다. 감사 로그에는 발급 기록(HMAC)만. PC 4 config-server 비밀 폴더에는 지금 쓰는 1개만(배포마다 덮어씀).
 - 정리: 관리자 토큰으로 `auth/approle/role/config-server/secret-id-accessor/list` → 안 쓰는 것 `secret-id-accessor/destroy`. 하나가 새면 바로 지운다.
-- 관리자·배포 토큰(`pmart-admin`·`pmart-deployer`)은 별개 — 32일 주기, `renew` 로 늘린다.
+- 관리자·배포 토큰(`pmart-admin`·`pmart-deployer`)은 별개 — 32일 주기, `renew` 로 늘린다. 2026-11-29 부터 평소에는 루트 토큰을 쓴다(ADR-0102). secret-id 발급·폐기도 루트 토큰으로 된다.
 
 ## 네이티브 환경(PC 6)에서
 - Vault 는 Go 실행 파일이라 GraalVM 네이티브 대상이 아니다 — **공식 이미지를 그대로 받아 띄운다**(태그 대신 digest 고정 권장). 같은 `compose.yaml`(config·리스너·policies·데이터·감사 로그 볼륨).

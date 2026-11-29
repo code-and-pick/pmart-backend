@@ -20,7 +20,7 @@
 5. **서비스마다 AppRole** — 정책 `svc-<앱>`(자기 `config/` 경로 읽기만) + AppRole `svc-<앱>`(토큰 1h·최대 24h, secret-id 90일). secret-id·토큰은 placement.conf 의 **그 앱 PC IP 로 묶는다**(다른 PC 에서는 못 쓴다). Vault PC(pc2)의 앱은 Docker 게이트웨이(172.21.0.1 확인)로 들어오므로 Docker 대역도 허용. `service-roles.sh` 가 placement.conf 에서 만든다(2026-11-28 53개).
 6. **배포는 배포 토큰으로** — 정책 `pmart-deployer`(role-id 읽기·secret-id 발급만, 비밀·역할 설정 못 바꿈). render.sh 가 배포 때 숨김 입력으로 받아 서비스별 secret-id 를 발급해 PC 별 `build/<pc>/.env`(git 제외)에 넣는다. 서비스의 첫 로그인 열쇠(secret-id)만 PC 에 남고 비밀 값은 남지 않는다.
 7. **목록은 통째로** — Spring 은 목록을 우선순위가 가장 높은 출처 하나에서 통째로 받는다. `signing.keys[0]` 처럼 {cipher} 가 든 목록 항목은 같은 항목의 일반 값(kid)도 Vault 에 두고, Git 쪽 목록은 지운다(`VaultClientLanIT` 로 확인).
-8. **Vault 자체의 열쇠** — unseal 키 3개(해제 2개, Shamir)는 관리자 구글 드라이브(사용자 결정 — 처음 넣을 비밀의 원본도 구글 드라이브). root 토큰은 초기 설정 뒤 폐기. 평소에는 관리자 토큰(`pmart-admin`, -orphan, 32일 주기 갱신). 감사 로그 켬. 백업은 Raft 스냅샷(`vault.sh snapshot`, unseal 키와 다른 곳).
+8. **Vault 자체의 열쇠** — unseal 키 3개(해제 2개, Shamir)는 관리자 구글 드라이브(사용자 결정 — 처음 넣을 비밀의 원본도 구글 드라이브). root 토큰은 초기 설정 뒤 폐기. 평소에는 관리자 토큰(`pmart-admin`, -orphan, 32일 주기 갱신). **(이 두 문장은 2026-11-29 ADR-0102 로 대체 — PC 1 운영은 루트 토큰)** 감사 로그 켬. 백업은 Raft 스냅샷(`vault.sh snapshot`, unseal 키와 다른 곳).
 9. **전환 순서** — ① Vault·데이터·AppRole·코드(완료) → ② render.sh 에 결정 4 의 환경변수·CA 마운트·secret-id 발급(PC 1) → ③ 이미지 재빌드 → ④ 서비스 하나(payment-service) 먼저 → 전체 → ⑤ **그 뒤에만** pmart-config 의 `{cipher}` 줄·signing.keys 목록·서비스 시험 사본 삭제, render.sh 암호화 단계 제거. ⑤ 를 먼저 하면 서비스가 비밀 없이 기동 실패한다.
 
 ## 대안

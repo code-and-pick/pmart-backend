@@ -2,7 +2,7 @@
 # config-server Vault-only 시험 서버(2026-11-29) — pc4 에 config-server 를 하나 더(:8889, 프로필 vault 만, Vault appconfig/).
 # 지금 config-server(:8888, Git + Vault)와 서비스는 건드리지 않는다. compose 밖 컨테이너 pmart-cs-vault-test(네트워크 pmart-lan_default).
 #
-#   bash deploy/lan/checks/appconfig/cs_vault_test.sh up      # secret-id 새로 발급(배포 토큰) → pc4 에 띄움
+#   bash deploy/lan/checks/appconfig/cs_vault_test.sh up      # secret-id 새로 발급(루트 토큰 파일) → pc4 에 띄움
 #   bash deploy/lan/checks/appconfig/cs_vault_test.sh status
 #   bash deploy/lan/checks/appconfig/cs_vault_test.sh down    # 컨테이너·pc4 비밀 폴더 지움
 #
@@ -24,7 +24,7 @@ case "${1:-}" in
   up)
     img="$(awk '/^  config-server:/{f=1} f && /image:/{print $2; exit}' $LAN/build/pc4/compose.yml)"
     [ -n "$img" ] || { echo "pc4 compose 에서 config-server 이미지를 못 찾음(render 먼저)" >&2; exit 1; }
-    tok="$(sed -e '1s/^\xEF\xBB\xBF//' "$SECRETS/vault-deployer-token" | tr -d '\r\n\t ')"
+    tok="$(sed -e '1s/^\xEF\xBB\xBF//' "$SECRETS/vault-root-token" | tr -d '\r\n\t ')"   # ADR-0102
     api() { printf 'X-Vault-Token: %s\n' "$tok" | curl -sf --cacert "$CA" --ssl-revoke-best-effort -H @- -X "$1" "$VAULT_URI/v1/$2"; }
     rid="$(api GET auth/approle/role/$ROLE/role-id | grep -o '"role_id":"[^"]*"' | cut -d'"' -f4)"
     sid="$(api POST auth/approle/role/$ROLE/secret-id | grep -o '"secret_id":"[^"]*"' | cut -d'"' -f4)"

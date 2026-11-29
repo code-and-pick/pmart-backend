@@ -41,3 +41,7 @@
 - `ConfigServerVaultIT`(4 — Vault 1.21.4 dev-tls 컨테이너, LAN 과 같은 정책 `config/data/*` 읽기만): Vault 출처가 Git 보다 앞·같은 속성은 Vault 값·Git 의 다른 값 유지 / Vault 경로 없는 앱은 Git 만 / 서비스(config client)는 비밀은 Vault 값·목록(`pmart.auth.signing.keys`)은 Vault 것 1개로 통째로 / 틀린 secret-id 면 config-server 응답 500(`VaultLoginException: invalid role or secret ID`)·fail-fast 서비스 기동 실패. `VaultTrustStorePostProcessorTest`(4). 기존 `ConfigServerIT` 9·`MonitorBusIT` 3·`ConfigCipherToolTest` 5 그대로 통과(`:platform-services:config-server:check`).
 - ② render.sh(2026-11-29): `vault-apps.conf` 에 `config-server` 를 적으면(all 에는 들지 않음) config-server 에 `SPRING_PROFILES_ACTIVE=git,vault`·`PMART_VAULT_HOST/PORT`·CA 마운트(`/etc/pmart-vault/ca.pem`), 비밀 디렉터리에 role-id·secret-id 파일(배포 토큰으로 **render 마다 새 secret-id**). 확인: `PMART_VAULT_APPS=config-server` 로 render → pc4 compose·파일(각 36바이트)·CA 동일, 서비스 Vault 환경변수 0. 받은 자격으로 **pc4 의 config-server 컨테이너 안에서 실제 AppRole 로그인 성공**(정책 config-server-read·default, 토큰 1h) — 다른 PC 출발지(172.20.0.1)여도 됨(IP 묶음 없음). 확인 뒤 build/ 는 원래대로 되돌림.
 - 남은 것: ③ LAN(`vault-apps.conf` 에 config-server → config-server 이미지 재빌드·pc4 배포).
+
+## Vault-only 시험과 결정 (2026-11-29 오후)
+- ③ 적용 뒤, 일반 설정까지 Vault 에 넣은 Vault-only config-server(시험용 pc4 :8889, 마운트 `appconfig/`)를 지금 서버(:8888)와 대조: **앱 53개 모두 키·값 같음**. `audit-service` 하나를 :8889 에 붙여 다시 만들어 설정 수신·기동·health UP 확인(업무 동작은 시험하지 않음) 뒤 원복, 시험 서버 삭제.
+- **결정(사용자 "유지해"): 지금 구조(Git + Vault 복합)를 유지한다.** Vault-only 는 가능하나 일반 설정의 Git 이력·PR 검토·웹훅 자동 반영을 잃는다. `appconfig/` 마운트와 AppRole `config-server-vault` 는 시험용으로 남아 있다(정리 전).

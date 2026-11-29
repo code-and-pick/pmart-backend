@@ -11,6 +11,7 @@
 #   bash deploy/vault/vault-remote.sh snapshot          관리자 토큰 → pc2 에 스냅샷 → PC 1 <pmart-project>/pmart-vault-backups/ 로 복사
 #   bash deploy/vault/vault-remote.sh renew             갱신할 토큰(관리자·배포) 숨김 입력 → vault.sh renew
 #   bash deploy/vault/vault-remote.sh deployer-token    관리자 토큰 → 새 배포 토큰을 PC 1 deploy/lan/.secrets/vault-deployer-token 으로(pc2 파일은 지움)
+#   bash deploy/vault/vault-remote.sh generate-root     unseal 키 2개 → 새 루트 토큰을 PC 1 deploy/lan/.secrets/vault-root-token 에(화면에 안 냄)
 #   bash deploy/vault/vault-remote.sh load-appconfig <pc2 묶음 폴더>   관리자 토큰 → appconfig-load.sh(Vault-only 시험 데이터)
 #   bash deploy/vault/vault-remote.sh up                pc2 운영 폴더에서 vault.sh up(만들기·다시 만들기 — 다시 만들면 sealed → unseal)
 #   bash deploy/vault/vault-remote.sh start|stop|restart  컨테이너만(docker start/stop/restart — 설정 그대로). 멈췄다 켜면 sealed → unseal
@@ -66,6 +67,8 @@ case "$cmd" in
     # 자동 unseal 키를 구글 드라이브 공유 링크에서 받게 — pc2 <pmart-project>/.pmart-vault/unseal-keys-url 에 링크 한 줄(2026-11-29 사용자)
     ops_ready
     u="$(ask '구글 드라이브 공유 링크')"
+    # pc2 로 보내기 전에 여기서도 거른다(pc2 운영 폴더를 sync 하기 전에도 동작). 폴더 링크는 시작 스크립트가 못 받는다
+    case "$u" in */folders/*) unset u; echo "폴더 링크다 — 폴더 안의 키 파일 링크(/file/d/)를 넣는다 — 저장하지 않음" >&2; exit 1 ;; esac
     printf '%s\n' "$u" | vrun vault.sh unseal-url-save; unset u
     ;;
   setup|renew)
@@ -93,6 +96,13 @@ case "$cmd" in
     (umask 077; scp -q -o BatchMode=yes "$HOST:$OPS/deploy/vault/.init/deployer-token.txt" "$dst")
     ps_r "Remove-Item -Force '$OPS/deploy/vault/.init/deployer-token.txt'"
     echo "배포 토큰: $dst ($(wc -c < "$dst") bytes, 이전 것은 .bak-*) — pc2 파일은 지움"
+    ;;
+  generate-root)
+    # 새 루트 토큰 — PC 1 에서 Vault API 를 직접 부른다(pc2 파일은 바꾸지 않는다). 결과는 파일에만, 화면에 내지 않는다
+    out=deploy/lan/.secrets/vault-root-token
+    mkdir -p "$(dirname "$out")"
+    k1="$(ask 'unseal 키 1/2')"; k2="$(ask 'unseal 키 2/2')"
+    printf '%s\n%s\n' "$k1" "$k2" | python -X utf8 deploy/vault/generate_root.py "$VAULT_URI" "$CA" "$out"; unset k1 k2
     ;;
   load-appconfig)
     ops_ready
@@ -126,5 +136,5 @@ for l in sys.stdin:
     ps_r "cd '$OPS'; if (git status --porcelain --untracked-files=no) { 'pc2 운영 폴더에 추적 파일 변경이 있다 — 중단'; exit 1 }; git fetch -q origin; git checkout -q --detach origin/main; git log --oneline -1"
     echo "설정(config/·compose.yaml)이 바뀌었으면: restart → unseal. 정책만 바뀌었으면: setup"
     ;;
-  *) sed -n '2,25p' "$0"; exit 2 ;;
+  *) sed -n '2,24p' "$0"; exit 2 ;;
 esac

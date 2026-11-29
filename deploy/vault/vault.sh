@@ -114,6 +114,12 @@ case "${1:-}" in
     read -rsp "구글 드라이브 공유 링크 (입력은 보이지 않음): " url || true; echo
     url="$(printf '%s' "${url:-}" | tr -d '\r\t ')"
     case "$url" in https://drive.google.com/*|https://docs.google.com/*) ;; *) unset url; echo "[vault] 구글 드라이브 링크(https://drive.google.com/…)가 아니다 — 중단" >&2; exit 1 ;; esac
+    # 시작 스크립트(entrypoint-unseal.sh)는 **파일 링크**만 받는다 — 폴더 링크를 저장하면 켤 때 '키를 못 받음'(2026-11-29 실제로 그랬다)
+    case "$url" in
+      */folders/*) unset url; echo "[vault] 폴더 링크다 — 폴더 안의 키 **파일**을 우클릭해 링크를 복사한다(주소에 /file/d/) — 저장하지 않음" >&2; exit 1 ;;
+      */file/d/*|*\?id=*|*\&id=*) ;;
+      *) unset url; echo "[vault] 파일 링크가 아니다(…/file/d/<ID>… · …?id=<ID>) — 저장하지 않음" >&2; exit 1 ;;
+    esac
     mkdir -p "$kdir"
     wdir="$(cygpath -w "$kdir" 2>/dev/null || echo "$kdir")"
     MSYS_NO_PATHCONV=1 icacls "$wdir" /inheritance:r /grant:r "${USERNAME:-$USER}:(OI)(CI)F" "SYSTEM:(OI)(CI)F" >/dev/null 2>&1 || true
