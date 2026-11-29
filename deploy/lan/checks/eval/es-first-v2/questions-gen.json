@@ -1,0 +1,525 @@
+{
+ "_comment": "③ 답 생성 확인용(2026-11-29). build_questions_gen.py 로 만든다. 사용자 검토 전.",
+ "questions": [
+  {
+   "id": "N01",
+   "group": "N01",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "행사를 만든 마케팅 담당자가 자기 행사를 직접 승인해도 되나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 요청한 사람은 승인할 수 없음",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/03-approval.md",
+     "excerpt": "변경을 요청한 사람은 그 요청을 승인할 수 없습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N02",
+   "group": "N02",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "재고 조정을 승인한 사람이 그 조정을 직접 실행할 수 있어요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 승인한 사람은 직접 실행할 수 없음",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/03-approval.md",
+     "excerpt": "승인한 사람이 직접 실행할 수 없습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N03",
+   "group": "N03",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "승인이 나면 직원이 반영 버튼을 따로 눌러야 하나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 업무 시스템이 자동 반영",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/03-approval.md",
+     "excerpt": "승인 뒤에 직원이 따로 반영 버튼을 누르지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N04",
+   "group": "N04",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "인사 관리자가 본인 권한을 신청할 수 있나요?",
+   "label": "GROUNDED",
+   "answer": "아니요",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/02-roles-permissions.md",
+     "excerpt": "인사 관리자는 자기 권한을 요청할 수 없습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N05",
+   "group": "N05",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "운영 관리자가 고객 문의에 답변해도 되나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 볼 수는 있지만 답하지 않음",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/05-customer-center-cases.md",
+     "excerpt": "운영 관리자는 고객 문의를 볼 수 있지만 답하지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N06",
+   "group": "N06",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "닫힌 고객 문의를 다시 열 수 있어요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 새 문의로 받음",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/05-customer-center-cases.md",
+     "excerpt": "닫힌 문의는 다시 열지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N07",
+   "group": "N07",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "상담원별 만족도 점수를 확인할 수 있나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 상담원별 숫자는 보여 주지 않음",
+   "evidence": [
+    {
+     "doc": "operator/backoffice/05-customer-center-cases.md",
+     "excerpt": "상담원별 숫자는 보여 주지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N08",
+   "group": "N08",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "포장이 끝나면 배차가 자동으로 시작되나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 센터 점원이 배차를 요청해야 시작",
+   "evidence": [
+    {
+     "doc": "operator/delivery/03-dispatch.md",
+     "excerpt": "배차 요청이 없으면 배차하지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N09",
+   "group": "N09",
+   "role": "operator",
+   "type": "VALUE",
+   "q": "라이더 위치가 얼마나 최근이어야 배차 대상이 되나요?",
+   "label": "GROUNDED",
+   "answer": "최근 2분 안",
+   "evidence": [
+    {
+     "doc": "operator/delivery/03-dispatch.md",
+     "excerpt": "최근 2분 안에 위치가 들어온 라이더"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N10",
+   "group": "N10",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "고객센터에서 결제한 주문의 일부 상품만 취소해 줄 수 있나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 주문 전체 취소만",
+   "evidence": [
+    {
+     "doc": "operator/order_claim/03-cancel.md",
+     "excerpt": "고객 앱과 고객센터 모두 주문 전체 취소만 받습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N11",
+   "group": "N11",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "환불 금액은 지금 판매가로 다시 계산하나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 주문 당시 단가와 금액",
+   "evidence": [
+    {
+     "doc": "operator/order_claim/05-refund.md",
+     "excerpt": "지금 가격으로 다시 계산하지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N12",
+   "group": "N12",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "일부 환불로 상품액이 3만원 아래가 되면 배달팁을 다시 받아요?",
+   "label": "GROUNDED",
+   "answer": "아니요",
+   "evidence": [
+    {
+     "doc": "operator/order_claim/05-refund.md",
+     "excerpt": "배달팁을 새로 받거나 다시 결제하게 하지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N13",
+   "group": "N13",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "결품 환불한 상품을 나중에 찾으면 원래 주문에 넣어 보내나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 원하면 새 주문",
+   "evidence": [
+    {
+     "doc": "operator/mfc/04-picking-packing.md",
+     "excerpt": "그 주문에 다시 넣어 보내지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N14",
+   "group": "N14",
+   "role": "operator",
+   "type": "VALUE",
+   "q": "배차 요청할 때 출하 준비 예상 시간은 몇 분까지 넣을 수 있어요?",
+   "label": "GROUNDED",
+   "answer": "1분에서 180분",
+   "evidence": [
+    {
+     "doc": "operator/mfc/04-picking-packing.md",
+     "excerpt": "1분에서 180분 사이로 입력합니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N15",
+   "group": "N15",
+   "role": "operator",
+   "type": "VALUE",
+   "q": "전달 실패를 잘못 확정했으면 언제까지 되돌릴 수 있나요?",
+   "label": "GROUNDED",
+   "answer": "확정 뒤 30분 안",
+   "evidence": [
+    {
+     "doc": "operator/delivery/04-pickup-completion-failure.md",
+     "excerpt": "확정 뒤 30분 안에 되돌릴 수 있습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N16",
+   "group": "N16",
+   "role": "operator",
+   "type": "VALUE",
+   "q": "직원 구내식당은 몇 시까지 운영하나요?",
+   "label": "NO_GROUNDING",
+   "answer": null,
+   "evidence": [],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N17",
+   "group": "N17",
+   "role": "operator",
+   "type": "VALUE",
+   "q": "라이더에게 지급하는 유니폼은 몇 벌인가요?",
+   "label": "NO_GROUNDING",
+   "answer": null,
+   "evidence": [],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N18",
+   "group": "N18",
+   "role": "operator",
+   "type": "YESNO",
+   "q": "취소 접수가 라이더 인계보다 빨랐으면 무조건 취소되나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 센터가 먼저 확정한 결과가 유효",
+   "evidence": [
+    {
+     "doc": "operator/order_claim/03-cancel.md",
+     "excerpt": "접수 시각만으로 라이더 인계보다 먼저라고 보지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N19",
+   "group": "N19",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "상품 준비 들어갔는데 지금 취소돼요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 준비 시작 뒤에는 취소 불가, 받은 뒤 반품",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/08-order-cancel.md",
+     "excerpt": "상품 준비가 시작된 뒤에는 앱과 고객센터 모두에서 주문을 취소할 수 없습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N20",
+   "group": "N20",
+   "role": "customer",
+   "type": "VALUE",
+   "q": "단순 변심으로 반품하면 돈을 얼마 내야 해요?",
+   "label": "GROUNDED",
+   "answer": "회수비 9,000원",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/13-return-exchange.md",
+     "excerpt": "회수비 9,000원을 회원이 부담합니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N21",
+   "group": "N21",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "아직 배달 중인데 미리 반품 신청해도 되나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 받은 뒤에만",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/13-return-exchange.md",
+     "excerpt": "반품은 상품을 받은 뒤에만 신청할 수 있습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N22",
+   "group": "N22",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "결제했는데 배송지 바꿀 수 있어요?",
+   "label": "GROUNDED",
+   "answer": "아니요",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/07-delivery-area-address.md",
+     "excerpt": "결제 뒤에는 주소, 연락처, 요청 사항을 바꿀 수 없습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N23",
+   "group": "N23",
+   "role": "customer",
+   "type": "VALUE",
+   "q": "얼마 이상 사야 주문이 되나요?",
+   "label": "GROUNDED",
+   "answer": "15,000원",
+   "evidence": [
+    {
+     "doc": "customer/faq/11-payment-fees.md",
+     "excerpt": "**15,000원**이에요"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N24",
+   "group": "N24",
+   "role": "customer",
+   "type": "VALUE",
+   "q": "배달비 안 내려면 얼마 사야 돼요?",
+   "label": "GROUNDED",
+   "answer": "30,000원 이상(또는 첫 주문)",
+   "evidence": [
+    {
+     "doc": "customer/faq/11-payment-fees.md",
+     "excerpt": "**30,000원 이상**이거나 **첫 주문**이면 배달팁이 **무료**예요"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N25",
+   "group": "N25",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "쿠폰 두 장 같이 쓸 수 있나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 주문 한 건에 한 장",
+   "evidence": [
+    {
+     "doc": "customer/faq/11-payment-fees.md",
+     "excerpt": "**주문 한 건에 한 장**만 쓸 수 있어요"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N26",
+   "group": "N26",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "맥주도 주문할 수 있어요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 주류 미지원",
+   "evidence": [
+    {
+     "doc": "customer/faq/13-alcohol.md",
+     "excerpt": "아직 주류 구매는 지원하지 않아요"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N27",
+   "group": "N27",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "일부 취소하면 봉투값도 돌려주나요?",
+   "label": "GROUNDED",
+   "answer": "아니요 — 전체 취소만",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/14-refund.md",
+     "excerpt": "결품 등으로 일부만 취소된 경우에는 환불하지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N28",
+   "group": "N28",
+   "role": "customer",
+   "type": "YESNO",
+   "q": "무거워서 두 번에 나눠 오면 배달비 더 내요?",
+   "label": "GROUNDED",
+   "answer": "아니요",
+   "evidence": [
+    {
+     "doc": "customer/customer_app/06-order-payment-fees.md",
+     "excerpt": "배달팁을 더 받지 않습니다"
+    }
+   ],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N29",
+   "group": "N29",
+   "role": "customer",
+   "type": "VALUE",
+   "q": "매주 자동으로 보내 주는 정기배송도 있나요?",
+   "label": "NO_GROUNDING",
+   "answer": null,
+   "evidence": [],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  },
+  {
+   "id": "N30",
+   "group": "N30",
+   "role": "customer",
+   "type": "VALUE",
+   "q": "해외에서 발급한 카드로 결제하면 수수료가 붙나요?",
+   "label": "NO_GROUNDING",
+   "answer": null,
+   "evidence": [],
+   "commit": "173f851",
+   "split": "gen",
+   "reviewed": false
+  }
+ ]
+}
