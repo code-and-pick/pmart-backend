@@ -49,6 +49,17 @@ public class OllamaClient {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("model", props.embeddingModel());
     body.put("input", inputs);
+    // 같은 임베딩 모델을 쓰는 다른 서비스(RAG)와 같은 실행 설정으로 — 다르면 ollama 가 모델을 다시 불러와 검색어 임베딩 상한(1.5초)을 넘는다
+    Map<String, Object> options = new LinkedHashMap<>();
+    if (props.embeddingNumGpu() != null) {
+      options.put("num_gpu", props.embeddingNumGpu());
+    }
+    if (props.embeddingNumCtx() != null) {
+      options.put("num_ctx", props.embeddingNumCtx());
+    }
+    if (!options.isEmpty()) {
+      body.put("options", options);
+    }
     if (props.keepAlive() != null) {
       body.put("keep_alive", props.keepAlive());
     }

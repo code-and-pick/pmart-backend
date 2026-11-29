@@ -34,7 +34,9 @@ public record SemanticProperties(
     @Nullable Duration tagTimeout,
     @Nullable Duration interval,
     @Nullable Integer batchSize,
-    @Nullable String keepAlive) {
+    @Nullable String keepAlive,
+    @Nullable Integer embeddingNumGpu,
+    @Nullable Integer embeddingNumCtx) {
 
   /** 검색 쪽(kNN)을 켤 수 있나. */
   public boolean searchReady() {

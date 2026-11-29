@@ -43,7 +43,9 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.search.semantic.similarity=0.5",
       "pmart.search.semantic.knn-boost=2",
       "pmart.search.semantic.knn-k=10",
-      "pmart.search.semantic.query-timeout=PT2S"
+      "pmart.search.semantic.query-timeout=PT2S",
+      "pmart.search.semantic.embedding-num-gpu=0",
+      "pmart.search.semantic.embedding-num-ctx=2048"
     })
 @Import(TestJwtConfiguration.class)
 class SemanticSearchIT extends KafkaContainerSupport {
@@ -65,6 +67,9 @@ class SemanticSearchIT extends KafkaContainerSupport {
           .withExposedPorts(9200)
           .waitingFor(Wait.forHttp("/").forPort(9200).withStartupTimeout(Duration.ofMinutes(5)));
 
+  /** 마지막 임베딩 요청 본문 — 실행 설정(options)을 확인한다. */
+  static volatile String lastEmbedBody = "";
+
   static final HttpServer OLLAMA = fakeOllama();
 
   static HttpServer fakeOllama() {
@@ -74,6 +79,7 @@ class SemanticSearchIT extends KafkaContainerSupport {
           "/api/embed",
           ex -> {
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            lastEmbedBody = body;
             String v = vectorJson(body.contains("빨간") ? 0 : 1);
             byte[] out = ("{\"embeddings\":[" + v + "]}").getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
@@ -171,6 +177,8 @@ class SemanticSearchIT extends KafkaContainerSupport {
     // "빨간 국물" — 이름에 없는 말. 가짜 벡터가 PRD-S1 쪽 → 벡터로 찾고, S3 는 꼬리표(빨간·국물)로
     List<String> ids = search("빨간 국물").path("items").findValuesAsString("productId");
     assertThat(ids).contains("PRD-S1", "PRD-S3").doesNotContain("PRD-S2");
+    // RAG 서비스와 같은 실행 설정으로 부른다(모델을 다시 불러오지 않게)
+    assertThat(lastEmbedBody).contains("\"num_gpu\":0", "\"num_ctx\":2048");
   }
 
   @Test

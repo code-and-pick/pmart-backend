@@ -129,7 +129,9 @@ for pc in $(ls "$OUT"); do
   read -r _ ip alias < "$OUT/$pc/target"
   comps="$(sed -e 's/#.*//' "$LAN/placement.conf" | sed -e ':a' -e '/\\$/N; s/\\\n//; ta' | awk -v p="$pc" '$1==p { for (i=4;i<=NF;i++) print $i }')"
   total=0; failed=(); due=()
+  disabled=" $(sed -e 's/#.*//' "$LAN/disabled-apps.conf" 2>/dev/null | tr -s ' \t\r\n' ' ') "
   for c in $comps; do
+    [[ "$disabled" == *" $c "* ]] && continue # 꺼 두는 앱(disabled-apps.conf)
     total=$((total + 1)); f="$STATE/fail-$pc-$c"
     if check "$ip" "$c"; then
       [ -f "$f" ] && { log "$pc $c 회복"; rm -f "$f"; }

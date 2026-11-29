@@ -50,6 +50,9 @@ INFRA=" postgres kafka-1 kafka-2 kafka-3 connect redis zipkin s3 es-search es-lo
 # extra_hosts 에서 뺄 구성요소(아래 extra_hosts 설명). 새로 붙이는 보조 구성요소는 여기에 둔다
 # RAG 서비스(ADR-0051): DB 는 같은 PC 의 rag-pgvector(서비스마다 DB·계정), 공용 postgres 에 DB 를 만들지 않는다
 RAG_APPS=" ai-assistant-service customer-assistant-service embedding-service "
+# 꺼 두는 앱(disabled-apps.conf) — 컨테이너 정의는 두되 up 이 띄우지 않는다
+DISABLED_APPS=" $( [ -f "$LAN/disabled-apps.conf" ] && sed -e 's/#.*//' "$LAN/disabled-apps.conf" | tr -s ' \t\r\n' ' ' ) "
+is_disabled() { [[ "$DISABLED_APPS" == *" $1 "* ]]; }
 is_rag() { [[ "$RAG_APPS" == *" $1 "* ]]; }
 # rag-pgvector·ollama(ADR-0051)는 같은 PC 의 RAG 서비스만 컨테이너 이름으로 부른다. rag-pgvector 는 LAN 포트를 열지 않는다. ollama 는 2026-11-16 부터 LAN 11434(RAG 개발 PC 용)
 # RAG 서비스는 게이트웨이가 Eureka(lb://)로 찾는다 — 이름으로 부르는 다른 PC 가 없어 넣지 않는다(넣으면 다른 PC 컨테이너가 전부 재생성)
@@ -1021,6 +1024,10 @@ EOF
         echo "  $c:"
         echo "    <<: *common"
         echo "    image: $REGISTRY/pmart-$c@$(digest_of "$c")"
+        if is_disabled "$c"; then
+          echo "    profiles: [\"disabled\"]"
+          echo "    restart: \"no\""
+        fi
         if [ "$c" = api-gateway ]; then
           # HTTPS 입구(ADR-0057) 8443 을 8080 옆에 — 클라이언트가 옮길 때까지 둘 다(T3). 인증서는 아래 ./tls(이 PC 서버 인증서)
           echo "    ports: [\"$port:$port\", \"8443:8443\"]"
