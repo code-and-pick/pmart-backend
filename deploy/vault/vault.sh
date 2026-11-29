@@ -7,6 +7,7 @@
 #   init     최초 1회: unseal 키·root 토큰 생성 → .init/ 파일로만 저장(화면 출력 없음)
 #   unseal   봉인 해제(재시작할 때마다). 키를 숨김 입력으로 THRESHOLD 번 받는다
 #   unseal-keys-save  자동 unseal(Eum 방식) 키 파일 저장 — <pmart-project>/.pmart-vault/unseal-keys(키 2개). 이후 시작마다 entrypoint-unseal.sh 가 푼다
+#   unseal-url-save   자동 unseal 키를 구글 드라이브 공유 링크에서 받게 — <pmart-project>/.pmart-vault/unseal-keys-url(링크 한 줄)
 #   setup    KV v2 마운트(pmart/)·정책·감사 로그 등록. root 또는 관리자 토큰을 숨김 입력으로 받는다
 #   snapshot 백업(Raft 스냅샷) — 관리자 토큰 숨김 입력, 기본 저장 위치 <pmart-project>/pmart-vault-backups/
 #   renew    관리자·배포 토큰 갱신(32일 안에 한 번) — 숨김 입력
@@ -103,6 +104,22 @@ case "${1:-}" in
     (umask 077; printf '%s\n%s\n' "$k1" "$k2" > "$kdir/unseal-keys"); unset k1 k2
     echo "[vault] 자동 unseal 키 파일: $wdir/unseal-keys (2줄, $(wc -c < "$kdir/unseal-keys") bytes, 권한: ${USERNAME:-$USER}·SYSTEM)"
     echo "        다음 시작부터 자동으로 풀린다. 지금 확인하려면: restart(또는 up) → status"
+    ;;
+
+  unseal-url-save)
+    # 자동 unseal 키를 **구글 드라이브 공유 링크**에서 받는다(2026-11-29 사용자) — <pmart-project>/.pmart-vault/unseal-keys-url 에 링크 한 줄.
+    # 숨김 입력(또는 표준입력 한 줄 — PC 1 vault-remote.sh). 링크를 아는 사람은 키를 받을 수 있으므로 화면·로그에 내지 않는다.
+    # 링크 파일이 있으면 로컬 키 파일(unseal-keys)보다 먼저 쓴다. 다음 컨테이너 시작부터 적용
+    kdir="$(cd ../../.. && pwd)/.pmart-vault"
+    read -rsp "구글 드라이브 공유 링크 (입력은 보이지 않음): " url || true; echo
+    url="$(printf '%s' "${url:-}" | tr -d '\r\t ')"
+    case "$url" in https://drive.google.com/*|https://docs.google.com/*) ;; *) unset url; echo "[vault] 구글 드라이브 링크(https://drive.google.com/…)가 아니다 — 중단" >&2; exit 1 ;; esac
+    mkdir -p "$kdir"
+    wdir="$(cygpath -w "$kdir" 2>/dev/null || echo "$kdir")"
+    MSYS_NO_PATHCONV=1 icacls "$wdir" /inheritance:r /grant:r "${USERNAME:-$USER}:(OI)(CI)F" "SYSTEM:(OI)(CI)F" >/dev/null 2>&1 || true
+    (umask 077; printf '%s\n' "$url" > "$kdir/unseal-keys-url"); unset url
+    echo "[vault] 자동 unseal 링크 파일: $wdir/unseal-keys-url ($(wc -c < "$kdir/unseal-keys-url") bytes)"
+    echo "        다음 시작부터 링크에서 키를 받아 푼다. 지금 확인하려면: restart(또는 up) → status, logs 의 [auto-unseal]"
     ;;
 
   setup)

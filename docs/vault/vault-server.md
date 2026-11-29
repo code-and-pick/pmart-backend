@@ -109,3 +109,25 @@ bash deploy/vault/vault-remote.sh status     # "운영 폴더"가 ...\pmart-vaul
   ```
 - **시험(2026-11-29 PC 1 임시 Vault 1.21.4)**: `docker restart`·`stop`→`start` 둘 다 자동 unsealed, 키 파일 CRLF·키 1·3 조합도 됨, 프로세스 목록에 키 없음, 멈추기 신호에 정상 종료. `vault operator unseal` 은 표준입력을 받지 않아(터미널 필요) 인자 대신 `vault write sys/unseal -` 를 쓴다.
 - 키를 바꾸면(rekey) 키 파일도 `unseal-keys-save` 로 다시 쓴다. 자동 unseal 을 끄려면 키 파일을 지우면 된다(다음 시작부터 손으로 unseal).
+
+## 자동 unseal — 구글 드라이브 링크 (LAN, 2026-11-29 사용자 "unseal 키를 로컬 말고 구글드라이브 링크로")
+- **방식**: `entrypoint-unseal.sh` 가 시작할 때 pc2 `C:\development\pmart-project\.pmart-vault\unseal-keys-url`(링크 한 줄)을 읽어 **구글 드라이브 공유 링크에서 키 파일을 내려받아** 푼다. 키는 메모리에서만 쓰고 디스크에 저장하지 않는다. pc2 에는 키가 아니라 링크만 있다. 링크 파일이 있으면 로컬 키 파일(`unseal-keys`)보다 먼저 쓴다.
+- **드라이브 파일 형식**: 그대로 써도 된다 — 키만 든 텍스트든 init 결과 JSON 이든, 안에서 unseal 키(b64 44자, 끝에 `=` 없음)를 찾아 쓴다(hex 키·root 토큰 `hvs.…` 은 무시). 키가 3개 다 있어도 된다(2개로 풀리면 멈춤).
+- **링크 형식**: `https://drive.google.com/file/d/<ID>/view…`·`…open?id=<ID>`·`…uc?id=<ID>` — 직접 내려받기 주소(`uc?export=download&id=<ID>`)로 바꿔 받는다.
+- **사용자가 할 일**(한 번):
+  1. 구글 드라이브에서 키 파일의 공유를 **"링크가 있는 모든 사용자 — 뷰어"** 로 바꾸고 링크를 복사한다(이 대화에 붙이지 않는다).
+  2. PC 1 별도 Git Bash 터미널: `cd /c/development/pmart-project/pmart-backend && bash deploy/vault/vault-remote.sh unseal-url-save` → 링크를 붙여 넣는다(숨김 입력, `https://drive.google.com/…` 만 받음).
+- **적용**: `vault-remote.sh sync` → `unseal-url-save` → `up`(새 시작 스크립트로 다시 만듦) → `status`·`logs`(`[auto-unseal] unsealed (구글 드라이브 링크)`).
+- **시험(2026-11-29 PC 1 임시 Vault, 링크는 컨테이너 웹 서버로 흉내 — 실제 드라이브 접속 시험은 자동 권한 검사로 막혀 못 함)**: init 결과 JSON 을 링크로 받아 자동 unsealed / 링크가 안 될 때 sealed 로 두고 다시 시도 / 링크가 돌아오면 같은 컨테이너가 스스로 풂 / 프로세스 목록에 키 없음 / 드라이브 링크 두 형식 변환. Vault 이미지에 https 용 `ssl_client`·CA 인증서가 있다(busybox wget).
+
+### 알아두실 점 (드라이브 링크 방식)
+- **인터넷·구글 드라이브가 안 되면 자동 unseal 이 실패한다** — Vault 는 sealed 로 남고 3분 동안 다시 시도한 뒤 멈춘다. 그때는 손으로 `vault-remote.sh unseal`. sealed 동안 config-server 가 비밀을 주지 못해 서비스가 새로 뜨지 못한다.
+- **링크 주소를 아는 사람은 누구나 키를 받을 수 있다**("링크가 있는 모든 사용자"). 개발·공부 환경이라 받아들인 위험. 링크는 키처럼 다룬다 — 대화·문서·메시지·스크린샷에 남기지 않는다. 새면 드라이브에서 공유를 끄거나 파일을 바꾸고(새 링크) 필요하면 rekey.
+- 비공개 공유("특정 사용자만")는 로그인이 필요해 이 방식으로는 받을 수 없다.
+- pc2 에 남는 것은 링크 파일뿐(`.pmart-vault\unseal-keys-url`, 그 PC 사용자·SYSTEM 만). 같은 폴더 아래 스냅샷이 있으므로 `pmart-project` 폴더를 통째로 복사·공유하지 않는다.
+- 자동 unseal 을 끄려면 링크 파일(과 로컬 키 파일)을 지운다 — 다음 시작부터 손으로 unseal.
+
+### init 을 자주 하는 구조에 대해 (2026-11-29 정리)
+- 정석은 **init 한 번 + 데이터 유지 + 재시작 때 unseal 만**(운영은 KMS·HSM·Transit auto-unseal). LAN 은 이 구조 — 정본이 Vault 안이라 다시 init 하지 않고 unseal 키만 링크에서 받는다.
+- 매번 새로 init·원본 재주입은 개발·시험용(`vault server -dev`, Testcontainers). Eum 은 init 한 번 + `keys.txt`(로컬) + **매번 로컬 평문 JSON(`docker-compose/vault/file/`)으로 다시 채움** — 정본은 파일이다.
+- 네이티브(PC 6, 개발용)는 Eum 방식(또는 매번 새로 init)이 자연스럽다 — 원본 비밀 파일을 그 PC 에 둔다. 사용자 방향: LAN 은 드라이브 링크, 네이티브는 Eum 쪽.

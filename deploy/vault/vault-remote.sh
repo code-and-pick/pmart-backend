@@ -6,6 +6,7 @@
 #   bash deploy/vault/vault-remote.sh status            상태(sealed·버전 — 인증 없는 /sys/health) + pc2 vault.sh status
 #   bash deploy/vault/vault-remote.sh unseal            unseal 키를 숨김 입력으로 2개 받아 pc2 로(자동 unseal 키 파일이 없을 때)
 #   bash deploy/vault/vault-remote.sh unseal-keys-save  자동 unseal(Eum 방식) 키 파일을 pc2 <pmart-project>/.pmart-vault/unseal-keys 에(키 2개)
+#   bash deploy/vault/vault-remote.sh unseal-url-save   자동 unseal 키를 구글 드라이브 공유 링크에서 받게(링크 한 줄 — 로컬 키 파일보다 먼저)
 #   bash deploy/vault/vault-remote.sh setup             관리자 토큰 숨김 입력 → vault.sh setup(정책·마운트·AppRole config-server·감사 로그)
 #   bash deploy/vault/vault-remote.sh snapshot          관리자 토큰 → pc2 에 스냅샷 → PC 1 <pmart-project>/pmart-vault-backups/ 로 복사
 #   bash deploy/vault/vault-remote.sh renew             갱신할 토큰(관리자·배포) 숨김 입력 → vault.sh renew
@@ -60,6 +61,12 @@ case "$cmd" in
     ops_ready
     k1="$(ask 'unseal 키 1/2')"; k2="$(ask 'unseal 키 2/2')"
     printf '%s\n%s\n' "$k1" "$k2" | vrun vault.sh unseal-keys-save; unset k1 k2
+    ;;
+  unseal-url-save)
+    # 자동 unseal 키를 구글 드라이브 공유 링크에서 받게 — pc2 <pmart-project>/.pmart-vault/unseal-keys-url 에 링크 한 줄(2026-11-29 사용자)
+    ops_ready
+    u="$(ask '구글 드라이브 공유 링크')"
+    printf '%s\n' "$u" | vrun vault.sh unseal-url-save; unset u
     ;;
   setup|renew)
     ops_ready
