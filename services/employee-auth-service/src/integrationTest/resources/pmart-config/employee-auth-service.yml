@@ -96,7 +96,7 @@ pmart:
         sso: true
         post-logout-path: /login
         # refresh token 을 세션별 HttpOnly 쿠키로 + Signed Double-Submit CSRF(ADR-0059). 클라이언트 web/core 가 쿠키 방식으로 바뀐 뒤 켠다
-        # (켜면 pmart.employee-auth.refresh-cookie.csrf-key 가 필요 — LAN {cipher})
+        # (켜면 pmart.employee-auth.refresh-cookie.csrf-key 가 필요 — LAN 은 Vault)
         refresh-cookie: false
       # 인사팀 백오피스(별도 웹 앱, 2026-11-13 사용자 결정 "SSO 켬") — 백오피스와 같은 값. 같은 브라우저면 한 번 로그인으로 둘 다,
       # 어느 쪽에서 로그아웃해도 Keycloak 세션이 끝난다(다른 앱의 PMart 세션 토큰은 그 앱이 지운다)
@@ -105,7 +105,7 @@ pmart:
         sso: true
         post-logout-path: /login
         # refresh token 을 세션별 HttpOnly 쿠키로 + Signed Double-Submit CSRF(ADR-0059). 클라이언트 web/core 가 쿠키 방식으로 바뀐 뒤 켠다
-        # (켜면 pmart.employee-auth.refresh-cookie.csrf-key 가 필요 — LAN {cipher})
+        # (켜면 pmart.employee-auth.refresh-cookie.csrf-key 가 필요 — LAN 은 Vault)
         refresh-cookie: false
       # MFC 백오피스(별도 웹 앱, 2026-11-15 사용자 "백오피스 mfc는 떼어내고") — 인사팀 앱과 같은 값(SSO 켬). 쓰는 사람 MFC_SUPERVISOR
       mfc-backoffice:

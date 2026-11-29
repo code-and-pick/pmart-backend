@@ -4,7 +4,7 @@ server:
   port: 8401
 pmart:
   serviceability:
-    # 카카오 로컬(주소 ↔ 좌표, ADR-0023). 키는 delivery-serviceability-service-<프로필>.yml({cipher})에만 — 비면 주소 변환·판정이 CONFIG_REQUIRED
+    # 카카오 로컬(주소 ↔ 좌표, ADR-0023). 키는 delivery-serviceability-service-<프로필>.yml(LAN 은 Vault)에만 — 비면 주소 변환·판정이 CONFIG_REQUIRED
     kakao:
       connect-timeout: PT1S
       read-timeout: PT3S

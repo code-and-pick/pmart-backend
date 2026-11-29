@@ -14,7 +14,7 @@ pmart:
       max-devices: 5 # 단말 푸시 토큰(0.3.0, BR-09 — 2026-11-17): 고객·라이더 한 명이 둘 수 있는 단말 수. 넘으면 가장 오래 갱신되지 않은 단말을 지운다
     fcm:
       # 고객 휴대폰 푸시로도 보낼 알림 종류(ADR-0067, 2026-11-17 사용자 "응 해줘") — 나머지는 알림함만. 라이더는 전부(고르지 않음).
-      # 서버 키는 환경별(notification-service-<프로필>.yml {cipher}) — 키가 없으면 이 목록이 있어도 보내지 않는다
+      # 서버 키는 환경별(notification-service-<프로필>.yml, LAN 은 Vault) — 키가 없으면 이 목록이 있어도 보내지 않는다
       customer-templates:
         - CUSTOMER_SUSPENDED # 7일 계정 정지(2026-11-23 CU-7 — 로그인이 막혀도 단말에 간다)
         - CUSTOMER_RESTRICTED # 이용제한(문의·리뷰)
