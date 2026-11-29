@@ -861,8 +861,7 @@ class ContentRegistrationFlowIT extends ContentContainerSupport {
             .path("options")
             .path(0)
             .path("availability");
-    assertThat(av.path("carried").asBoolean()).as("취급 OFF 도 품절로 보인다").isTrue();
-    assertThat(av.path("state").asString()).isEqualTo("SOLD_OUT");
+    assertThat(av.path("carried").asBoolean(true)).as("센터 취급 안 함").isFalse();
     // 재고 조회 실패 → 화면은 그대로, 가용 불명(0·품절 아님), 출처 UNAVAILABLE
     deps.stubFor(
         WireMock.get(urlPathEqualTo("/api/v1/internal/availability"))

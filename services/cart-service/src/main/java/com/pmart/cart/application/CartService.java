@@ -377,7 +377,7 @@ public class CartService {
 
   /**
    * 담당 MFC 의 출하 가능 수량이 담을 수량(+ 수량 행사 무료분 — 화면·주문서와 같은 총 수량)보다 적으면 거절. 센터를 모르거나 조회 실패·판정
-   * 불가(null)·응답에 없는 SKU 는 막지 않는다(불명을 0 으로 보지 않는다). 센터 취급 OFF 는 품절(가용 0)과 같게 거절한다.
+   * 불가(null)·응답에 없는 SKU 는 막지 않는다(불명을 0 으로 보지 않는다). 센터 취급 OFF 는 SKU_NOT_SALEABLE(NOT_CARRIED)로 거절한다.
    */
   void checkStock(@Nullable String mfcId, String sku, int quantity) {
     if (mfcId == null || mfcId.isBlank()) {
@@ -394,7 +394,7 @@ public class CartService {
       return;
     }
     if (!stock.handlingEnabled()) {
-      throw CartRules.insufficientStock(sku, 0, quantity); // 취급 OFF 도 품절로 알린다
+      throw CartRules.notSaleable(sku, "NOT_CARRIED");
     }
     Integer available = stock.available();
     if (available == null) {

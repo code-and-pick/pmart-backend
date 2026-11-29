@@ -5,8 +5,7 @@ info:
   description: |
     0.7.0(2026-11-29, 고객 앱 BR-114 SO-4 — 사용자 "허용으로 고쳐줘"): 담기·수량 **증가**·병합은 장바구니 센터의 출하 가능 수량(`shippableAvailable`)이
       담을 수량(+ 수량 행사 무료분)보다 적으면 422 `INSUFFICIENT_AVAILABLE_QUANTITY`(병합은 그 항목 reasonCode). `details[0]` = `sku:<SKU>` / `availableQty=<n>`.
-      그 센터가 **취급하지 않는(OFF) SKU 도 품절로 다룬다**(사용자 "취급 off 는 품절로 보이게"): 표시 `availability` SOLD_OUT(NOT_CARRIED 는 더 주지 않음),
-      담기는 `availableQty=0` 의 `INSUFFICIENT_AVAILABLE_QUANTITY`.
+      그 센터가 **취급하지 않는(OFF) SKU** 는 422 `SKU_NOT_SALEABLE`(`details[0]` = `sku` / `NOT_CARRIED`, 병합은 그 항목 reasonCode). 표시는 NOT_CARRIED 그대로.
       센터 미정·조회 실패·판정 불가(null)는 막지 않는다. 줄이기·선택 변경·삭제는 막지 않는다.
     0.6.0(2026-11-26, ADR-0090 수량 행사 1+1·2+1): 품목 `quantity` 는 유상 수량. 표시 사본에 `quantityOffer`(이름·buy·free — pricing /prices 사본)와
       `freeQuantity`(= ⌊quantity ÷ buy⌋ × free, 행사 없으면 0). 합계는 유상 수량만(무료분 0원). 재고 표시(availability)는 총 수량(quantity + freeQuantity)으로 본다 —
@@ -405,7 +404,7 @@ components:
               enum: [AVAILABLE, LOW, SOLD_OUT, NOT_CARRIED, UNKNOWN]
               description: |
                 장바구니 mfcId(담당 MFC) 기준 mfc-inventory 출하 가능 수량(shippableAvailable, 0.1.1 — 오늘 기준 소비기한 적격 LOT 만) 사본. 구매·예약 보장이 아니다(결제 진입 때 재고를 다시 잡는다).
-                AVAILABLE 담은 수량 이상, LOW 0 < 가용 < 담은 수량(부족), SOLD_OUT 가용 0, NOT_CARRIED (0.7.0 부터 주지 않음 — 취급 안 함도 SOLD_OUT),
+                AVAILABLE 담은 수량 이상, LOW 0 < 가용 < 담은 수량(부족), SOLD_OUT 가용 0, NOT_CARRIED 담당 MFC 취급 안 함,
                 UNKNOWN mfcId 없음·재고 조회 실패(0 아님). "N개 남음" 노출 임계값은 운영 설정이라 아직 쓰지 않는다.
             availableQty: { type: [integer, 'null'], description: "LOW 일 때 살 수 있는 최대 수량, SOLD_OUT 이면 0. 그 밖은 null(수량 비공개)" }
     Cart:

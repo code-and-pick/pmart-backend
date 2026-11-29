@@ -350,7 +350,7 @@ class CartFlowIT extends PostgresKafkaContainerSupport {
                 .path("display")
                 .path("availability")
                 .asString())
-        .isEqualTo("SOLD_OUT"); // 취급 OFF 도 품절로 보인다
+        .isEqualTo("NOT_CARRIED");
     // 재고 조회 실패 → 불명(0 아님), 출처 UNAVAILABLE. 화면 전체는 실패시키지 않는다
     deps.stubFor(
         WireMock.get(urlPathEqualTo("/api/v1/internal/availability"))
@@ -614,11 +614,11 @@ class CartFlowIT extends PostgresKafkaContainerSupport {
     String cartId =
         post("/carts", guest, Map.of("mfcId", "MFC-SEED-01")).body().path("cartId").asString();
     String items = "/carts/" + cartId + "/items";
-    // 센터 취급 OFF 는 수량이 있어도 품절로 거절
+    // 센터 취급 OFF 는 수량이 있어도 거절
     stock("E-00000001", 10, false);
     Res off = post(items, guest, addBody("E-00000001", 1, 0));
     assertThat(off.status()).as(off.body().toString()).isEqualTo(422);
-    assertThat(off.body().toString()).contains("INSUFFICIENT_AVAILABLE_QUANTITY", "availableQty=0");
+    assertThat(off.body().toString()).contains("SKU_NOT_SALEABLE", "NOT_CARRIED");
     stock("E-00000001", 0, true);
     Res soldOut = post(items, guest, addBody("E-00000001", 1, 0));
     assertThat(soldOut.status()).as(soldOut.body().toString()).isEqualTo(422);

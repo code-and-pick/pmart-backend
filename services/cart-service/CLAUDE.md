@@ -24,7 +24,7 @@
 - 주인 = 토큰 주체: 고객 토큰 → MEMBER(accountId), 비회원 토큰(typ=GUEST, auth guest-sessions) → GUEST. 운영자·기사는 403. 남의 장바구니 403 `FORBIDDEN_OWNER`. guest-paths 는 `/api/v1/carts/**`.
 - 진행 중 장바구니는 주체마다 하나. 마지막 변경 후 `pmart.cart.retention`(30일)이 지나면 EXPIRED → POST /carts 가 새로 만든다(만료 장바구니 접근은 404 `CART_EXPIRED`).
 - 수량은 절대값. Idempotency-Key + expectedVersion(본문, 헤더와 같아야 함). 버전 다르면 409 `CART_VERSION_CONFLICT`. 같은 키 재전송은 저장 결과(`cart_change`)를 돌려준다.
-- 검증 순서: 판매 상태(product `/internal/skus`) → 구매 상한(product `/internal/purchase-limit-checks`, 장바구니 전체). → 가용(2026-11-29 BR-114 SO-4, 계약 0.7.0: 담기·수량 증가·병합에서 출하 가능 수량 < 담을 수량+무료분이면 422 `INSUFFICIENT_AVAILABLE_QUANTITY` — Commerce 7.1. 센터 취급 OFF 는 품절과 같게(표시 SOLD_OUT·담기 422 `availableQty=0` — 2026-11-29 사용자, 아래 "표시 가용" 의 NOT_CARRIED 는 이것으로 바뀜). 센터 미정·가용 조회 실패·null 은 막지 않음). 검증 단계 하위 장애는 반영 전이라 DEPENDENCY_UNAVAILABLE.
+- 검증 순서: 판매 상태(product `/internal/skus`) → 구매 상한(product `/internal/purchase-limit-checks`, 장바구니 전체). → 가용(2026-11-29 BR-114 SO-4, 계약 0.7.0: 담기·수량 증가·병합에서 출하 가능 수량 < 담을 수량+무료분이면 422 `INSUFFICIENT_AVAILABLE_QUANTITY` — Commerce 7.1. 센터 취급 OFF 는 422 `SKU_NOT_SALEABLE`(NOT_CARRIED). 센터 미정·가용 조회 실패·null 은 막지 않음). 검증 단계 하위 장애는 반영 전이라 DEPENDENCY_UNAVAILABLE.
 - product·mfc-inventory 내부 호출은 토큰 없이(ADR-0026). 콘텐츠 카드·가격은 공개 API.
 - 표시 가용(2026-10-31; 2026-11-18 계약 0.1.1 — 값은 `shippableAvailable`, 오늘 기준·deliveryDate 없이, null 은 UNKNOWN): 장바구니 mfcId(열 때 앱이 준 쇼핑 MFC) 기준 mfc-inventory `/internal/availability` 사본 → `CartRules.availability` — 취급 OFF NOT_CARRIED, A≤0 SOLD_OUT, A<담은 수량 LOW(availableQty 공개), 그 밖 AVAILABLE(수량 비공개, 잔여 수량 노출 임계값은 운영 설정이라 미사용). mfcId 없음·조회 실패는 UNKNOWN(+ sources UNAVAILABLE).
 - 조회 화면의 이름·이미지·가격·판매 상태는 사본 — 출처마다 실패하면 비우고 `sources[].asOf.freshness=UNAVAILABLE`. 가격 모르는 선택 품목이 있으면 `selectedItemAmount` null.

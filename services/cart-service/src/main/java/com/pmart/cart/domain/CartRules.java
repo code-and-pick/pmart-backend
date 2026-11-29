@@ -43,7 +43,7 @@ public final class CartRules {
    * 담당 MFC 가용(A = E − R)을 장바구니 표시로(Commerce 6.11·7장). 담기·구매 보장이 아니다.
    *
    * <ul>
-   *   <li>센터 취급 OFF → SOLD_OUT(2026-11-29 사용자 "취급 off 는 품절로 보이게"). 수량 불명 → UNKNOWN(0 아님).
+   *   <li>취급 OFF → NOT_CARRIED. 수량 불명 → UNKNOWN(0 아님).
    *   <li>A ≤ 0 → SOLD_OUT, 0 < A < 담은 수량 → LOW(부족, 수량 공개), 그 밖 AVAILABLE.
    *   <li>"N개 남음" 같은 잔여 수량 노출 임계값은 운영 설정이라(Commerce 6.11) 정하지 않는다 — 충분할 때는 수량을 공개하지 않는다.
    * </ul>
@@ -51,7 +51,7 @@ public final class CartRules {
   public static Availability availability(
       @Nullable Integer available, boolean handlingEnabled, int quantity) {
     if (!handlingEnabled) {
-      return new Availability("SOLD_OUT", 0);
+      return new Availability("NOT_CARRIED", null);
     }
     if (available == null) {
       return Availability.UNKNOWN;

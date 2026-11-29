@@ -5,7 +5,6 @@ info:
   description: |
     0.11.1(2026-11-29, 고객 앱 BR-114 SO-1~3 — 목록·상세의 품절이 장바구니와 다름): 옵션 `availability` 의 수량을 mfc-inventory **출하 가능 수량
       `shippableAvailable`**(예약할 수 있는 소비기한 적격 LOT 의 E − R, 오늘 기준)로 판정한다 — 장바구니·주문과 같다. null(판정 불가)은 UNKNOWN. API 모양은 그대로.
-      또 **센터 취급 OFF 도 품절로 준다**(사용자 "취급 off 는 품절로 보이게"): `carried=true`·`state=SOLD_OUT`(이전: carried=false·UNKNOWN).
     0.11.0(2026-11-25, 고객 앱 로딩 S5·BR-101 R2): 옵션 `price` 에 지금 기간 할인 `discount {salePrice, ratePercent, name, endsAt}`(pricing `/prices` 의 discount
       사본 — 없으면 null)와, 가격이 정해지지 않은 SKU 는 `priceNotSet: true`(price 없음). 앱이 상세를 그리려고 `/prices` 를 따로 부르지 않아도 된다.
       상세에 `purchaseLimitUnits` — 같은 상품(모든 옵션 합) 1회 최대 낱개 수(product-service 구매 상한과 같은 정책값 `pmart.content.purchase-limit-units`, 없으면 null).
@@ -787,7 +786,7 @@ components:
           type: object
           description: |
             요청 mfcId(담당 센터) 기준 mfc-inventory 취급·가용 사본. mfcId 를 주고 옵션에 sku 가 있을 때만 채운다. 구매·예약 보장이 아니다.
-            (0.11.1) 센터가 취급하지 않는 SKU 도 품절과 같이 carried=true·SOLD_OUT — carried=false 는 더 주지 않는다. 가용 0 이하 SOLD_OUT, 그 밖 AVAILABLE.
+            carried=false 면 그 센터가 취급하지 않는다(state UNKNOWN). 취급하면 가용 0 이하 SOLD_OUT, 그 밖 AVAILABLE.
             여기의 가용 = mfc-inventory `shippableAvailable`(출하 가능 수량, 오늘 기준 — 장부 가용 `available` 이 아니다). null 이면 UNKNOWN.
             재고 조회 실패는 carried 없음 + UNKNOWN(0 아님). LOW("N개 남음", 0.10.0) = 0 < 가용 ≤ 임계값(정책값, 없으면 LOW 안 씀).
           properties:
