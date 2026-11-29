@@ -85,10 +85,12 @@ class GatewayRoutingSecurityTest {
   void everyScaffoldedServiceHasAnUpstreamAndAtLeastOneRoute() {
     List<String> routeIds = routeLocator.getRoutes().map(Route::getId).collectList().block();
     assertThat(properties.upstream())
-        .hasSize(47); // + ai-assistant-service(ADR-0036), customer-assistant-service(ADR-0051),
+        .hasSize(48); // + rag-query-service(ADR-0099), ai-assistant-service(ADR-0036),
+    // customer-assistant-service(ADR-0051),
     // rider-auth-service(ADR-0054 E), employee-auth-service·keycloak(/iam)·hr-service(ADR-0056),
     // review-service(ADR-0063), promotion-service(ADR-0082),
-    // cdc-outbound·cdc-location-service(2026-11-25 R-16), cdc-quality-service(2026-11-26 #510), cdc-inbound-service(#520), fleet-service(#527), transport-planning·execution(#529·#530)
+    // cdc-outbound·cdc-location-service(2026-11-25 R-16), cdc-quality-service(2026-11-26 #510),
+    // cdc-inbound-service(#520), fleet-service(#527), transport-planning·execution(#529·#530)
     for (String service : properties.upstream().keySet()) {
       if (INTERNAL_ONLY.contains(service)) {
         continue;

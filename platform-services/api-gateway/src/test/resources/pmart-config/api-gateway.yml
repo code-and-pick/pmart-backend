@@ -279,6 +279,12 @@ spring:
               uri: ${pmart.gateway.upstream.center-master-service}
               predicates:
                 - Path=/api/v1/centers/**,/api/v1/mfc-pickup-points
+            - id: rag-query-service # 새 RAG 질문 검색(ADR-0099). 토큰 필수 — 범위는 서비스가 토큰 주체로(직원·회원 고객)
+              uri: ${pmart.gateway.upstream.rag-query-service}
+              predicates:
+                - Path=/api/v1/rag-searches
+              metadata:
+                response-timeout: 35000 # 서비스 처리 제한 30s 보다 길게(벡터 검색이 모델을 불러올 수 있음). ms
             - id: ai-assistant-service # 1차 RAG 앞당김(ADR-0036). 운영자만 — 서비스가 typ=OPERATOR 검사
               uri: ${pmart.gateway.upstream.ai-assistant-service}
               predicates:
@@ -349,6 +355,7 @@ pmart:
       center-master-service: http://center-master-service:8507
       ai-assistant-service: http://ai-assistant-service:8508
       customer-assistant-service: http://customer-assistant-service:8509
+      rag-query-service: http://rag-query-service:8517
     cors:
       # 자격 증명(쿠키) CORS 를 거는 경로(ADR-0059 — 웹 백오피스 refresh 쿠키가 심기고·실리고·지워지는 곳만). 출처는 프로필 파일 credentialed-origins
       credentialed-paths:
