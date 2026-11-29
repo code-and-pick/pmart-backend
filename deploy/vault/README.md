@@ -119,6 +119,15 @@ unset VAULT_TOKEN
 - 같은 비밀이 `pmart/shared/lan`(파일 형식)과 `config/`(속성 형식) 두 곳에 있다. **서비스 비밀의 정본은 `config/`**, `pmart/shared/lan` 에는 config-server 를 거치지 않는 것(postgres·Keycloak·config-server 자신 등)만 남기도록 정리한다(6단계 뒤).
 - 목록 추출 `verify/list-ciphers.py`, 복호화 `verify/CipherFingerprint.java`(config-server 와 같은 EncryptorFactory, Gradle 캐시 jar).
 
+## PC 1 운영 (2026-11-29 사용자 결정 — 운영 폴더 A, 실행 방식 가)
+Vault 서버는 pc2 그대로, **운영은 PC 1** 이 `deploy/vault/vault-pc1.sh` 로 한다(ssh → pc2 `remote.sh` → `vault.sh`). PMart LAN 배포(render·`lan.sh deploy`)와 합치지 않는다.
+- **운영 폴더(pc2)**: `C:\development\pmart-project\pmart-vault-ops` — pc2 저장소의 **main 전용 worktree(분리 HEAD)**. 개발 폴더(`pmart-backend`)와 떼어, 브랜치·병합이 Vault 의 설정·정책 파일을 바꾸지 않게 한다. 갱신은 `vault-pc1.sh sync`(origin/main, 추적 파일이 깨끗할 때만).
+  - `tls/`(인증서·개인키)는 Git 밖 — 운영 폴더의 `deploy/vault/tls/` 에 복사해 둔다. `.init/` 은 만들자마자 옮기고 지운다.
+  - 데이터는 named volume `pmart-vault_data`(compose 프로젝트 이름 `pmart-vault` 를 따른다 — 폴더를 바꿔도 같다).
+- **토큰·키**: PC 1 의 **별도 터미널**에서 숨김 입력. 값은 ssh 표준입력으로만 넘긴다(명령줄·로그·파일·저장소에 두지 않는다). pc2 의 ssh 기본 셸(PowerShell)이 줄 끝에 CR 을 붙여 `remote.sh` 가 지운다(2026-11-29 시험 — 그대로면 한 글자 길어진다).
+- 명령: `status`·`unseal`·`setup`·`snapshot`(PC 1 `pmart-vault-backups/` 에 사본)·`renew`·`deployer-token`(PC 1 `deploy/lan/.secrets/` 로)·`load-appconfig`·`up`·`start|stop|restart`·`logs`·`audit [N]`·`sync`. 멈췄다 켜거나 다시 만들면 sealed → `unseal`.
+- **옛 폴더에서 운영 폴더로 옮기기(한 번)**: ① `snapshot`(관리자 토큰) ② pc2 에 운영 폴더(worktree) + `tls/` 복사 ③ `up`(운영 폴더에서 컨테이너를 다시 만듦 — 데이터 볼륨 그대로) ④ `unseal` ⑤ `status` 의 운영 폴더가 `pmart-vault-ops` 인지. 옛 폴더의 `deploy/vault/`(추적 안 됨)는 지우지 않고 둔다(사용자가 정할 때까지).
+
 ## 운영 절차
 
 ### pc2 재부팅·Vault 재시작
