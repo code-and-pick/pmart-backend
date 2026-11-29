@@ -71,6 +71,17 @@ case "$cmd" in
     case "$u" in */folders/*) unset u; echo "폴더 링크다 — 폴더 안의 키 파일 링크(/file/d/)를 넣는다 — 저장하지 않음" >&2; exit 1 ;; esac
     printf '%s\n' "$u" | vrun vault.sh unseal-url-save; unset u
     ;;
+  snapshot-url-save)
+    # 복원에 쓸 스냅샷의 구글 드라이브 **파일** 링크를 PC 1 deploy/lan/.secrets/vault-snapshot-url 에(git 제외). 값은 화면에 내지 않는다
+    u="$(ask '스냅샷 파일의 구글 드라이브 링크')"
+    case "$u" in
+      */folders/*) unset u; echo "폴더 링크다 — 파일을 우클릭해 링크를 복사한다(/file/d/) — 저장하지 않음" >&2; exit 1 ;;
+      https://drive.google.com/*/d/*|https://drive.google.com/*id=*) ;;
+      *) unset u; echo "구글 드라이브 파일 링크가 아니다 — 저장하지 않음" >&2; exit 1 ;;
+    esac
+    (umask 077; printf '%s\n' "$u" > deploy/lan/.secrets/vault-snapshot-url); unset u
+    echo "저장: deploy/lan/.secrets/vault-snapshot-url ($(wc -c < deploy/lan/.secrets/vault-snapshot-url) bytes)"
+    ;;
   setup|renew)
     ops_ready
     t="$(ask "$([ "$cmd" = renew ] && echo '갱신할 토큰' || echo '관리자 토큰')")"

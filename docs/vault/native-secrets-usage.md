@@ -44,9 +44,25 @@ bash native-secrets.sh fetch D:/pmart-keys
 PC 1 에서 다시 `pack` → 드라이브의 같은 파일에 **새 버전 업로드**(링크 유지) → 받는 PC 에서 바뀐 파일을 지우고 `fetch`.
 
 ## 처음 한 번 확인 (PC 1 에서 받아 보기)
+드라이브에 올린 뒤, PC 1 **별도 Git Bash 터미널**에서:
 ```bash
+cd /c/development/pmart-project/pmart-backend
 bash deploy/vault/native-secrets.sh fetch /c/development/pmart-project/fetch-test
-rm -rf /c/development/pmart-project/fetch-test   # 확인 뒤 반드시 지운다(평문)
+```
+1. `구글 드라이브 파일 링크`: 올린 `.enc` **파일**의 링크(공유 "링크가 있는 모든 사용자 — 뷰어")
+2. `묶음 암호`: `pack` 때 정한 암호
+
+성공하면:
+```
+받음: 새로 12개 · 이미 같음 0개 → /c/development/pmart-project/fetch-test
+```
+원본과 대조(값은 출력하지 않고 같은 개수만):
+```bash
+cd /c/development/pmart-project/fetch-test && n=0; for f in *; do cmp -s "$f" "/c/development/pmart-project/pmart-backend/deploy/lan/.secrets/$f" && n=$((n+1)) || echo "다름: $f"; done; echo "원본과 같음 $n개"
+```
+확인 뒤 **반드시 지운다**(평문):
+```bash
+cd /c/development/pmart-project && rm -rf /c/development/pmart-project/fetch-test
 ```
 
 ## 안 될 때
@@ -58,9 +74,9 @@ rm -rf /c/development/pmart-project/fetch-test   # 확인 뒤 반드시 지운�
 | `원본에 없거나 빈 파일` | `pack` 의 원본 폴더에 12개가 다 없다 |
 
 ## 확인 범위
-2026-11-29 가짜 파일 시험만 했다(만들기→받기 일치, 오류 경우 중단, 임시 폴더 안 남음). **실제 드라이브 링크와 PC 6 실행은 확인 전.**
+2026-11-29 가짜 파일 시험만 했다(만들기→받기 일치, 오류 경우 중단, 임시 폴더 안 남음). 이어서 **실제 구글 드라이브 링크로 PC 1 에서 받기 성공**(사용자 실행, 받은 12개가 원본과 모두 같음, 확인 폴더는 지움). **PC 6 에서의 실행은 확인 전.**
 
 ## 만든 묶음이 있는 곳 (2026-11-29)
 - 원본: PC 1 `C:\development\pmart-project\pmart-native-secrets.enc`(사용자가 16:06 에 만듦, 파일 12개 분량)
 - 사본: `C:\development\pmart-project\pmart-keys-pc6\`, `C:\development\pmart-project\pmart-key-pc6-ver2\` 맨 위(해시 대조). 각 폴더 README 에 설명.
-- `pmart-keys-pc6.zip`(11-28)에는 들어 있지 않다. 드라이브 업로드와 `fetch` 확인은 아직이다.
+- `pmart-keys-pc6.zip`(11-28)에는 들어 있지 않다. 드라이브에 올렸고, 링크로 `fetch` 해 원본 12개와 같은 것을 확인했다(2026-11-29).
