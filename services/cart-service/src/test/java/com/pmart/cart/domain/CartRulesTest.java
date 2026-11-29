@@ -12,7 +12,7 @@ class CartRulesTest {
 
   @Test
   void availabilityFromMfcStock() {
-    assertThat(CartRules.availability(5, false, 1).state()).isEqualTo("NOT_CARRIED");
+    assertThat(CartRules.availability(5, false, 1).state()).isEqualTo("SOLD_OUT");
     assertThat(CartRules.availability(null, true, 1)).isEqualTo(CartRules.Availability.UNKNOWN);
     assertThat(CartRules.availability(0, true, 1).state()).isEqualTo("SOLD_OUT");
     assertThat(CartRules.availability(-1, true, 1).state()).isEqualTo("SOLD_OUT");

@@ -58,7 +58,9 @@ public class InventoryClient {
                       .retrieve()
                       .body(String.class));
       for (JsonNode a : mapper.readTree(raw == null ? "{}" : raw).path("items")) {
-        JsonNode available = a.path("available");
+        // 화면 가용은 장바구니·주문과 같은 출하 가능 수량(예약할 수 있는 소비기한 적격 LOT 의 E − R, 오늘 기준 — BR-114).
+        // 장부 가용(available)으로 바꿔 쓰지 않는다. null(판정 불가)은 불명 → UNKNOWN.
+        JsonNode available = a.path("shippableAvailable");
         out.put(
             a.path("sku").asString(),
             new Stock(

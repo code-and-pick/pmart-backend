@@ -15,8 +15,9 @@ class ContentRulesTest {
 
   @Test
   void availabilityForProductScreens() {
+    // 취급 OFF 는 품절로 보인다(2026-11-29 사용자)
     assertThat(ContentRules.availability(5, false))
-        .isEqualTo(new ContentRules.Availability(false, "UNKNOWN"));
+        .isEqualTo(new ContentRules.Availability(true, "SOLD_OUT"));
     assertThat(ContentRules.availability(null, true).state()).isEqualTo("UNKNOWN");
     assertThat(ContentRules.availability(0, true).state()).isEqualTo("SOLD_OUT");
     assertThat(ContentRules.availability(1, true))
@@ -120,6 +121,6 @@ class ContentRulesTest {
     assertThat(ContentRules.availability(11, true, 10).state()).isEqualTo("AVAILABLE");
     assertThat(ContentRules.availability(0, true, 10).state()).isEqualTo("SOLD_OUT");
     assertThat(ContentRules.availability(3, true, null).state()).isEqualTo("AVAILABLE");
-    assertThat(ContentRules.availability(3, false, 10).state()).isEqualTo("UNKNOWN");
+    assertThat(ContentRules.availability(3, false, 10).state()).isEqualTo("SOLD_OUT");
   }
 }

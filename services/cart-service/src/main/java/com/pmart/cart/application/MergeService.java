@@ -33,8 +33,8 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <ul>
  *   <li>회원 토큰으로 부르고, 원본 비회원 장바구니 소유는 {@code X-Guest-Token}(비회원 access token)을 같은 JWKS 로 검증해 증명한다.
- *   <li>항목마다 다시 검증한다: 원본 품목 그대로인지, 판매 상태, 구매 상한(대상 장바구니 + 앞서 이관한 항목). 실패 항목은 사유와 함께 남기고 원본에 그대로
- *       둔다(전체 재합산 없음).
+ *   <li>항목마다 다시 검증한다: 원본 품목 그대로인지, 판매 상태, 구매 상한·가용(대상 장바구니 + 앞서 이관한 항목, 대상 센터 기준). 실패 항목은 사유와 함께
+ *       남기고 원본에 그대로 둔다(전체 재합산 없음).
  *   <li>성공분은 대상에 더하고(합산) 원본에서 뺀다 — 같은 DB 한 트랜잭션이라 MERGE_PENDING 은 생기지 않는다.
  *   <li>같은 키 재전송은 같은 병합 결과(중복 합산 없음). 일반 로그인은 자동 병합하지 않는다.
  * </ul>
@@ -153,6 +153,8 @@ public class MergeService {
         List<CatalogClient.Line> lines = new ArrayList<>();
         trial.forEach((sku, q) -> lines.add(new CatalogClient.Line(sku, q)));
         carts.checkLimit(member, lines);
+        // 대상(회원) 장바구니 센터 기준, 합친 뒤 수량으로(Commerce 7.6 — 현재 지정 PPC 가용 재검증)
+        carts.checkStock(target.mfcId(), r.sku(), trial.get(r.sku()));
         targetQty.put(r.sku(), trial.get(r.sku()));
         results.add(
             new ItemResult(

@@ -43,7 +43,7 @@ public final class CartRules {
    * 담당 MFC 가용(A = E − R)을 장바구니 표시로(Commerce 6.11·7장). 담기·구매 보장이 아니다.
    *
    * <ul>
-   *   <li>취급 OFF → NOT_CARRIED. 수량 불명 → UNKNOWN(0 아님).
+   *   <li>센터 취급 OFF → SOLD_OUT(2026-11-29 사용자 "취급 off 는 품절로 보이게"). 수량 불명 → UNKNOWN(0 아님).
    *   <li>A ≤ 0 → SOLD_OUT, 0 < A < 담은 수량 → LOW(부족, 수량 공개), 그 밖 AVAILABLE.
    *   <li>"N개 남음" 같은 잔여 수량 노출 임계값은 운영 설정이라(Commerce 6.11) 정하지 않는다 — 충분할 때는 수량을 공개하지 않는다.
    * </ul>
@@ -51,7 +51,7 @@ public final class CartRules {
   public static Availability availability(
       @Nullable Integer available, boolean handlingEnabled, int quantity) {
     if (!handlingEnabled) {
-      return new Availability("NOT_CARRIED", null);
+      return new Availability("SOLD_OUT", 0);
     }
     if (available == null) {
       return Availability.UNKNOWN;
@@ -119,6 +119,18 @@ public final class CartRules {
         "지금 담을 수 없는 상품입니다(" + sku + ": " + why + ").",
         false,
         List.of(new PmartException.Detail("sku", why)));
+  }
+
+  /** 출하 가능 수량 부족(Commerce 7.1 — 조회 시점 가용량 검사). 확보가 아니라 담기 시점의 검사다. */
+  public static PmartException insufficientStock(String sku, int available, int needed) {
+    return new PmartException(
+        "INSUFFICIENT_AVAILABLE_QUANTITY",
+        HttpStatus.UNPROCESSABLE_CONTENT,
+        available <= 0
+            ? "품절이라 지금 담을 수 없습니다."
+            : "지금은 " + available + "개까지만 살 수 있습니다(필요 " + needed + "개).",
+        false,
+        List.of(new PmartException.Detail("sku:" + sku, "availableQty=" + Math.max(available, 0))));
   }
 
   public static PmartException limitExceeded(String baseProductId, int totalUnits, int limitUnits) {

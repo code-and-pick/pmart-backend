@@ -32,8 +32,9 @@ import tools.jackson.databind.ObjectMapper;
  * 장바구니 명령(Commerce 7장). 모든 수량은 절대값 설정이고 Idempotency-Key + expectedVersion(cartVersion)으로 충돌을 판정한다.
  *
  * <ul>
- *   <li>검증 순서: 판매 상태(product) → 구매 상한(product, 장바구니 전체를 기초상품 단위로) → 가용. 가용은 재고 서비스가 아직 없어 늘 불명이고,
- *       불명은 담기를 막지 않는다(Commerce 7장: 저장 성공·가용 조회 실패 → 담은 선택 유지·확인 중).
+ *   <li>검증 순서: 판매 상태(product) → 구매 상한(product, 장바구니 전체를 기초상품 단위로) → 가용(mfc-inventory 출하 가능 수량).
+ *       담기·수량 증가·병합에서 부족하거나 센터 취급 OFF 면 거절한다(Commerce 7.1, 2026-11-29 BR-114 SO-4). 줄이기·선택 변경·삭제는
+ *       막지 않는다. 센터를 모르거나 조회 실패·판정 불가는 막지 않는다(Commerce 7장: 담은 선택 유지·확인 중 — 주문 때 다시 확인).
  *   <li>정본 조회(동기)는 트랜잭션 밖에서 먼저 한다. 반영·변경 결과·사건은 한 트랜잭션. 검증 단계의 하위 장애는 반영 전이라
  *       DEPENDENCY_UNAVAILABLE(재시도 가능).
  *   <li>같은 키 재전송은 저장된 결과를 돌려준다(수량을 다시 더하지 않음). 변경 결과는 {@code GET change-requests/{requestId}} 로도
@@ -164,6 +165,9 @@ public class CartService {
     checkVersion(cart, expectedVersion);
     CatalogClient.Sku detail = saleable(sku);
     checkLimit(owner, cartId, sku, quantity);
+    if (store.itemBySku(cartId, sku).map(i -> quantity > i.quantity()).orElse(true)) {
+      checkStock(cart.mfcId(), sku, quantity);
+    }
     return idempotency
         .execute(
             key,
@@ -221,6 +225,9 @@ public class CartService {
     if (newQty != item.quantity()) {
       saleable(item.sku());
       checkLimit(owner, cartId, item.sku(), newQty);
+    }
+    if (newQty > item.quantity()) {
+      checkStock(cart.mfcId(), item.sku(), newQty);
     }
     return idempotency
         .execute(
@@ -366,6 +373,48 @@ public class CartService {
       throw CartRules.notSaleable(sku, detail.saleState());
     }
     return detail;
+  }
+
+  /**
+   * 담당 MFC 의 출하 가능 수량이 담을 수량(+ 수량 행사 무료분 — 화면·주문서와 같은 총 수량)보다 적으면 거절. 센터를 모르거나 조회 실패·판정
+   * 불가(null)·응답에 없는 SKU 는 막지 않는다(불명을 0 으로 보지 않는다). 센터 취급 OFF 는 품절(가용 0)과 같게 거절한다.
+   */
+  void checkStock(@Nullable String mfcId, String sku, int quantity) {
+    if (mfcId == null || mfcId.isBlank()) {
+      return;
+    }
+    CatalogClient.Stock stock;
+    try {
+      stock = catalog.stock(mfcId, List.of(sku)).get(sku);
+    } catch (RuntimeException e) {
+      log.warn("가용 조회 실패 — 담기는 막지 않는다 sku={} cause={}", sku, e.toString());
+      return;
+    }
+    if (stock == null) {
+      return;
+    }
+    if (!stock.handlingEnabled()) {
+      throw CartRules.insufficientStock(sku, 0, quantity); // 취급 OFF 도 품절로 알린다
+    }
+    Integer available = stock.available();
+    if (available == null) {
+      return;
+    }
+    int needed = quantity + freeQuantity(sku, quantity);
+    if (available < needed) {
+      throw CartRules.insufficientStock(sku, available, needed);
+    }
+  }
+
+  /** 수량 행사 무료분. 가격 조회에 실패하면 0(유상 수량만 검사). */
+  private int freeQuantity(String sku, int quantity) {
+    try {
+      CatalogClient.Price price = catalog.prices(List.of(sku)).get(sku);
+      return price == null ? 0 : price.freeQuantity(quantity);
+    } catch (RuntimeException e) {
+      log.warn("가격(행사) 조회 실패 — 유상 수량만 검사 sku={} cause={}", sku, e.toString());
+      return 0;
+    }
   }
 
   /** 장바구니 전체(이 SKU 는 새 수량)로 구매 상한 확인. */

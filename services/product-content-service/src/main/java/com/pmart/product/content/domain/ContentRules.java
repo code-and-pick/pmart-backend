@@ -35,8 +35,9 @@ public final class ContentRules {
   }
 
   /**
-   * 담당 센터 가용(A = E − R) → 상품 화면 표시. 취급 OFF → carried=false(UNKNOWN), A 불명 → UNKNOWN(0 아님), A ≤ 0 →
-   * SOLD_OUT, 그 밖 AVAILABLE. "N개 남음"(LOW) 노출 임계값은 운영 설정이라(Commerce 6.11) 쓰지 않는다.
+   * 담당 센터 가용(A = E − R) → 상품 화면 표시. 취급 OFF → 품절과 같게 carried=true·SOLD_OUT(2026-11-29 사용자), A 불명 →
+   * UNKNOWN(0 아님), A ≤ 0 → SOLD_OUT, 그 밖 AVAILABLE. "N개 남음"(LOW) 노출 임계값은 운영 설정이라(Commerce 6.11) 쓰지
+   * 않는다.
    */
   public static Availability availability(@Nullable Integer available, boolean handlingEnabled) {
     return availability(available, handlingEnabled, null);
@@ -56,8 +57,9 @@ public final class ContentRules {
         && available <= lowStockThreshold) {
       return new Availability(true, "LOW", available);
     }
+    // 2026-11-29 사용자 "취급 off 는 품절로 보이게": 고객 화면은 미취급과 품절을 구분하지 않는다
     if (!handlingEnabled) {
-      return new Availability(false, "UNKNOWN");
+      return new Availability(true, "SOLD_OUT");
     }
     if (available == null) {
       return new Availability(true, "UNKNOWN");

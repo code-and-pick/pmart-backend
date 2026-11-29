@@ -124,27 +124,23 @@ class ContentRegistrationFlowIT extends ContentContainerSupport {
                         300))));
   }
 
-  /** mfc-inventory 가용(MFC-1). */
+  /** mfc-inventory 가용(MFC-1) — 장부 가용과 출하 가능 수량이 같은 경우. */
   void stock(String sku, int available, boolean handlingEnabled) {
+    stock(sku, available, available, handlingEnabled);
+  }
+
+  /** shippable 이 null 이면 출하 가능 수량을 판정하지 못한 응답. */
+  void stock(String sku, int available, Integer shippable, boolean handlingEnabled) {
+    Map<String, Object> item = new java.util.LinkedHashMap<>();
+    item.put("sku", sku);
+    item.put("available", available);
+    item.put("shippableAvailable", shippable);
+    item.put("handlingEnabled", handlingEnabled);
+    item.put("version", 1);
     deps.stubFor(
         WireMock.get(urlPathEqualTo("/api/v1/internal/availability"))
             .withQueryParam("mfcId", equalTo("MFC-1"))
-            .willReturn(
-                okJson(
-                    Map.of(
-                        "mfcId",
-                        "MFC-1",
-                        "items",
-                        List.of(
-                            Map.of(
-                                "sku",
-                                sku,
-                                "available",
-                                available,
-                                "handlingEnabled",
-                                handlingEnabled,
-                                "version",
-                                1))))));
+            .willReturn(okJson(Map.of("mfcId", "MFC-1", "items", List.of(item)))));
   }
 
   com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder okJson(Object body) {
@@ -836,6 +832,28 @@ class ContentRegistrationFlowIT extends ContentContainerSupport {
                 .path("state")
                 .asString())
         .isEqualTo("SOLD_OUT");
+    // BR-114: 장부에는 46개가 있어도 출하 가능 수량이 0 이면 품절(장바구니와 같은 판정)
+    stock(sku, 46, 0, true);
+    assertThat(
+            get("/product-contents/" + productId + "?mfcId=MFC-1", CUSTOMER)
+                .body()
+                .path("options")
+                .path(0)
+                .path("availability")
+                .path("state")
+                .asString())
+        .isEqualTo("SOLD_OUT");
+    // 출하 가능 수량을 판정하지 못하면 UNKNOWN — 장부 가용으로 바꾸지 않는다
+    stock(sku, 46, null, true);
+    assertThat(
+            get("/product-contents/" + productId + "?mfcId=MFC-1", CUSTOMER)
+                .body()
+                .path("options")
+                .path(0)
+                .path("availability")
+                .path("state")
+                .asString())
+        .isEqualTo("UNKNOWN");
     stock(sku, 5, false);
     av =
         get("/product-contents/" + productId + "?mfcId=MFC-1", CUSTOMER)
@@ -843,7 +861,8 @@ class ContentRegistrationFlowIT extends ContentContainerSupport {
             .path("options")
             .path(0)
             .path("availability");
-    assertThat(av.path("carried").asBoolean(true)).as("센터 취급 안 함").isFalse();
+    assertThat(av.path("carried").asBoolean()).as("취급 OFF 도 품절로 보인다").isTrue();
+    assertThat(av.path("state").asString()).isEqualTo("SOLD_OUT");
     // 재고 조회 실패 → 화면은 그대로, 가용 불명(0·품절 아님), 출처 UNAVAILABLE
     deps.stubFor(
         WireMock.get(urlPathEqualTo("/api/v1/internal/availability"))

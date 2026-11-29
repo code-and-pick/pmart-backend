@@ -350,7 +350,7 @@ class CartFlowIT extends PostgresKafkaContainerSupport {
                 .path("display")
                 .path("availability")
                 .asString())
-        .isEqualTo("NOT_CARRIED");
+        .isEqualTo("SOLD_OUT"); // 취급 OFF 도 품절로 보인다
     // 재고 조회 실패 → 불명(0 아님), 출처 UNAVAILABLE. 화면 전체는 실패시키지 않는다
     deps.stubFor(
         WireMock.get(urlPathEqualTo("/api/v1/internal/availability"))
@@ -606,6 +606,61 @@ class CartFlowIT extends PostgresKafkaContainerSupport {
   }
 
   /** OrderConfirmed → 주문분만 장바구니에서 뺀다(cartItemId, 없으면 SKU). 같은 사건 재전달은 한 번만. */
+  /** BR-114 SO-4: 담기·증가는 출하 가능 수량으로 막고, 줄이기·불명·조회 실패는 막지 않는다. */
+  @Test
+  void addAndIncreaseAreBlockedByShippableStock() {
+    sku("E-00000001", "PRD-1", "BP-1", "ON_SALE");
+    String guest = TestJwt.token("GST-" + UUID.randomUUID(), "GUEST", List.of(), List.of(), "it");
+    String cartId =
+        post("/carts", guest, Map.of("mfcId", "MFC-SEED-01")).body().path("cartId").asString();
+    String items = "/carts/" + cartId + "/items";
+    // 센터 취급 OFF 는 수량이 있어도 품절로 거절
+    stock("E-00000001", 10, false);
+    Res off = post(items, guest, addBody("E-00000001", 1, 0));
+    assertThat(off.status()).as(off.body().toString()).isEqualTo(422);
+    assertThat(off.body().toString()).contains("INSUFFICIENT_AVAILABLE_QUANTITY", "availableQty=0");
+    stock("E-00000001", 0, true);
+    Res soldOut = post(items, guest, addBody("E-00000001", 1, 0));
+    assertThat(soldOut.status()).as(soldOut.body().toString()).isEqualTo(422);
+    assertThat(soldOut.body().toString())
+        .contains("INSUFFICIENT_AVAILABLE_QUANTITY", "availableQty=0");
+    stock("E-00000001", 3, true);
+    assertThat(post(items, guest, addBody("E-00000001", 4, 0)).status()).isEqualTo(422);
+    Res added = post(items, guest, addBody("E-00000001", 3, 0));
+    assertThat(added.status()).as(added.body().toString()).isBetween(200, 201);
+    String item = items + "/" + added.body().path("cartItemId").asString();
+    int version = added.body().path("cartVersion").asInt();
+    stock("E-00000001", 1, true);
+    assertThat(patch(item, guest, 4, version).status()).isEqualTo(422);
+    Res less = patch(item, guest, 2, version);
+    assertThat(less.status()).as("줄이기는 막지 않는다 " + less.body()).isEqualTo(200);
+    version = less.body().path("cartVersion").asInt();
+    stockItem("E-00000001", 9, null, true);
+    Res unknown = patch(item, guest, 5, version);
+    assertThat(unknown.status()).as("판정 불가는 막지 않는다 " + unknown.body()).isEqualTo(200);
+    version = unknown.body().path("cartVersion").asInt();
+    deps.stubFor(
+        WireMock.get(urlPathEqualTo("/api/v1/internal/availability"))
+            .willReturn(aResponse().withStatus(503)));
+    Res down = patch(item, guest, 6, version);
+    assertThat(down.status()).as("조회 실패는 막지 않는다 " + down.body()).isEqualTo(200);
+  }
+
+  Map<String, Object> addBody(String sku, int quantity, int expectedVersion) {
+    return Map.of(
+        "sku", sku, "quantity", quantity, "selected", true, "expectedVersion", expectedVersion);
+  }
+
+  Res patch(String path, String token, int quantity, int expectedVersion) {
+    return call(
+        HttpMethod.PATCH,
+        path,
+        token,
+        Map.of("quantity", quantity, "expectedVersion", expectedVersion),
+        null,
+        Map.of());
+  }
+
   @Test
   void orderConfirmedRemovesOrderedItems() throws Exception {
     String account = "CU-" + UUID.randomUUID();
