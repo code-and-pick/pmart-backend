@@ -1,0 +1,66 @@
+# 네이티브 환경 비밀 — 드라이브 링크로 받기 (쓰는 법, 2026-11-29)
+
+네이티브(PC 6·새 PC)에서 쓰는 비밀 파일 12개를 **암호화한 파일 하나**로 만들어 구글 드라이브에 두고, 필요한 PC 가 링크로 받아 푼다. LAN 환경은 바뀌지 않는다.
+
+- 명령: `deploy/vault/native-secrets.sh` (이 파일 하나만 있으면 된다. Git Bash 의 bash·openssl·curl·tar)
+- 파일·링크·암호의 값은 문서·대화·메시지·Git 에 남기지 않는다. **이 대화의 `!` 로 실행하지 않는다.**
+
+## 묶음에 든 것 (12개)
+| 파일 | 용도 |
+|---|---|
+| `toss-secret-key`, `toss-client-key` | 토스 결제(테스트) |
+| `kakao-rest-api-key`, `kakao-mobility-rest-api-key` | 카카오 주소·경로 |
+| `kakao-admin-key.txt`, `kakao-rider-admin-key.txt` | 카카오 Admin |
+| `octomo-api-key.txt` | 휴대폰 번호 확인 |
+| `pmart-123-firebase-adminsdk-*.json` | 푸시(FCM) |
+| `rag-db-embedding-password`, `rag-docs-github-token`, `rag-docs-webhook-secret`, `rag-docs-smee-url` | RAG |
+
+넣지 않은 것: LAN 전용 비밀(DB 비밀번호·서명키·인증서 등), `appconfig-bundle`, Vault 키·토큰. 앱 설정 파일(customer.env, google-services.json, debug.keystore 등)도 이 묶음에는 없다.
+
+## 1. PC 1 — 묶음 만들기
+별도 Git Bash 터미널에서:
+```bash
+cd /c/development/pmart-project/pmart-backend
+bash deploy/vault/native-secrets.sh pack deploy/lan/.secrets /c/development/pmart-project/pmart-native-secrets.enc
+```
+- **새 암호**를 두 번 입력한다(직접 정하는 것, 12자 이상, 화면에 안 보임). 무작위 16자 이상이나 관련 없는 단어 4~5개를 권한다.
+- `만듦: … (파일 12개)` 가 나오면 성공.
+- 파일은 암호화된 바이너리라 열면 글자가 깨진다(정상). **편집기에서 저장하지 않는다.**
+
+## 2. 드라이브에 올리기 (웹)
+1. drive.google.com 에 업로드. unseal 키 파일·스냅샷과 **다른 폴더**.
+2. 그 **파일**의 공유를 "링크가 있는 모든 사용자 — 뷰어"로 하고 링크를 복사(폴더 링크는 안 된다).
+3. 암호는 링크와 **다른 곳**에 보관한다. 잊으면 파일을 열 수 없다(PC 1 에서 다시 만든다).
+
+## 3. 받는 PC — 내려받아 풀기
+```bash
+bash native-secrets.sh fetch D:/pmart-keys
+```
+- 링크와 암호를 입력한다(숨김). `받음: 새로 N개 · 이미 같음 M개` 가 나오면 성공.
+- 이미 있는데 **내용이 다른** 파일은 덮어쓰지 않고 이름을 알려 준다(지우고 다시 받으면 바뀐다).
+- 받은 폴더에는 **평문**이 남는다(지금 네이티브 `up.sh` 가 `SECRETS_DIR` 의 파일을 읽는 방식).
+
+## 4. 값이 바뀌면
+PC 1 에서 다시 `pack` → 드라이브의 같은 파일에 **새 버전 업로드**(링크 유지) → 받는 PC 에서 바뀐 파일을 지우고 `fetch`.
+
+## 처음 한 번 확인 (PC 1 에서 받아 보기)
+```bash
+bash deploy/vault/native-secrets.sh fetch /c/development/pmart-project/fetch-test
+rm -rf /c/development/pmart-project/fetch-test   # 확인 뒤 반드시 지운다(평문)
+```
+
+## 안 될 때
+| 메시지 | 원인 |
+|---|---|
+| `폴더 링크다` | 파일을 우클릭해 링크를 복사한다(`/file/d/`) |
+| `받은 것이 묶음 파일이 아니다` | 공유가 "제한됨"이라 로그인 화면이 받아짐 |
+| `풀 수 없다` | 암호가 틀렸거나 파일이 깨짐(편집기 저장 등) |
+| `원본에 없거나 빈 파일` | `pack` 의 원본 폴더에 12개가 다 없다 |
+
+## 확인 범위
+2026-11-29 가짜 파일 시험만 했다(만들기→받기 일치, 오류 경우 중단, 임시 폴더 안 남음). **실제 드라이브 링크와 PC 6 실행은 확인 전.**
+
+## 만든 묶음이 있는 곳 (2026-11-29)
+- 원본: PC 1 `C:\development\pmart-project\pmart-native-secrets.enc`(사용자가 16:06 에 만듦, 파일 12개 분량)
+- 사본: `C:\development\pmart-project\pmart-keys-pc6\`, `C:\development\pmart-project\pmart-key-pc6-ver2\` 맨 위(해시 대조). 각 폴더 README 에 설명.
+- `pmart-keys-pc6.zip`(11-28)에는 들어 있지 않다. 드라이브 업로드와 `fetch` 확인은 아직이다.
