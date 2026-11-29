@@ -8,6 +8,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.pmart.common.test.TestJwt;
+import com.pmart.common.test.TestJwtConfiguration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -45,6 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {"spring.main.banner-mode=off", "pmart.rag-query.embedding-url=${vec.url}"})
 @EnableWireMock(@ConfigureWireMock(name = "vec", baseUrlProperties = "vec.url"))
+@Import(TestJwtConfiguration.class)
 class HybridFallbackIT {
 
   static final GenericContainer<?> ES =
@@ -107,6 +111,23 @@ class HybridFallbackIT {
           "제8조 (정지·퇴사)",
           "직원이 정지되거나 퇴사하면 그 직원의 로그인은 바로 끊기고 새로 로그인할 수 없습니다.");
       es.post().uri("/rag-operator/_refresh").retrieve().toBodilessEntity();
+      // 고객 색인은 비워 둔다 — 고객 토큰이 직원 문서를 받지 않는지 본다
+      es.put()
+          .uri("/rag-customer-v2")
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(def)
+          .retrieve()
+          .toBodilessEntity();
+      es.post()
+          .uri("/_aliases")
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(
+              Map.of(
+                  "actions",
+                  List.of(
+                      Map.of("add", Map.of("index", "rag-customer-v2", "alias", "rag-customer")))))
+          .retrieve()
+          .toBodilessEntity();
     } catch (java.io.IOException e) {
       throw new IllegalStateException(e);
     }
@@ -236,5 +257,56 @@ class HybridFallbackIT {
     assertThat(vectorCalls()).isEqualTo(1);
     assertThat(r.path("exit").asString()).isEqualTo("NO_ANSWER");
     assertThat(r.path("evidence").size()).isZero();
+  }
+
+  record Res(int status, JsonNode body) {}
+
+  Res askAsUser(String token, Object body) {
+    var spec =
+        RestClient.create()
+            .post()
+            .uri("http://localhost:" + port + "/api/v1/rag-searches")
+            .contentType(MediaType.APPLICATION_JSON)
+            .header("Idempotency-Key", UUID.randomUUID().toString())
+            .header("X-Source-System", "it");
+    if (token != null) {
+      spec = spec.header("Authorization", "Bearer " + token);
+    }
+    return spec.body(body)
+        .exchange(
+            (req, res) -> {
+              String text =
+                  new String(res.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+              return new Res(
+                  res.getStatusCode().value(), json.readTree(text.isBlank() ? "{}" : text));
+            });
+  }
+
+  /** 화면용 경로: 토큰 필수, 범위는 토큰 주체로 — 고객은 요청에 OPERATOR 를 넣어도 직원 문서를 받지 못한다. */
+  @Test
+  void userPathDecidesScopeFromToken() {
+    // 고객 색인은 비어 있어 벡터로 넘어간다 — 근거 없음 응답
+    vec.stubFor(
+        post(urlPathEqualTo("/api/v1/internal/vector-searches"))
+            .withRequestBody(containing("로그인"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"model\":\"t\",\"version\":\"t\",\"embedMillis\":1,\"hits\":[]}")));
+    Map<String, Object> q = Map.of("question", "로그인 유지 시간은 최대 몇 시간이에요?", "scope", "OPERATOR");
+    assertThat(askAsUser(null, q).status()).isEqualTo(401);
+    String guest = TestJwt.token("GST-1", "GUEST", List.of(), List.of(), "it");
+    assertThat(askAsUser(guest, q).status()).isEqualTo(403);
+    String rider = TestJwt.token("RD-1", "RIDER", List.of(), List.of(), "it");
+    assertThat(askAsUser(rider, q).status()).isEqualTo(403);
+
+    Res operator = askAsUser(TestJwt.operator("ops-1", List.of("MD"), List.of()), q);
+    assertThat(operator.status()).as(operator.body().toString()).isEqualTo(200);
+    assertThat(operator.body().path("evidence").toString()).contains("c-login");
+
+    Res customer = askAsUser(TestJwt.customer("CU-1"), q);
+    assertThat(customer.status()).as(customer.body().toString()).isEqualTo(200);
+    assertThat(customer.body().path("evidence").toString()).doesNotContain("c-login", "c-mail");
   }
 }

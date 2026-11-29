@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.1.0
+  version: 0.2.0
   description: |
+    0.2.0(2026-11-29, 사용자 "추천안"): 화면용 `POST /rag-searches`(토큰 필수, 게이트웨이) — 범위는 서버가 토큰 주체로 정한다(직원 OPERATOR·회원 고객 CUSTOMER,
+    비회원·라이더 등 403). 내부 경로 `/internal/rag-searches` 는 그대로(ADR-0026).
     새 RAG 질문 검색(ADR-0099, 2026-11-28) — ES-First 하이브리드의 질문 쪽(계획 §2-1). DB·Kafka 없음, ③ 생성(LLM)은 아직 없음(근거만 돌려준다).
     1. ES BM25(범위 색인 rag-operator·rag-customer, chunking-service 소유 — 읽기만). 운영자는 POLICY 문서 점수 ×1.5 로 다시 정렬(정렬에만).
     2. SearchConfidenceEvaluator — 원래 BM25 점수로 지표(핵심어 비율·상대 점수 차, 기록용 제목·어구·FAQ 질문 일치)를 내고,
@@ -14,6 +16,32 @@ servers:
 tags:
   - { name: rag-searches, description: 질문 검색 }
 paths:
+  /rag-searches:
+    post:
+      tags: [rag-searches]
+      summary: "화면용 질문 검색 — 범위는 토큰 주체로 서버가 정한다"
+      operationId: ragSearchForUser
+      x-pmart-user-types: [OPERATOR, CUSTOMER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: 검색 결과
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RagSearchResult' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
   /internal/rag-searches:
     post:
       tags: [rag-searches]

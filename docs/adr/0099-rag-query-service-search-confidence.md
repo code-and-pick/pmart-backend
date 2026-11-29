@@ -13,6 +13,11 @@
    - 기준값은 ES-First 2차 검증에서 dev+회귀로 고정한 값(`docs/rag/verification/2026-11-28/es-first-v2/config.json`)과 같다. 바꾸면 새 dev·final 질문군으로 다시 잰다.
 4. **벡터 검색은 embedding-service 가 한다**(0.2.0 `POST /internal/vector-searches`): 모델·pgvector 의 주인이 그쪽이고(다른 서비스 DB 직접 접근 금지), 질문에 범위별 지시문을 붙여 문서와 같은 모델·판으로 임베딩한다(지시문은 설정 `pmart.embedding.query-instructions`).
 
+## 화면용 경로와 권한 (2026-11-29 사용자 "추천안")
+- `POST /api/v1/rag-searches` — 토큰 필수, **범위는 서버가 토큰 주체로**(직원 OPERATOR·회원 고객 CUSTOMER, 비회원·라이더 403). 요청의 범위는 받지 않는다. 계약 0.2.0, `common-security` 추가.
+- 내부 경로는 그대로(ADR-0026 — 게이트웨이에서만 막는다). 포트를 닫지 않는다(감시 수집). 시험 `HybridFallbackIT.userPathDecidesScopeFromToken`.
+- 아직: 게이트웨이 경로(pmart-config)·LAN 배포·화면.
+
 ## 확인 (2026-11-28, PC 1)
 - 단위: 판정이 2차 검증 기록 149문항(회귀 88 + dev 38 + final 23)의 Python 판정과 모두 같음, 지표 계산·RRF·가중치 정렬(원래 점수 유지). embedding-service 통합 시험에 벡터 검색 API(범위 밖 청크 안 나옴).
 - **실제 사슬**(ES·pgvector 컨테이너 + 네 서비스 jar + LAN PC 2 Ollama, 문서 88 다시 적재): 문서 흐름 141문항을 API 로 → **지표·끝난 곳이 2차 검증(Python)과 140/141 같음**. Java 끝난 곳 ES 38 · HYBRID 75 · NO_ANSWER 28, 질문 하나 HTTP p50 512 ms · p95 584 ms(순차, PC 2 CPU 임베딩 포함).

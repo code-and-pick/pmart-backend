@@ -12,9 +12,11 @@ pmartOpenApi {
 
 dependencies {
     implementation(project(":libraries:common-web"))
+    implementation(project(":libraries:common-security")) // 화면용 질문 API — 토큰 주체로 범위를 정한다(ADR-0099)
     implementation(project(":libraries:common-observability"))
     implementation(libs.bundles.service.observability)
 
+    "integrationTestImplementation"(project(":libraries:common-test")) // TestJwt
     "integrationTestImplementation"(libs.wiremock.spring.boot) // embedding-service 벡터 검색 흉내(ES 는 Testcontainers)
 }
 
