@@ -29,7 +29,8 @@
 | 3-3 | 판정기(부족할 때만 벡터) — `ProductSearchJudge`, 커서에 방식, 응답 헤더 `X-Pmart-Search-Exit`, 지표 `pmart.search.product.exit` | 코드·시험 끝(설정 `pmart.search.judge.top-k`·`min-ratio` 없으면 꺼짐 — 값은 평가셋 측정 뒤 사용자 확인) |
 | 3-3b | 키워드 0건이면 벡터보다 오타 교정 먼저(§6.1) | 코드·시험 끝("두뷰"→"두부" ES 종료·임베딩 0회) |
 | 3-4 | 최신성(§7.4) — mfc-inventory `SkuAvailabilityCheckpoint`(30초마다 센터별, 0.54.0) → search-service `{센터}:_checkpoint` → rag-query 허용 지연 2분(사용자 "너가 말한대로") 넘으면 STALE·모두 UNKNOWN, 없으면 UNAVAILABLE, asOf = 확인 시각 | 코드·시험 끝 |
-| 3-5~ | Vault 검색자 키·게이트웨이 전환·search-service 상품 경로 정리(§5.3) | 시작 전 |
+| 3-5 | Vault 검색자 키(23:00)·**게이트웨이 전환**(23:30 KST — `GET /api/v1/search/products` 만 rag-query) | **LAN 전환 끝** — 게이트웨이·회원 기록 확인, 폰 앱 확인은 사용자 |
+| 3-6~ | search-service 계약 "옮겨 감" 표시(§5.3)·인접 경로 결정·관측·옵션 완전성·시험 보강·옛 코드 정리·최종 보고 | 남음 |
 
 ## 3. 바뀐 것 — 코드
 
@@ -116,3 +117,12 @@
 - 배포(백엔드 `e279e7d85`): search-service `7cc7c66a6e0d`(pc2, 11.6초) → mfc-inventory `7c3431ea8cf5`(pc3, 11.1초) → rag-query `021a6ccb5023`(pc4, 8.0초) — 모두 ERROR 0. 게이트웨이는 그대로(고객 = search-service).
 - 확인 신호: 센터 5곳 `{센터}:_checkpoint` 이 ES 에 들어옴(첫 주기 13:49:16Z). rag-query 상품 검색(MFC-BJG-01) `asOf` = 확인 시각·freshness CURRENT.
 - 재측정(평가셋 35, 비율 0.6 실제 적용 — `judge-measure2`): ES 종료 조정 10/18·최종 8/14(전 9·7), 초안 기대와 일치 12/15·11/12(전 11·10). 오타 "떡뽁이"·"코카콜나" → 교정 뒤 ES(임베딩 0회). "그릭요구르트"는 교정 사전에서 못 고쳐 벡터(VECTOR:AFTER_CORRECTION — 결과는 하이브리드와 같음). "매운 라면" LOW_RATIO 1/4 → 벡터, 상황 문항 → 벡터.
+
+## 13. 게이트웨이 전환 (2026-11-30 23:20~23:40 KST, 사용자 "응해줘"·"그럼 진행해")
+- 드라이브 업로드 전(내일 09:00)이지만 전환은 Vault 를 바꾸지 않아 진행(사용자 확인). Docker Hub 한도 — 새 이미지 없이 설정·재시작만.
+- pmart-config `e153525` `api-gateway.yml`: 라우트 `rag-query-product-search`(`Path=/api/v1/search/products` → rag-query) 를 `/api/v1/search/**` 앞에. 공개 경로 주석 갱신. 백엔드 시험 사본 `fd5b61e73`. 게이트웨이 시험 41·14 실패 0.
+- rag-query 재시작(검색자 키 읽음) → 게이트웨이 재시작(pc4, 8.8초).
+- 확인(게이트웨이 https://192.168.0.40:8443): 상품 검색 200 + 헤더 `X-Pmart-Search-Exit`(두부 ES:NAME_MATCH:4/5, 가격순 KEYWORD, 매운 라면 VECTOR:LOW_RATIO:1/4, 떡뽁이 교정 뒤 ES, 할인 상품 KEYWORD) — rag-query 가 처리. 자동완성·필터·카테고리 이미지 200·헤더 없음 = search-service 그대로. `/me/recent-searches` 토큰 없이 401. RAG 질문 경로 그대로(401).
+- **빠뜨린 것 하나 → 고침**: rag-query 에 최근 검색어·인기 키워드 정책(`pmart.search.recent`·`popular` — search-service 는 기본 파일에 있음)을 옮기지 않아 회원 검색이 기록되지 않았다(고객 토큰 — 사용자 카카오 시험 계정 CU-5525caf2…, 최근 검색어 순서 그대로로 확인). pmart-config `e770c20` 로 같은 값 추가 → rag-query 재시작 → 검색 뒤 최근 검색어 맨 앞 "두부" 확인.
+- 되돌리기: pmart-config 에서 `rag-query-product-search` 라우트를 지우고 게이트웨이 재시작(search-service 는 그대로 떠 있음).
+- **폰 앱 확인 — 사용자 "폰앱 확인했고"(2026-12-01)**: 앱 다시 빌드 없이(같은 URL·계약).
