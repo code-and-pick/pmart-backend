@@ -45,6 +45,11 @@ public class ProductSearchController implements SearchApi {
   private final ProductAvailability availability;
   private final Clock clock;
   private final io.micrometer.core.instrument.@Nullable MeterRegistry meters;
+  // 검색 조회 전부 rag-query 로(ADR-0106, 2026-12-01) — 자동완성·필터·카테고리 이미지·0건 검색어
+  private final com.pmart.ragquery.product.application.PopularKeywords popular;
+  private final com.pmart.ragquery.product.infrastructure.CategoryTreeClient categories;
+  private final com.pmart.ragquery.product.application.CategoryImages categoryImages;
+  private final com.pmart.ragquery.product.application.ZeroResultKeywords zeroResults;
 
   public ProductSearchController(
       ProductSearch search,
@@ -53,7 +58,15 @@ public class ProductSearchController implements SearchApi {
       ProductAvailability availability,
       Clock clock,
       org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry>
-          meters) {
+          meters,
+      com.pmart.ragquery.product.application.PopularKeywords popular,
+      com.pmart.ragquery.product.infrastructure.CategoryTreeClient categories,
+      com.pmart.ragquery.product.application.CategoryImages categoryImages,
+      com.pmart.ragquery.product.application.ZeroResultKeywords zeroResults) {
+    this.popular = popular;
+    this.categories = categories;
+    this.categoryImages = categoryImages;
+    this.zeroResults = zeroResults;
     this.meters = meters.getIfAvailable();
     this.search = search;
     this.corrected = corrected;
@@ -212,5 +225,116 @@ public class ProductSearchController implements SearchApi {
                 : JSON.convertValue(
                     h.allergens(), SearchProducts200ResponseItemsInnerAllergens.class))
         .productVersion(h.productVersion());
+  }
+
+  // ---- 검색 조회(ADR-0106, 2026-12-01 — search-service SearchController 와 같은 응답. LLM·임베딩·판정기 없음, ES 를
+  // 바로) ----
+
+  private com.pmart.ragquery.api.generated.model.SearchProducts200ResponseAsOf nowAsOf() {
+    return new com.pmart.ragquery.api.generated.model.SearchProducts200ResponseAsOf()
+        .asOf(OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC))
+        .freshness(
+            com.pmart.ragquery.api.generated.model.SearchProducts200ResponseAsOf.FreshnessEnum
+                .CURRENT);
+  }
+
+  /** 자동완성·추천 키워드 — q 없음·공백뿐이면 인기 키워드만(0.5.2). 후보가 없으면 고친 검색어로(ADR-0073). */
+  @Override
+  public ResponseEntity<com.pmart.ragquery.api.generated.model.GetSearchSuggestions200Response>
+      getSearchSuggestions(@Nullable String q, Integer limit) {
+    List<String> keywords =
+        com.pmart.ragquery.product.domain.SearchRules.normalizeQuery(q) == null
+            ? List.of()
+            : corrected.suggestions(q, limit == null ? 10 : limit);
+    return ResponseEntity.ok(
+        new com.pmart.ragquery.api.generated.model.GetSearchSuggestions200Response()
+            .keywords(keywords)
+            .popular(popular.current())); // 메모리 사본. 설정 없음·집계 실패면 빈 목록
+  }
+
+  /** 필터 — 색인 집계(지금 조건의 건수) + product-service 필터 패널의 이름·선택 방식·옵션 순서. */
+  @Override
+  public ResponseEntity<com.pmart.ragquery.api.generated.model.GetSearchFilters200Response>
+      getSearchFilters(
+          @Nullable String q, @Nullable String categoryId, @Nullable String mfcId, Boolean onSale) {
+    var facets = search.facets(q, categoryId, Boolean.TRUE.equals(onSale));
+    var attributes =
+        com.pmart.ragquery.product.application.FilterAttributes.build(
+                facets,
+                categories.filterGroupsFor(categoryId),
+                facets.isEmpty() ? java.util.Map.of() : categories.allFilterGroups())
+            .stream()
+            .map(
+                a ->
+                    new com.pmart.ragquery.api.generated.model
+                            .GetSearchFilters200ResponseAttributesInner()
+                        .key(a.key())
+                        .label(a.label())
+                        .multiSelect(a.multiSelect())
+                        .values(
+                            a.values().stream()
+                                .map(
+                                    v ->
+                                        new com.pmart.ragquery.api.generated.model
+                                                .GetSearchFilters200ResponseAttributesInnerValuesInner()
+                                            .value(v.value())
+                                            .label(v.value())
+                                            .count((int) v.count()))
+                                .toList()))
+            .toList();
+    return ResponseEntity.ok(
+        new com.pmart.ragquery.api.generated.model.GetSearchFilters200Response()
+            .attributes(attributes)
+            .asOf(nowAsOf()));
+  }
+
+  /** 카테고리 대표 사진(BR-89 — 인기 1위 상품, 5분 사본). */
+  @Override
+  public ResponseEntity<com.pmart.ragquery.api.generated.model.GetCategoryImages200Response>
+      getCategoryImages(@Nullable String mfcId) {
+    return ResponseEntity.ok(
+        new com.pmart.ragquery.api.generated.model.GetCategoryImages200Response()
+            .items(
+                categoryImages.of(mfcId).stream()
+                    .map(
+                        i ->
+                            new com.pmart.ragquery.api.generated.model
+                                    .GetCategoryImages200ResponseItemsInner()
+                                .categoryId(i.categoryId())
+                                .imageUrl(i.imageUrl())
+                                .productId(i.productId()))
+                    .toList())
+            .asOf(nowAsOf()));
+  }
+
+  /** 결과 0건 검색어(ADR-0073) — MD·OPERATOR_ADMIN. */
+  @Override
+  public ResponseEntity<com.pmart.ragquery.api.generated.model.ListZeroResultKeywords200Response>
+      listZeroResultKeywords(Integer days, Integer size) {
+    com.pmart.common.security.PmartPrincipal who =
+        com.pmart.common.security.PmartPrincipal.current().orElse(null);
+    if (who == null || !(who.hasRole("MD") || who.hasRole("OPERATOR_ADMIN"))) {
+      throw new com.pmart.common.web.PmartException(
+          com.pmart.common.web.ErrorCode.FORBIDDEN, "상품 담당(MD)·운영 관리자만 볼 수 있습니다.");
+    }
+    var rows = zeroResults.list(days, size == null ? 50 : size);
+    return ResponseEntity.ok(
+        new com.pmart.ragquery.api.generated.model.ListZeroResultKeywords200Response()
+            .days(days)
+            .items(
+                rows.stream()
+                    .map(
+                        x ->
+                            new com.pmart.ragquery.api.generated.model
+                                    .ListZeroResultKeywords200ResponseItemsInner()
+                                .keyword(x.keyword())
+                                .searches((int) x.searches())
+                                .searchers((int) x.searchers())
+                                .lastSearchedAt(
+                                    x.lastSearchedAt() == null
+                                        ? null
+                                        : x.lastSearchedAt().atOffset(ZoneOffset.UTC)))
+                    .toList())
+            .asOf(nowAsOf()));
   }
 }

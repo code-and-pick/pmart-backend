@@ -45,6 +45,9 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.security.permit-paths[0]=/actuator/health/**",
       "pmart.security.permit-paths[1]=/error",
       "pmart.security.permit-paths[2]=/api/v1/search/products",
+      "pmart.security.permit-paths[3]=/api/v1/search/suggestions",
+      "pmart.security.permit-paths[4]=/api/v1/search/filters",
+      "pmart.security.permit-paths[5]=/api/v1/search/category-images",
       // 판정(ADR-0104 지시서 §6) — 의미 검색은 켜고 ollama 는 WireMock 으로 호출 수를 센다
       "pmart.search.judge.top-k=5",
       "pmart.search.availability-max-delay=PT2M",
@@ -435,5 +438,114 @@ class ProductSearchIT extends com.pmart.common.test.PostgresContainerSupport {
     search("?q=두부&mfcId=MFC-1&size=1&cursor=" + p1.path("page").path("nextCursor").asString());
     assertThat(lastExit).isEqualTo("ES_CURSOR");
     assertThat(embedCalls()).isZero();
+  }
+
+  org.springframework.http.ResponseEntity<String> call(
+      org.springframework.http.HttpMethod method, String path, String token) {
+    var spec =
+        RestClient.builder()
+            .baseUrl("http://localhost:" + port + "/api/v1")
+            .defaultStatusHandler(HttpStatusCode::isError, (q, x) -> {})
+            .build()
+            .method(method)
+            .uri(path)
+            .header("X-Source-System", "it")
+            .header("Idempotency-Key", java.util.UUID.randomUUID().toString());
+    if (token != null) {
+      spec = spec.header("Authorization", "Bearer " + token);
+    }
+    return spec.retrieve().toEntity(String.class);
+  }
+
+  /**
+   * 검색 조회 전부 rag-query 로(ADR-0106) — 자동완성·필터·카테고리 이미지는 토큰 없이, 0건 검색어는 MD·운영 관리자만, 최근 검색어는 고객 본인
+   * (조회·삭제). search-service 와 같은 응답 모양.
+   */
+  @Test
+  void movedSearchQueriesAnswerFromEs() {
+    var get = org.springframework.http.HttpMethod.GET;
+    // 자동완성: q 있으면 keywords, 없으면 keywords 빈 목록 + popular
+    var sug =
+        call(
+            get,
+            "/search/suggestions?q="
+                + java.net.URLEncoder.encode("두", java.nio.charset.StandardCharsets.UTF_8),
+            null);
+    assertThat(sug.getStatusCode().value()).as(sug.getBody()).isEqualTo(200);
+    JsonNode sj = mapper.readTree(sug.getBody());
+    assertThat(sj.path("keywords").isArray()).isTrue();
+    assertThat(sj.path("popular").isArray()).isTrue();
+    JsonNode first = mapper.readTree(call(get, "/search/suggestions", null).getBody());
+    assertThat(first.path("keywords").size()).isZero();
+
+    // 필터: 색인 집계 — 응답 모양(attributes·asOf)
+    var f =
+        call(
+            get,
+            "/search/filters?q="
+                + java.net.URLEncoder.encode("두부", java.nio.charset.StandardCharsets.UTF_8),
+            null);
+    assertThat(f.getStatusCode().value()).as(f.getBody()).isEqualTo(200);
+    JsonNode fj = mapper.readTree(f.getBody());
+    assertThat(fj.path("attributes").isArray()).isTrue();
+    assertThat(fj.path("asOf").path("freshness").asString()).isEqualTo("CURRENT");
+
+    // 카테고리 이미지: 카테고리마다 1위 상품 사진(사진 있는 상품만)
+    var ci = call(get, "/search/category-images", null);
+    assertThat(ci.getStatusCode().value()).as(ci.getBody()).isEqualTo(200);
+    JsonNode cj = mapper.readTree(ci.getBody());
+    assertThat(cj.path("items").isArray()).isTrue();
+    for (JsonNode it : cj.path("items")) {
+      assertThat(it.path("imageUrl").asString()).isNotBlank();
+      assertThat(it.path("categoryId").asString()).isNotBlank();
+    }
+
+    // 0건 검색어: MD 200, 고객 403
+    var zr =
+        call(
+            get,
+            "/search/zero-result-keywords?days=7",
+            com.pmart.common.test.TestJwt.operator("md-1", List.of("MD"), List.of()));
+    assertThat(zr.getStatusCode().value()).as(zr.getBody()).isEqualTo(200);
+    assertThat(mapper.readTree(zr.getBody()).path("items").isArray()).isTrue();
+    assertThat(
+            call(
+                    get,
+                    "/search/zero-result-keywords?days=7",
+                    com.pmart.common.test.TestJwt.customer("CUS-Z"))
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
+
+    // 최근 검색어: 고객 본인 — 조회·한 개 삭제·전체 삭제(멱등 204), 직원 403
+    String cus = com.pmart.common.test.TestJwt.customer("CUS-R");
+    var rl = call(get, "/me/recent-searches", cus);
+    assertThat(rl.getStatusCode().value()).as(rl.getBody()).isIn(200, 422);
+    if (rl.getStatusCode().value() == 200) {
+      assertThat(mapper.readTree(rl.getBody()).path("items").isArray()).isTrue();
+      assertThat(
+              call(
+                      org.springframework.http.HttpMethod.DELETE,
+                      "/me/recent-searches/"
+                          + java.net.URLEncoder.encode(
+                              "두부", java.nio.charset.StandardCharsets.UTF_8),
+                      cus)
+                  .getStatusCode()
+                  .value())
+          .isEqualTo(204);
+      assertThat(
+              call(org.springframework.http.HttpMethod.DELETE, "/me/recent-searches", cus)
+                  .getStatusCode()
+                  .value())
+          .isEqualTo(204);
+    }
+    assertThat(
+            call(
+                    get,
+                    "/me/recent-searches",
+                    com.pmart.common.test.TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of()))
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
   }
 }

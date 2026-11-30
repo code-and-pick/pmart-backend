@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.11.0
+  version: 0.12.0
   description: |
+    0.12.0(2026-12-01, ADR-0106 — 사용자 "진행해줘"): 검색 조회 전부를 rag-query 로 — `GET /search/suggestions`(인기 검색어 popular 포함)·`/search/filters`·`/search/category-images`·`/search/zero-result-keywords`(MD·OPERATOR_ADMIN)·`/me/recent-searches`(조회·전체 삭제)·`/me/recent-searches/{keyword}`(삭제). search-service 와 같은 경로·요청·응답(스키마는 search-service 계약을 가리킨다). LLM·임베딩·판정기 없음 — ES 를 바로 읽는다.
     0.11.0(2026-12-01, BR-115 ⑤ 상담 도우미 — 사용자 "응 옮겨"): `GET /rag-consult-guides` — 옛 ai-assistant `/assistant/consult-guides`(ADR-0093)를 새 RAG 로. 상담 접수 화면 옆 칸: 문의 종류·회원 조회 여부·주문 상태로 본인 확인 절과 정책 근거(운영자 문서 rag-operator 키워드 검색만 — LLM·벡터 없음, 저장 안 함). 응답 모양이 옛것과 다르다: 근거는 `ConsultEvidence`(옛 Citation 의 스냅숏·권위 칸 없음), `indexSnapshotId` 없음.
     0.10.0(2026-12-01) 고객 질문은 기록하지 않는다(사용자 "추천대로해줘" — 고객앱은 대화 이력·다시 보기를 쓰지 않음): 고객 응답의 answerId·sessionId 는 null, history 경로는 직원만(고객 403).
     0.10.0(2026-12-01, 주문 건 문의 — PC1 프론트 요청, 사용자 "주문건 문의도 너가 말한대로 해줘"): `POST /rag-searches` 에 `orderId`(고른 주문). 주문 질문이면 그 주문 하나로 주문 답(exit ORDER), 정책·방법 질문이면 문서 답 + 그 주문의 지금 상태(orders READY), 남의·숨긴·없는 주문은 **오류 없이** 문서 답 + orders NO_MATCH(주문이 있는지 드러내지 않는다). `OrderBrief.orderNumber`(화면용 8자리).
@@ -31,6 +32,7 @@ servers:
 tags:
   - { name: rag-searches, description: 질문 검색 }
   - { name: consult, description: '(0.11.0) 상담 도우미(ADR-0093)' }
+  - { name: recent-searches, description: "(0.12.0, ADR-0106) 본인 최근 검색어" }
   - { name: history, description: '(0.9.0) 채팅 이력·질문 기록·답변 다시 보기(본인 것만, 14일). (0.10.0) 직원만 — 고객 질문은 기록하지 않는다' }
 paths:
   /rag-searches:
@@ -151,6 +153,177 @@ paths:
         '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
 
 
+  /search/suggestions:
+    get:
+      tags: [search]
+      summary: 자동완성·추천 키워드 (실패해도 직접 검색은 가능)
+      operationId: getSearchSuggestions
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      security: []
+      parameters:
+        - { name: q, in: query, required: false, description: '0.5.2 — 없으면(검색 첫 화면) keywords 는 빈 목록, popular 만', schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 10 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keywords: { type: array, items: { type: string }, description: '자동완성. q 가 없거나 공백뿐이면 빈 목록(0.5.2)' }
+                  popular:
+                    type: array
+                    items: { type: string }
+                    description: |
+                      인기 키워드(2026-11-17 사용자 결정 기준, q 와 무관한 전체 목록). 최근 window(설정, 지금 7일) 동안 결과가 1건 이상이었던
+                      검색의 검색 횟수 순 상위 size(설정, 지금 10)개. 서로 다른 검색자(고객·비회원 토큰 — 사용자 종류+주체) min-searchers(설정,
+                      지금 2)명 이상이 쓴 검색어만 — 한 사람이 되풀이한 검색어는 오르지 않는다. 토큰 없는 검색은 세지 않는다. 부적절한 낱말은
+                      설정 hidden-keywords(운영 숨김 목록, 대소문자·공백 정리 후 일치)로 뺀다. 몇 분(설정 refresh) 사본이라 바로 바뀌지 않는다.
+                      설정이 없거나 집계를 못 하면 빈 목록이다 — 자동완성(keywords)과 검색은 그대로 된다.
+  /search/zero-result-keywords:
+    get:
+      tags: [search]
+      summary: '[운영] 결과 0건 검색어 (0.4.0, ADR-0073)'
+      description: |
+        검색 기록(고객·비회원의 첫 쪽 검색)에서 최근 days 일 결과 0건 검색어를 많이 나온 순으로. 인기 키워드 숨김 목록은 뺀다. 검색자는 수만(해시 — 원문 없음).
+        동의어·상품명 개선의 근거(운영 화면). MD·OPERATOR_ADMIN 만(그 밖 운영자 403).
+      operationId: listZeroResultKeywords
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - { name: days, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 90 } }
+        - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, days]
+                properties:
+                  days: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [keyword, searches, searchers]
+                      properties:
+                        keyword: { type: string }
+                        searches: { type: integer }
+                        searchers: { type: integer, description: 서로 다른 검색자 수(근사) }
+                        lastSearchedAt: { type: [string, 'null'], format: date-time }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /search/category-images:
+    get:
+      tags: [search]
+      summary: '(0.13.0 BR-89) 카테고리 대표 사진 — 카테고리마다 인기 1위 상품의 대표 사진'
+      operationId: getCategoryImages
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      security: []
+      parameters:
+        - { name: mfcId, in: query, schema: { $ref: '_common.yaml#/components/schemas/CenterId' }, description: 주면 그 센터가 취급하는 상품만 }
+      responses:
+        '200':
+          description: OK — 상품이 하나도 없는 카테고리는 items 에 없다(앱 그림으로)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [categoryId, imageUrl, productId]
+                      properties:
+                        categoryId: { type: string }
+                        imageUrl: { type: string, description: '상품 대표 사진 경로(/api/v1/content-images/{id}) — ?w=240 을 붙여 쓴다' }
+                        productId: { type: string, description: 사진을 가져온 상품 }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+  /search/filters:
+    get:
+      tags: [search]
+      summary: 카테고리·검색어 기준 선택 가능한 필터 속성 (용량·개당 수량 등 승인 속성)
+      operationId: getSearchFilters
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      security: []
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: categoryId, in: query, schema: { type: string } }
+        - { name: mfcId, in: query, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: onSale, in: query, x-added-in: '0.9.0', schema: { type: boolean, default: false }, description: '(0.9.0 BR-83) true 면 할인 중인 상품만으로 센다 — 검색 onSale 과 같은 판정' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  attributes: { type: array, items: { $ref: 'search-service.yaml#/components/schemas/FilterAttribute' } }
+                  asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
+  /me/recent-searches:
+    get:
+      tags: [recent-searches]
+      summary: 본인 최근 검색어 조회
+      description: |
+        최신순. 고객 토큰으로 첫 페이지 검색(GET /search/products, q 있음)을 하면 서버가 자동으로 남긴다. 같은 검색어는 하나만 두고 맨 위로
+        올린다(searchedAt 갱신). 최근 max-items(설정, 지금 10)개, retention(설정, 지금 90일)이 지난 것은 보이지 않고 매일 지운다.
+        기록은 검색 뒤 비동기라 바로 다음 조회에 몇 초 늦게 보일 수 있다. 고객 토큰만 — 그 밖의 종류는 403. 설정이 없으면 422 CONFIG_REQUIRED.
+      operationId: listRecentSearches
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      x-pmart-user-types: [CUSTOMER]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        keyword: { type: string }
+                        searchedAt: { type: string, format: date-time }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '422': { $ref: '_common.yaml#/components/responses/UnprocessableConfig' }
+    delete:
+      tags: [recent-searches]
+      summary: 최근 검색어 전체 삭제
+      description: 본인 최근 검색어 목록만 지운다(인기 키워드 집계용 검색 기록은 그대로). 없어도 204(멱등). 고객 토큰만 — 그 밖의 종류는 403.
+      operationId: clearRecentSearches
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '204': { description: 삭제됨 (없어도 멱등 성공) }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+  /me/recent-searches/{keyword}:
+    delete:
+      tags: [recent-searches]
+      summary: 최근 검색어 개별 삭제
+      description: |
+        keyword 는 기록과 같은 방식(앞뒤·연속 공백 정리)으로 맞춰 찾는다. 본인 최근 검색어 목록만 바꾼다(인기 키워드 집계는 그대로).
+        없어도 204(멱등). 고객 토큰만 — 그 밖의 종류는 403.
+      operationId: deleteRecentSearch
+      x-pmart-note: '0.12.0(2026-12-01, ADR-0106 — 검색 조회 전부 rag-query 로): search-service 와 같은 경로·요청·응답(스키마는 search-service 계약). 게이트웨이 전환 전까지는 search-service 가 받는다'
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - { name: keyword, in: path, required: true, schema: { type: string, maxLength: 100 } }
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '204': { description: 삭제됨 (없어도 멱등 성공) }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
   /rag-faqs:
     get:
       tags: [faqs]
