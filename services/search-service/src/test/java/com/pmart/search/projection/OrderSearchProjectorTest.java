@@ -1,0 +1,213 @@
+package com.pmart.search.projection;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.pmart.common.messaging.EventEnvelope;
+import com.pmart.common.test.EventEnvelopeFixtures;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** 주문 검색 투영 규칙(ADR-0103 C1) — 순서·중복·민감정보·주인 미확정. */
+class OrderSearchProjectorTest {
+
+  static final JsonMapper M = JsonMapper.builder().build();
+  static final Instant NOW = Instant.parse("2026-11-30T06:00:00Z");
+  static final String ORDER = "ORD-1";
+
+  static EventEnvelope ev(String type, long version, Map<String, Object> payload) {
+    Map<String, Object> p = new LinkedHashMap<>(payload);
+    p.putIfAbsent("orderId", ORDER);
+    return EventEnvelopeFixtures.envelope(type)
+        .from("order-service")
+        .aggregate("Order", ORDER, version)
+        .occurredAt(Instant.parse("2026-11-30T05:00:00Z").plusSeconds(version))
+        .payload(p)
+        .build();
+  }
+
+  static EventEnvelope confirmed(long v) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("orderVersion", v);
+    p.put("orderNumber", "12345678");
+    p.put("accountId", "CUS-1");
+    p.put("mfcId", "MFC-BJG-01");
+    p.put("deliveryMode", "STANDARD");
+    p.put("arrivalWindow", Map.of("start", "2026-11-30T09:00:00Z", "end", "2026-11-30T10:00:00Z"));
+    p.put("itemAmount", 12000);
+    p.put("totalAmount", 15000);
+    p.put("paymentAttemptId", "PAY-1");
+    p.put("confirmedAt", "2026-11-30T05:00:01Z");
+    p.put(
+        "lines",
+        List.of(
+            Map.of(
+                "orderLineId",
+                "L1",
+                "sku",
+                "SKU-1",
+                "productName",
+                "두부",
+                "qty",
+                2,
+                "unitPrice",
+                3000),
+            Map.of(
+                "orderLineId",
+                "L2",
+                "sku",
+                "SKU-2",
+                "productName",
+                "콩나물",
+                "qty",
+                3,
+                "unitPrice",
+                2000)));
+    // 이벤트에 있어도 검색 문서로 옮기지 않는 값(받는 사람·메모·PG) — 계약에는 없지만 들어와도 무시돼야 한다
+    p.put("receiverName", "홍길동");
+    p.put("deliveryNote", "문 앞");
+    p.put("pgTransactionId", "PG-SECRET");
+    return ev("OrderConfirmed", v, p);
+  }
+
+  static ObjectNode apply(JsonNode cur, EventEnvelope e) {
+    return OrderSearchProjector.apply(cur, e, M, NOW);
+  }
+
+  static JsonNode line(JsonNode doc, String id) {
+    for (JsonNode l : doc.path("lines")) {
+      if (id.equals(l.path("orderLineId").asString())) {
+        return l;
+      }
+    }
+    throw new AssertionError("행 없음 " + id);
+  }
+
+  @Test
+  void confirmedOrderBecomesAVisibleDocumentWithoutSensitiveFields() {
+    ObjectNode d = apply(null, confirmed(1));
+    assertThat(d.path("status").asString()).isEqualTo("CONFIRMED");
+    assertThat(d.path("visibility").asString()).isEqualTo("VISIBLE");
+    assertThat(d.path("access").path("customerId").asString()).isEqualTo("CUS-1");
+    assertThat(d.path("access").path("centerIds").get(0).asString()).isEqualTo("MFC-BJG-01");
+    assertThat(d.path("totalAmount").asLong()).isEqualTo(15000);
+    assertThat(line(d, "L1").path("productName").asString()).isEqualTo("두부");
+    assertThat(d.path("links").path("paymentAttemptIds").get(0).asString()).isEqualTo("PAY-1");
+    String all = d.toString();
+    assertThat(all).doesNotContain("홍길동", "문 앞", "PG-SECRET");
+  }
+
+  @Test
+  void lateConfirmedDoesNotRollBackAStatusThatCameFirst() {
+    // 완료(v5)가 확정(v1)보다 먼저 왔다 — 주인을 몰라 숨김, 확정이 오면 보이되 상태는 완료 그대로
+    ObjectNode d =
+        apply(null, ev("OrderCompleted", 5, Map.of("completedAt", "2026-11-30T07:00:00Z")));
+    assertThat(d.path("status").asString()).isEqualTo("COMPLETED");
+    assertThat(d.path("visibility").asString()).isEqualTo("PENDING_OWNER");
+    d = apply(d, confirmed(1));
+    assertThat(d.path("status").asString()).isEqualTo("COMPLETED");
+    assertThat(d.path("visibility").asString()).isEqualTo("VISIBLE");
+    assertThat(d.path("orderNumber").asString()).isEqualTo("12345678");
+  }
+
+  @Test
+  void duplicateEventChangesNothing() {
+    ObjectNode d = apply(null, confirmed(1));
+    assertThat(apply(d, confirmed(1))).isNull();
+    d = apply(d, ev("OrderPreparationStarted", 2, Map.of("startedAt", "2026-11-30T05:10:00Z")));
+    assertThat(
+            apply(d, ev("OrderPreparationStarted", 2, Map.of("startedAt", "2026-11-30T05:10:00Z"))))
+        .isNull();
+  }
+
+  @Test
+  void partialDeliveryTwiceIsNotCountedTwice() {
+    ObjectNode d = apply(null, confirmed(1));
+    EventEnvelope delivered =
+        ev(
+            "OrderPartiallyDelivered",
+            3,
+            Map.of(
+                "deliveryId",
+                "DLV-1",
+                "deliveredLines",
+                List.of(Map.of("orderLineId", "L1", "qty", 2))));
+    d = apply(d, delivered);
+    assertThat(line(d, "L1").path("deliveredQty").asInt()).isEqualTo(2);
+    assertThat(apply(d, delivered)).isNull();
+    assertThat(d.path("links").path("deliveryIds").get(0).asString()).isEqualTo("DLV-1");
+    assertThat(d.path("status").asString()).isEqualTo("PARTIALLY_DELIVERED");
+  }
+
+  @Test
+  void olderLineQuantityChangeIsIgnored() {
+    ObjectNode d = apply(null, confirmed(1));
+    Map<String, Object> newer = new LinkedHashMap<>();
+    newer.put("orderLineId", "L2");
+    newer.put("originalQty", 3);
+    newer.put("cancelledBeforeShipQty", 1);
+    newer.put("handedOverQty", 0);
+    newer.put("unfulfilledQty", 2);
+    newer.put("reason", "CANCEL_BEFORE_SHIP");
+    newer.put("version", 4);
+    d = apply(d, ev("OrderLineQuantityChanged", 4, newer));
+    Map<String, Object> older = new LinkedHashMap<>(newer);
+    older.put("cancelledBeforeShipQty", 0);
+    older.put("unfulfilledQty", 3);
+    older.put("version", 3);
+    assertThat(apply(d, ev("OrderLineQuantityChanged", 3, older))).isNull();
+    assertThat(line(d, "L2").path("cancelledBeforeShipQty").asInt()).isEqualTo(1);
+    assertThat(line(d, "L2").path("unfulfilledQty").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  void fullCancelChangesStatusButPartialDoesNot() {
+    ObjectNode d = apply(null, confirmed(1));
+    d =
+        apply(
+            d,
+            ev(
+                "OrderCancelled",
+                2,
+                Map.of(
+                    "scope",
+                    "PARTIAL",
+                    "lines",
+                    List.of(Map.of("orderLineId", "L2", "qty", 1)),
+                    "reason",
+                    "x")));
+    assertThat(d.path("status").asString()).isEqualTo("CONFIRMED");
+    assertThat(d.path("cancelScope").asString()).isEqualTo("PARTIAL");
+    d =
+        apply(
+            d,
+            ev(
+                "OrderCancelled",
+                3,
+                Map.of(
+                    "scope", "FULL",
+                    "lines", List.of(),
+                    "reason", "CUSTOMER",
+                    "cancelledAt", "2026-11-30T05:30:00Z",
+                    "accountId", "CUS-1")));
+    assertThat(d.path("status").asString()).isEqualTo("CANCELLED");
+    assertThat(d.path("cancelScope").asString()).isEqualTo("FULL");
+  }
+
+  @Test
+  void eventsWithoutOrderOrOtherTypesAreIgnored() {
+    EventEnvelope draftExpired =
+        EventEnvelopeFixtures.envelope("OrderExpired")
+            .from("order-service")
+            .aggregate("OrderDraft", "DRF-1", 1)
+            .payload(Map.of("draftId", "DRF-1", "reason", "PRICE_EXPIRED"))
+            .build();
+    assertThat(OrderSearchProjector.apply(null, draftExpired, M, NOW)).isNull();
+    assertThat(apply(null, ev("OrderDraftCreated", 1, Map.of()))).isNull();
+  }
+}

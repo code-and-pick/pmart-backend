@@ -1,0 +1,76 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "analyzer": {
+        "order_nori": { "type": "custom", "tokenizer": "nori_tokenizer", "filter": ["lowercase"] }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "_meta": {
+      "description": "주문 검색 투영(ADR-0103, 단계 C 설계 docs/rag/planning/2026-11-30-stage-c-search-model-design.md) — 주문 1건 = 문서 1건. 받는 사람·주소·전화·배송 메모·PG 거래번호는 넣지 않는다(strict 라 정의에 없는 필드는 거절)."
+    },
+    "properties": {
+      "entityType": { "type": "keyword" },
+      "entityId": { "type": "keyword" },
+      "sourceService": { "type": "keyword" },
+      "schemaVersion": { "type": "integer" },
+      "orderId": { "type": "keyword" },
+      "orderNumber": { "type": "keyword" },
+      "mfcId": { "type": "keyword" },
+      "status": { "type": "keyword" },
+      "statusVersion": { "type": "long" },
+      "baseVersion": { "type": "long" },
+      "deliveryMode": { "type": "keyword" },
+      "arrivalWindow": { "properties": { "start": { "type": "date" }, "end": { "type": "date" } } },
+      "itemAmount": { "type": "long" },
+      "deliveryTip": { "type": "long" },
+      "bagFee": { "type": "long" },
+      "totalAmount": { "type": "long" },
+      "confirmedAt": { "type": "date" },
+      "preparationStartedAt": { "type": "date" },
+      "completedAt": { "type": "date" },
+      "cancelledAt": { "type": "date" },
+      "expiredAt": { "type": "date" },
+      "cancelScope": { "type": "keyword" },
+      "cancelReason": { "type": "keyword" },
+      "expireReason": { "type": "keyword" },
+      "lines": {
+        "type": "nested",
+        "properties": {
+          "orderLineId": { "type": "keyword" },
+          "sku": { "type": "keyword" },
+          "productName": { "type": "text", "analyzer": "order_nori", "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } } },
+          "qty": { "type": "integer" },
+          "unitPrice": { "type": "long" },
+          "cancelledBeforeShipQty": { "type": "integer" },
+          "handedOverQty": { "type": "integer" },
+          "unfulfilledQty": { "type": "integer" },
+          "deliveredQty": { "type": "integer" },
+          "lineVersion": { "type": "long" }
+        }
+      },
+      "deliveries": { "type": "object", "enabled": false },
+      "links": {
+        "properties": {
+          "deliveryIds": { "type": "keyword" },
+          "paymentAttemptIds": { "type": "keyword" },
+          "claimIds": { "type": "keyword" }
+        }
+      },
+      "access": {
+        "properties": {
+          "customerId": { "type": "keyword" },
+          "centerIds": { "type": "keyword" }
+        }
+      },
+      "visibility": { "type": "keyword" },
+      "sourceVersions": { "properties": { "order": { "type": "long" } } },
+      "occurredAt": { "type": "date" },
+      "indexedAt": { "type": "date" }
+    }
+  }
+}

@@ -5,7 +5,8 @@
 #   bash deploy/lan/elastic/es-security.sh --check    # 계정마다 로그인(_security/_authenticate)만 확인
 # 비밀번호: deploy/lan/.secrets/es-search-<키>-password(init-secrets.sh 가 만든다). 화면·명령줄·로그에 내지 않는다 —
 # 계정은 권한을 막은 임시 curl 설정 파일(.secrets 아래, 끝나면 지움), 비밀번호가 든 본문은 표준입력으로.
-# 업무 투영 색인(ADR-0103 — 주문 등)의 쓰기 역할 pmart_search_projection 은 색인 이름이 정해진 뒤(단계 C) 여기에 더한다.
+# 업무 투영 색인(ADR-0103 — 2026-11-30 주문 order-search): 쓰기 역할 pmart_search_projection(search-service 안 투영 전용 계정 — 상품 검색 계정과 분리).
+#   es-init 이 search-service 의 색인 정의를 모두 만들므로 pmart_es_init 에도 order-search* 를 준다(빠지면 es-init 403 → Logstash 가 뜨지 않는다).
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 LAN=deploy/lan
@@ -38,7 +39,7 @@ user() { # $1 계정 $2 비밀번호 키 $3 역할(JSON 배열) — 비밀번호
   ok "$(printf '{"password":"%s","roles":%s}' "$(pw "$2")" "$3" | call elastic elastic -X PUT "$ES/_security/user/$1" --data-binary @-)" "계정 $1"
 }
 
-USERS="search-service:pmart-search-service logstash:pmart-logstash-search chunking:pmart-chunking embedding:pmart-embedding rag-query:pmart-rag-query monitor:pmart-es-monitor init:pmart-es-init ops-read:pmart-ops-read"
+USERS="search-service:pmart-search-service search-projection:pmart-search-projection logstash:pmart-logstash-search chunking:pmart-chunking embedding:pmart-embedding rag-query:pmart-rag-query monitor:pmart-es-monitor init:pmart-es-init ops-read:pmart-ops-read"
 
 if [ "${1:-}" = --check ]; then
   bad=0
@@ -61,11 +62,14 @@ role pmart_rag_read '{"indices":[{"names":["rag-operator*","rag-customer*"],"pri
 role pmart_rag_query '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata","indices:admin/analyze"]}]}'
 role pmart_es_monitor '{"cluster":["monitor"],"indices":[{"names":["*"],"privileges":["monitor"]}]}'
 role pmart_es_init '{"cluster":["manage_search_synonyms"],"indices":[
-  {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*"],"privileges":["create_index","manage","view_index_metadata"]}]}'
+  {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*","order-search*"],"privileges":["create_index","manage","view_index_metadata"]}]}'
+# 주문 검색 투영(읽고 → 적용 → 낙관적 잠금으로 쓰기라 read 도 필요). 고객 주문 문서라 ops-read 에는 주지 않는다
+role pmart_search_projection '{"indices":[{"names":["order-search*"],"privileges":["read","write","view_index_metadata"]}]}'
 role pmart_ops_read '{"cluster":["monitor"],"indices":[
   {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata","monitor"]}]}'
 
 user pmart-search-service search-service '["pmart_search_service"]'
+user pmart-search-projection search-projection '["pmart_search_projection"]'
 user pmart-logstash-search logstash '["pmart_logstash_search"]'
 user pmart-chunking chunking '["pmart_chunking"]'
 user pmart-embedding embedding '["pmart_rag_read"]'

@@ -1,0 +1,39 @@
+package com.pmart.search.projection;
+
+import com.pmart.common.web.ElasticsearchAccess;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * 업무 검색 투영(ADR-0103 C1 — search-service 안, 기본 꺼짐) 설정 {@code pmart.search.projection.*}.
+ *
+ * @param enabled 켜면 투영 빈을 만든다(바인딩 orderSearchEvents-in-0 도 설정에 있어야 소비한다). 끄면 아무것도 만들지 않는다 — 장애 때 상품
+ *     검색만 살리는 스위치
+ * @param orderAlias 주문 검색 색인 별칭(기본 order-search)
+ * @param elasticsearch 투영 전용 ES 계정(업무 색인 쓰기만 — 상품 검색 계정 {@code pmart.elasticsearch.*} 와 분리). 비면 인증
+ *     없음
+ */
+@ConfigurationProperties(prefix = "pmart.search.projection")
+public record ProjectionProperties(
+    boolean enabled, @Nullable String orderAlias, @Nullable Es elasticsearch) {
+
+  /**
+   * @param sslBundle 비면 상품 검색과 같은 묶음 이름({@code pmart.elasticsearch.ssl-bundle})을 쓴다
+   */
+  public record Es(
+      @Nullable String username, @Nullable String password, @Nullable String sslBundle) {}
+
+  public String alias() {
+    return orderAlias == null || orderAlias.isBlank() ? "order-search" : orderAlias;
+  }
+
+  /** 투영 계정. 묶음 이름이 비면 서비스의 묶음 이름을 물려받는다. */
+  public ElasticsearchAccess access(ElasticsearchAccess service) {
+    Es e = elasticsearch;
+    if (e == null) {
+      return new ElasticsearchAccess(null, null, service.sslBundle());
+    }
+    return new ElasticsearchAccess(
+        e.username(), e.password(), e.sslBundle() == null ? service.sslBundle() : e.sslBundle());
+  }
+}
