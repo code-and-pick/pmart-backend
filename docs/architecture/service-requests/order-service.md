@@ -127,7 +127,7 @@
 
 ## O-15. 주문 이벤트에 상태를 실어 주기 — 검색 투영이 상태를 놓치지 않게 (2026-11-30, 보낸 영역 platform — PC 1, ADR-0103 C1 구현 중 발견)
 - **요청한 곳**: search-service 업무 검색 투영(`com.pmart.search.projection`, ADR-0103).
-- **지금**: `order.order.v1` 주문 이벤트에 상태 필드가 없어 투영이 **이벤트 종류로** 상태를 정한다. `PARTIALLY_HANDED_OVER`·`IN_DELIVERY` 로 바뀔 때는 주문 이벤트가 나오지 않아 투영에 나타나지 않는다. 고객이 주문을 숨길 때(`hidden_at`)도 이벤트가 없다.
+- **지금**: `order.order.v1` 주문 이벤트에 상태 필드가 없어 투영이 **이벤트 종류로** 상태를 정한다. `PARTIALLY_HANDED_OVER`·`IN_DELIVERY` 는 order-service 가 행 수량으로 계산하는 상태(`OrderRules.progressStatus`)라, 인계 때 나오는 행별 `OrderLineQuantityChanged`(reason HANDOVER — 인계·미이행 수량)로 **수량은 투영에 오지만 상태 이름은 오지 않는다**(2026-11-30 정정). 투영이 같은 규칙으로 계산하면 업무 규칙이 두 곳에 생기고(규칙이 바뀌면 조용히 어긋남), 재배송 수량(`reshippedQty`)은 이벤트에 없어 재배송 주문은 틀린다 — 그래서 투영은 계산하지 않는다. 고객이 주문을 숨길 때(`hidden_at`, `OrderService.hide`)는 이벤트가 없다.
 - **필요한 것**: (가) 주문 상태가 바뀔 때마다 나오는 이벤트(예: `OrderStatusChanged{orderId, status, orderVersion, changedAt}`) 또는 (나) 기존 주문 이벤트 payload 에 `status`·`orderVersion` 을 싣기. 숨김은 `OrderHidden{orderId, hiddenAt, orderVersion}` 같은 사건. 어느 쪽이든 계약 변경(events) — 소비자 영향 확인.
 - **그때까지**: 투영은 이벤트 종류로 정한 상태 + 백필(O-14 내보내기 — 지금 상태를 그대로 줌)로 맞춘다.
 - **사용자 결정**: 필요(가·나 중 고르기). 추천 (가) — 기존 이벤트 의미를 바꾸지 않는다.
