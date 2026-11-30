@@ -25,7 +25,10 @@
 | 3-0 | ADR-0104 초안(0088 개정·0103 확장) | **초안** — 사용자 승인 대기(`docs/adr/0104-product-search-es-first-in-rag-query.md`) |
 | 3-1 | search-service 가 먼저 사본 읽기(스위치 `pmart.search.copies.enabled`, 기본 꺼짐 — 판매 가능 = sku-availability, 카테고리·패널 = search-categories 한 번 조회) | **LAN 켬**(21:02 KST, 백엔드 `f21be8d0a` 이미지 `f311d0acc248`, pmart-config `d4f629e` — 임계값 10 사용자 "응"). 평가셋 35문항 켜기 전후 비교: 카드 465장 결과 순서·수·가용·N개 남음·카테고리 **다름 0**, 중앙 205→196ms |
 | 3-2 | rag-query 상품 검색 `GET /search/products`(search-service 코드 20개 클래스를 패키지만 바꿔 옮김 — `com.pmart.ragquery.product`, 계약 0.6.0 같은 경로·응답, 스위치 `pmart.rag-query.products.enabled` 기본 꺼짐) | 코드·시험 끝(`ProductSearchIT` — 사본에서 판매 가능·카테고리, 할인·정렬·커서·onSale·0건 비슷한 상품, 토큰 없이). 지금은 search-service 와 같은 키워드+kNN — 판정기는 3-3 |
-| 3-3~ | 판정기(부족할 때만 벡터)·LAN 그림자 비교·Vault 검색자 키·게이트웨이 전환 | 시작 전 |
+| 3-2 LAN | rag-query 상품 검색 켬(pc4, 그림자 — 게이트웨이는 search-service) | **끝**(21:35 KST) — 평가셋 35문항 결과·칸 **모두 같음 35/35** |
+| 3-3 | 판정기(부족할 때만 벡터) — `ProductSearchJudge`, 커서에 방식, 응답 헤더 `X-Pmart-Search-Exit`, 지표 `pmart.search.product.exit` | 코드·시험 끝(설정 `pmart.search.judge.top-k`·`min-ratio` 없으면 꺼짐 — 값은 평가셋 측정 뒤 사용자 확인) |
+| 3-4 | 최신성(§7.4 — asOf 를 실제 반영 시각으로, 허용 지연·오래되면 UNKNOWN) | 시작 전 — 허용 지연 값 결정 필요 |
+| 3-5~ | Vault 검색자 키·게이트웨이 전환·search-service 상품 경로 정리(§5.3) | 시작 전 |
 
 ## 3. 바뀐 것 — 코드
 
@@ -85,3 +88,18 @@
 - 검색 동작 설정은 search-service 와 같은 키 `pmart.search.*`(영양 기준·교정·최근·인기·임계값). **검색자 키(`searcher-hash-key`)가 없으면 검색 기록을 남기지 않는다** — 그림자 비교 동안 기록이 두 번 쌓이지 않게 일부러 비워 둔다(전환 때 Vault 에 넣음).
 - 계약: `rag-query-service.yaml` 0.6.0 — 경로는 search-service.yaml 과 같은 정의(스키마 참조), rag-query 코드 생성 켬(질문 검색 경로는 그대로 컨트롤러 직접).
 - 시험: rag-query 단위 24·통합 9(새 `ProductSearchIT` — LAN 처럼 색인을 미리 만들고 search-service 정의 파일 그대로).
+
+## 9. 3-2 LAN 그림자 비교 (2026-11-30 21:35 KST, 사용자 "진행해줘")
+- pmart-config `446df65` `rag-query-service-lan.yml`: `pmart.rag-query.products`(enabled true·username pmart-rag-product·ssl-bundle es-search), `pmart.search.*` = search-service 와 같은 값(ES 주소·create-indices false·copies·임계값 10·교정 3·영양 기준·의미 검색 값 — ollama 는 PC 2 IP), 공개 경로 `/api/v1/search/products`. 검색자 키는 넣지 않음(기록 이중 방지).
+- rag-query 배포(pc4, 백엔드 `c899332ab` 이미지 `51e931059028`, 기동 8.1초, ERROR 0). 기존 RAG 질문 정상(근거 3, 직원 답 생성 켠 그대로). 게이트웨이 상품 검색 200(아직 search-service).
+- 비교(세션 임시 `shadow_compare.py` — 같은 질문을 두 서비스에 직접): 35/35 응답 200, **결과 목록·total·카드 칸(판매 가능·N개 남음·카테고리·할인가·취급)·비슷한 상품·교정·제안 모두 같음 35/35**.
+- 속도: 처음 보는 검색어는 먼저 부른 쪽이 임베딩을 만들어 느리다(196ms) — 검색어 벡터 캐시. 순서를 바꿔 두 번 더: 두 서비스 모두 중앙 39~46ms·최대 69~81ms 로 같다.
+
+## 10. 3-3 판정기 (2026-11-30 밤, 사용자 "응" — 지시서 §6)
+- 지시서 원문: [`directive-2026-11-30-1826.md`](directive-2026-11-30-1826.md)(업로드 사본).
+- 흐름(rag-query `ProductSearch.search`): 판정 대상(검색어 있음·초성 아님·할인율순 아님·의미 검색 켜짐)이면 **키워드만 먼저** → `ProductSearchJudge` → 충분하면 그 결과로 끝(임베딩·kNN 0회), 부족하면 같은 거르기에 kNN 을 더해 다시(search-service 와 같은 점수 합). 표시 정렬이 관련도가 아니거나 쪽 크기 < topK 면 관련도 순 상위 topK 이름만 따로 읽어 판정(표시 정렬과 판정 신호 분리 §6.1).
+- 규칙(CPU, LLM 없음): 검색어 낱말이 상품명에 모두 있으면 "맞음"(공백·대소문자 무시, 꼬리표·설명으로만 맞은 것은 아님). 충분 = 결과 있음 + 1위 맞음 + 상위 topK 중 맞음 비율 ≥ minRatio. 점수 차는 보지 않음. 사유 NAME_MATCH·NO_RESULTS·TOP1_PARTIAL·LOW_RATIO.
+- 커서: "o:" 키워드만, "v:" 벡터 보충 — 다음 쪽은 첫 쪽 방식(다시 판정하지 않음, §6.3).
+- 관측: 응답 헤더 `X-Pmart-Search-Exit`(ES:<사유>:<맞음>/<본 수>·VECTOR:<사유>:<맞음>/<본 수>·KEYWORD·ES_CURSOR·VECTOR_CURSOR·VECTOR_ALWAYS — 숫자는 기준값 측정용, 지표 태그에는 단계·사유만), 지표 `pmart.search.product.exit{exit,reason}`. 검색어는 넣지 않음.
+- 설정 `pmart.search.judge.top-k`·`min-ratio` — 둘 다 없으면 판정 꺼짐(search-service 처럼 kNN 늘 섞음, exit VECTOR_ALWAYS). **값은 평가셋 조정용 20문항으로 측정해 사용자 확인 뒤**.
+- 시험: `ProductSearchJudgeTest`(정확명·"매운 라면"의 라면만·점수 비슷한 여러 적합·많지만 적합 적음·띄어쓰기·0건), `ProductSearchIT.enoughKeywordResultsSkipEmbeddingAndOthersUseIt`(ollama WireMock 으로 임베딩 호출 수: 충분 0회·가격순도 0회·검색어 없음 0회·일부만 맞음 1회·다음 쪽 ES_CURSOR 0회). rag-query 단위 30·통합 10.
