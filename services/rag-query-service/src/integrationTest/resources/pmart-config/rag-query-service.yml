@@ -30,3 +30,4 @@ pmart:
       num-ctx: 8192
       keep-alive: 24h
       timeout: 25s
+      think: false # Qwen3 생각 단계(2026-11-30 스위치 — 켜면 느려짐, 측정 뒤 결정)

@@ -63,7 +63,10 @@ public record RagQueryProperties(
       double temperature,
       int numCtx,
       String keepAlive,
-      Duration timeout) {
+      Duration timeout,
+      boolean think) {
+    // think: Qwen3 생각 단계(2026-11-30 사용자 "켜고 싶은데" → 스위치만, 기본 꺼짐 — 측정 뒤 켠다). 켜면 Ollama 가 생각 글을
+    // message.thinking 에 따로 준다(답 본문·검사는 그대로). 느려진다(25초 제한 — 넘으면 근거만)
     public Generation {
       if (ollamaBaseUrl == null || ollamaBaseUrl.isBlank()) {
         ollamaBaseUrl = "http://localhost:11434";
@@ -85,7 +88,7 @@ public record RagQueryProperties(
 
   public RagQueryProperties {
     if (generation == null) {
-      generation = new Generation(false, null, null, 0.2, 0, null, null);
+      generation = new Generation(false, null, null, 0.2, 0, null, null, false);
     }
     if (elasticsearchUrl == null || elasticsearchUrl.isBlank()) {
       elasticsearchUrl = "http://localhost:9200";

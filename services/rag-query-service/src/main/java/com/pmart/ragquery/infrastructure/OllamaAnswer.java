@@ -96,7 +96,8 @@ public class OllamaAnswer {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("model", props.model());
     body.put("stream", false);
-    body.put("think", false);
+    // 생각 단계는 설정(generation.think, 기본 꺼짐 — 2026-11-30). 켜면 생각 글은 message.thinking 으로 따로 온다
+    body.put("think", props.think());
     // 형식을 고정하지 않으면 qwen3:4b 가 think=false 를 무시하고 생각 과정을 본문에 쓴다(2026-11-29 LAN 에서 25초 시간 초과)
     body.put("format", "json");
     body.put("keep_alive", props.keepAlive());
@@ -116,7 +117,12 @@ public class OllamaAnswer {
               .retrieve()
               .body(String.class);
       String content =
-          mapper.readTree(raw == null ? "{}" : raw).path("message").path("content").asString("");
+          stripThink(
+              mapper
+                  .readTree(raw == null ? "{}" : raw)
+                  .path("message")
+                  .path("content")
+                  .asString(""));
       return accept(question, mapper.readTree(content), passages);
     } catch (RuntimeException e) {
       log.warn("답 생성 실패 — 근거만 돌려준다 cause={}", e.getClass().getSimpleName());
@@ -147,6 +153,12 @@ public class OllamaAnswer {
       return dropped("질문 되풀이");
     }
     return Optional.of(answer);
+  }
+
+  /** 본문에 생각 글(<think>…</think>)이 섞여 오면 걷어 낸다 — 생각 글은 답·검사에 쓰지 않는다. */
+  static String stripThink(String content) {
+    int end = content.lastIndexOf("</think>");
+    return end < 0 ? content : content.substring(end + "</think>".length()).strip();
   }
 
   private static Optional<String> dropped(String reason) {
