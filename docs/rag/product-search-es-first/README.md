@@ -126,3 +126,10 @@
 - **빠뜨린 것 하나 → 고침**: rag-query 에 최근 검색어·인기 키워드 정책(`pmart.search.recent`·`popular` — search-service 는 기본 파일에 있음)을 옮기지 않아 회원 검색이 기록되지 않았다(고객 토큰 — 사용자 카카오 시험 계정 CU-5525caf2…, 최근 검색어 순서 그대로로 확인). pmart-config `e770c20` 로 같은 값 추가 → rag-query 재시작 → 검색 뒤 최근 검색어 맨 앞 "두부" 확인.
 - 되돌리기: pmart-config 에서 `rag-query-product-search` 라우트를 지우고 게이트웨이 재시작(search-service 는 그대로 떠 있음).
 - **폰 앱 확인 — 사용자 "폰앱 확인했고"(2026-12-01)**: 앱 다시 빌드 없이(같은 URL·계약).
+
+## 14. 마무리 작업 (2026-12-01 00:00~00:30 KST, 사용자 "이거 이제 시작해줘")
+- search-service 계약 0.17.0 — `/search/products` "옮겨 감"(`x-pmart-moved-to`, §5.3).
+- 옵션 완전성(§7.2): 대표 SKU 가 사본에 없으면 SOLD_OUT 대신 UNKNOWN·N개 남음 비움(rag-query `withCompleteness`, 시험 — 이전 구현이면 실패).
+- 관측: search-service 지표 `pmart.search.availability.checkpoint.age{mfcId}`, rag-query `pmart.search.product.request{exit}`. 경보 규칙은 초안(결제 경보 미커밋 변경과 겹쳐 미룸).
+- 시험 보강: CategoryCopyIT 재전송(부하 때 흔들림), 두 서비스 함께 돌려 통과.
+- **최종 보고**: [final-report.md](final-report.md)(지시서 §11 형식). 이번 코드는 **배포 전**(Docker Hub 한도).
