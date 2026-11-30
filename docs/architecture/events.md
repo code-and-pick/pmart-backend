@@ -19,7 +19,7 @@
 | `ProductVersionPublished` | product-service | product-content, search, storefront, pricing, cdc-inventory, mfc-inventory, order, cart, promotion(SKU → 카테고리 사본, 2026-11-20 ADR-0082) | productId, baseProductId, sku[], unitsPerSku, weightG, packagingSpec, shelfLifeGuarantee(ADR-0041), netContent(2026-11-19 BR-19, 내용량 — product-content·storefront 단위 가격), dimensions·dimensionsSource(2026-11-16, mfc-inventory 칸 용량), categoryPaths, version | 승인된 상품/SKU 버전 발효 | ① |
 | `SkuIssued` | product-service | cdc-inventory, mfc-inventory, approval, pricing | sku(E-/B-), baseProductId, version | 본사 승인 후 SKU 발급 | ① |
 | `ProductSaleStateChanged` | product-service | cart, search, storefront, order, demand-planning, mfc-inventory(단종 → 센터 취급 OFF, 2026-11-19) | sku, state(ON_SALE/TEMP_OUT/DISCONTINUED), effectiveAt | 전사 판매 상태 변경 | ① |
-| `CategoryChanged` | product-service | search, storefront, product-content | categoryId, parent, state, version | 분류 승인 발효 | ① |
+| `CategoryChanged` | product-service | search(카테고리 사본 search-categories — TREE 사건이면 지금 발효 판 트리·패널을 다시 읽음, 2026-11-30), storefront, product-content | categoryId, parent, state, version | 분류 승인 발효 | ① |
 | `ProductContentPublished` | product-content | search, storefront | productId, contentVersion | 콘텐츠 발효(5분 내 반영 목표) | ① |
 | `PriceVersionEffective` | pricing-service | cart, storefront, search, order, approval | sku, price, priceVersion, effectiveAt | 가격 승인 발효(확정 주문 소급 없음) | ① |
 | `CustomerConsentChanged` | customer-service | notification, audit | accountId, consentType, version(기록 차수), granted, changedAt, termsVersion·required·channel(2026-11-17) | 약관/마케팅 동의 변경(항목마다 한 건, 같은 값이면 없음 — CU-1 2026-11-17 구현) | ① |
@@ -93,7 +93,7 @@
 | `TransferAckStatus` | cdc-inventory | mfc-inventory, replenishment | receiptId, ackState(ACKED/PENDING/CONFLICT) | TIN 확인 처리 결과 | ② |
 | `QuantityPostingResult` | cdc-inventory | cdc-inbound, cdc-outbound, cdc-quality | requestId, commitId, postingType, appliedQty, result | 수량 반영 요청 결과 | ② |
 | `InventorySnapshotPublished` | cdc-inventory / mfc-inventory | replenishment(예정), demand-planning(예정), BI | centerId, asOf, version, lines[{sku, lot, onHand/H, reserved/R, held/Q, available/A, safety}] | 주기/사건 스냅샷. mfc-inventory 는 2026-11-08 부터 주기 발행(SKU 단위·LOT 없음, 500줄씩 part/partCount, 설정 없으면 안 함) | ② |
-| `SkuAvailabilityChanged` | mfc-inventory(2026-11-30 IV-11) | search(상품 검색 판매 가능 사본, 예정) | mfcId, sku, productId, availableQty(A), shippableAvailableQty(오늘 출하 가능 — 고객 카드 값, null=판정 불가), handlingEnabled, version(센터×SKU) | 30초마다 `/internal/availability` 와 같은 계산 → 지난 값과 다를 때만(토픽 mfc.inventory.v1, 키 mfcId:sku). 백필 `GET /internal/availability-exports` | ② |
+| `SkuAvailabilityChanged` | mfc-inventory(2026-11-30 IV-11) | search(판매 가능 사본 sku-availability — 2026-11-30 단계 2, 그룹 search-service-availability-copy) | mfcId, sku, productId, availableQty(A), shippableAvailableQty(오늘 출하 가능 — 고객 카드 값, null=판정 불가), handlingEnabled, version(센터×SKU) | 30초마다 `/internal/availability` 와 같은 계산 → 지난 값과 다를 때만(토픽 mfc.inventory.v1, 키 mfcId:sku). 백필 `GET /internal/availability-exports` | ② |
 | `LotBlocked` / `LotReleased` | cdc-inventory | cdc-outbound, replenishment, mfc-quality(리콜 참조), order(영향 참조) | sku, lot, scope, reason, blockedQty | quality 요청 반영 | ② |
 | `InventoryAdjustmentPosted` | cdc-inventory / mfc-inventory | approval, audit, replenishment | centerId, adjId, approvalRef, lines[], executedQty | 승인 범위 내 ADJ 집행 | ② |
 | `PutawayTaskStateChanged` | cdc-inbound | backoffice-bff | taskId, state, qty(C/U/K) | 적치 상태 전이 | ② |

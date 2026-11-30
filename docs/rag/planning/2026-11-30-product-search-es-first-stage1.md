@@ -78,6 +78,20 @@
 - CPU 규칙: 정확·브랜드 일치, 검색어 핵심어(속성 포함)가 상위 N 개 이름·속성에 맞는 비율, 결과 수와 질의 종류(정확 하나 vs 상품군 탐색) 구분. 문서용 0.7·0.1·0.58 은 쓰지 않는다. aiTags 일치는 근거로 쓰되 법적 표시 칸(영양·알레르기)은 정본 필드로만.
 - 부족이면: 같은 필터로 상품 kNN → RRF 또는 지금 점수 합산 중 평가셋으로 고름 → 중복 제거·관련성 확인. 임베딩 실패·지연이면 키워드 결과 유지.
 
+## 6-2. 단계 2 — ES 사본 준비 (2026-11-30 밤, 사용자 "응 추천대로 시작해줘")
+고객 검색 결과는 아직 바뀌지 않는다(단계 3 부터 읽는다). 둘 다 search-service 투영(주문 검색과 같은 틀 — 투영 전용 ES 계정 `pmart-search-projection`, `pmart.search.projection.enabled`).
+
+| 사본 | 색인(별칭) | 원천·갱신 | 문서 | 백필·복구 |
+|---|---|---|---|---|
+| 판매 가능 | `sku-availability-v1`(`sku-availability`) | mfc-inventory `SkuAvailabilityChanged`(IV-11, mfc.inventory.v1, 바인딩 `availabilityEvents-in-0`) | 센터×SKU(`{mfcId}:{sku}`) — availableQty·shippableAvailableQty(null = 판정 불가 그대로)·handlingEnabled·productId, ES 외부 버전 = 사건 버전 | `POST /internal/search-backfills/availability {mfcIds}` → 내보내기 `GET /internal/availability-exports` 를 쪽마다(실행 기록 AVAILABILITY, 사건과 같이 돌아도 옛 값이 덮지 않음) |
+| 카테고리·필터 패널 | `search-categories-v1`(`search-categories`) | product `CategoryChanged`(scope TREE, commerce.product.v1, 바인딩 `categoryEvents-in-0`) → **지금 발효 판** 트리 + 노드마다 패널을 적재 때 한 번 읽음 | 노드(id = categoryId) — name·path·pathNames·ancestorIds(최상위부터)·level·section·sortOrder·filterGroups(노드에 붙은 것만), ES 외부 버전 = 트리 판. 적재 뒤 옛 판 문서 지움 | `POST /internal/search-backfills/categories`(동기, 결과 판·노드·패널·지운 수) |
+
+- 노출 여부(`exposed` — 상품 상태에 따라 사건 없이 바뀜)는 사본에 넣지 않았다. 단계 3 에서 필요하면 따로 정한다.
+- 오래된 판매 가능 값의 기준은 두지 않는다(사용자 "추천대로" — 값이 없거나 null 이면 모름). 단계 3 에서 발행기 상태로 다시 본다.
+- 권한(es-security.sh): 투영 역할에 `sku-availability*`·`search-categories*` 읽기·쓰기, 상품 검색 역할(`pmart_rag_product`)에 `search-categories*` 읽기(`sku-availability` 는 `sku-*` 로 이미 읽음). 색인 생성은 es-init(정의 파일마다).
+- 시험: `AvailabilityProjectionIT`(사건 v6 뒤 내보내기 v4 가 덮지 않음·같은 토픽 다른 사건 무시·옛 사건 무시·두 쪽·다시 돌리면 0), `CategoryCopyIT`(다시 채우기 판 1 → TREE 판 2 가 없어진 노드 지움·NODE·다른 상품 사건 무시·옛 판 사건 무시). search-service 단위 54·통합 27.
+- LAN 순서(사용자 확인 뒤): ① es-security(권한) ② mfc-inventory 배포 + `availability-publish-interval: PT30S` ③ search-service 배포 + LAN 설정(바인딩 2 개 — 옛 이미지는 모르는 이름이라 배포와 함께) + es-init ④ 백필 2 개 ⑤ 원천 대조(판매 가능 = `/internal/availability`, 카테고리 = `/categories/tree`).
+
 ## 7. 다음 단계와 정할 것
 1. **사용자**: 평가셋 정답 기준 검토(초안 35).
 2. **PC 3**: IV-11(판매 가능 이벤트·내보내기) — 회신 대기.
