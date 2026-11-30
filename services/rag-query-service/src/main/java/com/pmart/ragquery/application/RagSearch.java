@@ -277,9 +277,20 @@ public class RagSearch {
     }
     ms.put("es", (System.nanoTime() - t0) / 1_000_000);
     if (d.acceptAtEs()) {
-      log.info("RAG 검색 끝=ES scope={} 판정={} ms={}", scope, d.reason(), ms);
-      return new Result(
-          Exit.ES, withContents(alias, top(ranked, props.cards())), d, null, 0, ms, null);
+      List<SearchHit> cards = top(ranked, props.cards());
+      String esAnswer = null;
+      // 직원만, 설정이 켜져 있으면 ES 에서 끝난 질문도 근거 카드로 답(생각 단계 끔 — 2026-11-30 사용자 "(다)")
+      if ("OPERATOR".equals(scope) && generator != null && generator.atEsExit()) {
+        long t2 = System.nanoTime();
+        List<String> passages = new ArrayList<>();
+        for (SearchHit h : cards) {
+          passages.add(h.sectionPath() + "\n" + es.chunkText(alias, h.chunkId()));
+        }
+        esAnswer = generator.answer(question, passages, false).orElse(null);
+        ms.put("generate", (System.nanoTime() - t2) / 1_000_000);
+      }
+      log.info("RAG 검색 끝=ES scope={} 판정={} 답={} ms={}", scope, d.reason(), esAnswer != null, ms);
+      return new Result(Exit.ES, withContents(alias, cards), d, null, 0, ms, esAnswer);
     }
     long t1 = System.nanoTime();
     VectorClient.Result v = vectors.search(alias, question, 10);

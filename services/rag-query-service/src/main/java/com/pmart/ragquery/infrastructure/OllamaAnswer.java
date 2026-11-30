@@ -81,6 +81,18 @@ public class OllamaAnswer {
    * @return 검사를 통과한 답. 모델이 근거 없음이라 했거나, 인용이 없거나, 답의 숫자가 인용한 근거에 없거나, 질문을 되풀이하면 empty
    */
   public Optional<String> answer(String question, List<String> passages) {
+    return answer(question, passages, props.think());
+  }
+
+  /** ES 에서 끝난 질문(atEsExit)은 생각 단계를 끄고 부른다 — 설정의 think 와 따로. */
+  public boolean atEsExit() {
+    return props.enabled() && props.atEsExit();
+  }
+
+  /**
+   * @param think 이 호출의 생각 단계(벡터까지 간 질문 = 설정값, ES 에서 끝난 질문 = false)
+   */
+  public Optional<String> answer(String question, List<String> passages, boolean think) {
     if (!props.enabled() || passages.isEmpty()) {
       return Optional.empty();
     }
@@ -97,7 +109,7 @@ public class OllamaAnswer {
     body.put("model", props.model());
     body.put("stream", false);
     // 생각 단계는 설정(generation.think, 기본 꺼짐 — 2026-11-30). 켜면 생각 글은 message.thinking 으로 따로 온다
-    body.put("think", props.think());
+    body.put("think", think);
     // 형식을 고정하지 않으면 qwen3:4b 가 think=false 를 무시하고 생각 과정을 본문에 쓴다(2026-11-29 LAN 에서 25초 시간 초과)
     body.put("format", "json");
     body.put("keep_alive", props.keepAlive());

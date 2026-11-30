@@ -70,7 +70,10 @@ public record RagQueryProperties(
       int numCtx,
       String keepAlive,
       Duration timeout,
-      boolean think) {
+      boolean think,
+      boolean atEsExit) {
+    // atEsExit: ES 에서 끝난 직원 질문에도 답을 만든다 — 생각 단계는 끄고(빠르게, 근거가 확실한 질문). 2026-11-30 사용자 "(다)로 진행해줘"
+    // — 업무 도우미가 쉬운 질문에 근거 카드만 내던 것. 기본 꺼짐
     // think: Qwen3 생각 단계(2026-11-30 사용자 "켜고 싶은데" → 스위치만, 기본 꺼짐 — 측정 뒤 켠다). 켜면 Ollama 가 생각 글을
     // message.thinking 에 따로 준다(답 본문·검사는 그대로). 느려진다(25초 제한 — 넘으면 근거만)
     public Generation {
@@ -94,7 +97,7 @@ public record RagQueryProperties(
 
   public RagQueryProperties {
     if (generation == null) {
-      generation = new Generation(false, null, null, 0.2, 0, null, null, false);
+      generation = new Generation(false, null, null, 0.2, 0, null, null, false, false);
     }
     if (elasticsearchUrl == null || elasticsearchUrl.isBlank()) {
       elasticsearchUrl = "http://localhost:9200";

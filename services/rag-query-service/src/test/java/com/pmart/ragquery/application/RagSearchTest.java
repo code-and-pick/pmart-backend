@@ -108,4 +108,43 @@ class RagSearchTest {
     assertThat(r2.exit()).isNotEqualTo(RagSearch.Exit.ORDER);
     assertThat(r2.orders()).isNull();
   }
+
+  @Test
+  void esExitAnswersForStaffWithoutThinkingButNotForCustomers() {
+    // ES 에서 끝나는 질문(핵심어 모두 맞음·점수 차 큼) — 직원은 생각 단계 없이 답, 고객은 모델을 부르지 않음(2026-11-30 "(다)")
+    var props =
+        new RagQueryProperties(
+            null, null, 1.5, 20, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null, null);
+    EsRag es = mock(EsRag.class);
+    when(es.bm25(anyString(), anyString(), anyInt()))
+        .thenReturn(List.of(h("a", "POLICY", 10), h("b", "POLICY", 4)));
+    when(es.analyze(anyString(), anyString())).thenReturn(List.of("로그인", "유지"));
+    when(es.chunkText(anyString(), anyString())).thenReturn("로그인 유지 12시간");
+    when(es.contents(anyString(), org.mockito.ArgumentMatchers.anyList()))
+        .thenReturn(java.util.Map.of());
+    var gen = mock(com.pmart.ragquery.infrastructure.OllamaAnswer.class);
+    when(gen.atEsExit()).thenReturn(true);
+    when(gen.answer(
+            anyString(),
+            org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.eq(false)))
+        .thenReturn(java.util.Optional.of("최대 12시간 유지됩니다."));
+    var s = new RagSearch(es, mock(VectorClient.class), props, gen);
+    var staff = s.search("OPERATOR", "로그인 유지");
+    assertThat(staff.exit()).isEqualTo(RagSearch.Exit.ES);
+    assertThat(staff.answer()).isEqualTo("최대 12시간 유지됩니다.");
+    org.mockito.Mockito.verify(gen)
+        .answer(
+            anyString(),
+            org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.eq(false));
+    var customer = s.search("CUSTOMER", "로그인 유지");
+    assertThat(customer.exit()).isEqualTo(RagSearch.Exit.ES);
+    assertThat(customer.answer()).isNull();
+    org.mockito.Mockito.verify(gen, org.mockito.Mockito.times(1))
+        .answer(
+            anyString(),
+            org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.anyBoolean());
+  }
 }

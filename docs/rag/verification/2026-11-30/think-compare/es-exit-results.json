@@ -1,0 +1,112 @@
+[
+ {
+  "id": "OG01-1",
+  "expected": "최대 12시간, 지나면 다시 로그인",
+  "seconds": 1.38,
+  "timeout25": false,
+  "evalTokens": 29,
+  "thinkingChars": 0,
+  "answer": "12시간까지",
+  "reason": "통과",
+  "raw": "12시간까지"
+ },
+ {
+  "id": "OG05-1",
+  "expected": "열람 기록은 2년 보관 뒤 파기",
+  "seconds": 1.8,
+  "timeout25": false,
+  "evalTokens": 49,
+  "thinkingChars": 0,
+  "answer": "개인정보 원문 열람 기록은 2년 동안 보관한 뒤 파기합니다.",
+  "reason": "통과",
+  "raw": "개인정보 원문 열람 기록은 2년 동안 보관한 뒤 파기합니다."
+ },
+ {
+  "id": "OG06-1",
+  "expected": "아니요 — 본인 열람 기록을 보는 기능 없음, 운영 관리자만 조회",
+  "seconds": 1.21,
+  "timeout25": false,
+  "evalTokens": 41,
+  "thinkingChars": 0,
+  "answer": "본인의 열람 기록을 따로 보는 기능은 없습니다.",
+  "reason": "통과",
+  "raw": "본인의 열람 기록을 따로 보는 기능은 없습니다."
+ },
+ {
+  "id": "OG09-2",
+  "expected": "마지막으로 바꾼 때부터 30일 지나면 만료",
+  "seconds": 2.29,
+  "timeout25": false,
+  "evalTokens": 54,
+  "thinkingChars": 0,
+  "answer": "회원과 비회원의 장바구니는 마지막으로 바꾼 때부터 30일이 지나면 만료됩니다.",
+  "reason": "통과",
+  "raw": "회원과 비회원의 장바구니는 마지막으로 바꾼 때부터 30일이 지나면 만료됩니다."
+ },
+ {
+  "id": "OG11-2",
+  "expected": "결제 전 잡아 둔 자리는 10분 유지, 그 안에 확정 안 되면 풀림",
+  "seconds": 1.37,
+  "timeout25": false,
+  "evalTokens": 50,
+  "thinkingChars": 0,
+  "answer": "10분 동안 유지되며, 그 안에 주문이 확정되지 않으면 풀립니다.",
+  "reason": "통과",
+  "raw": "10분 동안 유지되며, 그 안에 주문이 확정되지 않으면 풀립니다."
+ },
+ {
+  "id": "OG12-1",
+  "expected": "한집배달·알뜰배달은 주문 확정 뒤 50분",
+  "seconds": 0.82,
+  "timeout25": false,
+  "evalTokens": 41,
+  "thinkingChars": 0,
+  "answer": "주문이 확정된 때부터 50분 뒤입니다.",
+  "reason": "통과",
+  "raw": "주문이 확정된 때부터 50분 뒤입니다."
+ },
+ {
+  "id": "ON03-1",
+  "expected": "아니요 — 동영상은 올릴 수 없음",
+  "seconds": 1.06,
+  "timeout25": false,
+  "evalTokens": 36,
+  "thinkingChars": 0,
+  "answer": "리뷰에 동영상은 올릴 수 없습니다.",
+  "reason": "통과",
+  "raw": "리뷰에 동영상은 올릴 수 없습니다."
+ },
+ {
+  "id": "ON05-1",
+  "expected": "센터마다 정한 값(고정 숫자 없음)",
+  "seconds": 1.69,
+  "timeout25": false,
+  "evalTokens": 51,
+  "thinkingChars": 0,
+  "answer": null,
+  "reason": "근거 없음",
+  "raw": "예약배달 시간대 정원은 한 시간에 몇 건이에요?"
+ },
+ {
+  "id": "ON06-1",
+  "expected": "담을 수 없음 — 남은 재고가 모자라거나 미취급이면 담기·증가 불가",
+  "seconds": 2.36,
+  "timeout25": false,
+  "evalTokens": 131,
+  "thinkingChars": 0,
+  "answer": "품절인 상품은 장바구니에 담을 수 없습니다. 비회원은 로그인하지 않고 상품을 둘러보고 장바구니에 담을 수 있으며, 주문하려면 로그인해야 합니다. 직원과 라이더 계정은 장바구니를 쓸 수 없습니다. 다른 사람의 장바구니는 볼 수도 바꿀 수도 없습니다. 진행 중인 장바구니는 한 사람에게 하나입니다.",
+  "reason": "통과",
+  "raw": "품절인 상품은 장바구니에 담을 수 없습니다. 비회원은 로그인하지 않고 상품을 둘러보고 장바구니에 담을 수 있으며, 주문하려면 로그인해야 합니다. 직원과 라이더 계정은 장바구니를 쓸 수 없습니다. 다른 사람의 장바구니는 볼 수도 바꿀 수도 없습니다. 진행 중인 장바구니는 한 사람에게 하나입니다."
+ },
+ {
+  "id": "OC01-1",
+  "expected": "백오피스는 최대 12시간, 업무 단말은 30분 쓰지 않으면 다시 로그인 — 둘 다 답한다",
+  "seconds": 1.56,
+  "timeout25": false,
+  "evalTokens": 63,
+  "thinkingChars": 0,
+  "answer": null,
+  "reason": "근거에 없는 숫자",
+  "raw": "한 번 로그인하면 최대 12시간까지 이어서 쓸 수 있으며, 1어 12시간이 지나면 다시 로그인해야 합니다."
+ }
+]
