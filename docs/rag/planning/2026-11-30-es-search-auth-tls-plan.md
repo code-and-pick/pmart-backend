@@ -38,6 +38,7 @@
 | 계정 | 역할 | 권한 |
 |---|---|---|
 | `pmart-search-service` | `pmart_search_service` | 색인 `products*`·`sku-*`: read·view_index_metadata(시작 때 있는지 확인) · `products*`: write(벡터·꼬리표 부분 갱신) · `search-log*`·`search-recent*`·`search-terms*`·`search-synonym-rules*`: read·write·delete · 클러스터 `manage_search_synonyms` |
+| `pmart-search-projection` | `pmart_search_projection` | 업무 검색 색인(주문 등, 이름은 단계 C 에서 정함) write·view_index_metadata — **search-service 의 업무 투영 전용**(ADR-0103, 상품 검색 계정과 분리). 업무 색인 읽기는 주지 않는다 |
 | `pmart-logstash-search` | `pmart_logstash_search` | `products*`·`sku-prices*`·`sku-discounts*`·`sku-handlings*`: write · 클러스터 `monitor`(출력 플러그인 연결 확인) |
 | `pmart-chunking` | `pmart_chunking` | `rag-operator*`·`rag-customer*`: read·write·view_index_metadata |
 | `pmart-embedding` | `pmart_rag_read` | `rag-operator*`·`rag-customer*`: read·view_index_metadata |
@@ -48,7 +49,7 @@
 | `elastic`(기본 관리자) | superuser | 처음 역할·계정을 만들 때만. 서비스·작업이 쓰지 않는다 |
 
 - **search-service 는 조회 전용이 아니다**(사용자 지시) — 위처럼 벡터 갱신·검색 기록 쓰기·동의어 갱신 권한을 따로 준다.
-- 업무 투영 색인(주문 등, 단계 C)은 아직 없다 — 생기면 그 색인의 쓰기 계정(투영 담당)과 읽기 계정(질문 진입점)을 따로 만든다. `pmart-ops-read` 에는 넣지 않는다(개인정보 — 필요하면 따로 결정).
+- 업무 투영 색인(주문 등, 단계 C)은 아직 없다 — 쓰기는 위 `pmart-search-projection`(search-service 안 투영, ADR-0103), 읽기는 rag-query 의 업무 색인 읽기 계정(생길 때 추가). `pmart-ops-read` 에는 넣지 않는다(개인정보 — 필요하면 따로 결정).
 
 ## 5. 비밀값
 
@@ -66,6 +67,30 @@
   - 이미 넣음(2026-11-30): ES 401·403·연결 실패 때 문서 대조가 벡터를 내리지 않고 일을 넣지 않음, 문서 맞추기 멈춤(`EsAccessFailureTest`), rag-query 가 "답 없음"으로 바꾸지 않음(`RagSearchTest`), 상품 뒤 작업이 아무것도 쓰지 않음(`SemanticEnricherAccessFailureTest`).
   - 넣음(2026-11-30 `SecuredElasticsearchIT`, ES 8.18 이 처음 뜰 때 만드는 자체 CA·HTTPS): 읽기 계정 + SSL 묶음으로 ACTIVE 청크 읽기, 비밀번호 틀림 → 401 예외(빈 색인 아님), CA 를 믿지 않으면 연결 실패(검증 켜짐), 읽기 계정 쓰기 403, `_analyze` 는 rag-query 역할만 200 — 4건 통과.
   - 남음: search-service·chunking 계정(쓰기 범위·동의어·벡터 갱신)과 Logstash 출력(`user`·`password`·`ssl_certificate_authorities` — 설정 파일 변경은 전환 단계)·exporter·healthcheck·`watch.sh` 는 전환 준비 때 시험.
+
+## 6-1. 전환 준비 (2026-11-30 넣음 — worktree, 운영 변경 없음)
+
+- **스위치** `deploy/lan/es-security.conf`(한 줄에 ES 이름, 지금은 주석만 — 꺼짐). render·watch 가 읽는다.
+- **render.sh**: 켜면 es-search 에 보안·HTTPS 설정과 `es-tls/`(서버 인증서·키·루트 CA, SAN 에 es-search 없으면 렌더 실패) 마운트, healthcheck 는 `pmart-es-monitor`·CA·`-f`, Logstash 는 https·`pmart-logstash-search`·CA(파이프라인의 ES 출력 7곳마다 계정·CA 를 렌더 때 넣음 — 정본 파일은 그대로), es-init 은 `pmart-es-init`·CA, exporter 는 `--es.ca`·환경 변수 계정, `.env` 에 그 PC 구성요소의 비밀번호만.
+  - **꺼져 있으면 출력이 예전과 같다** — 수정 전·후 render 를 Vault 없이(`PMART_VAULT_APPS=""`) 임시 폴더로 돌려 5개 PC 전부 비교: 차이는 매번 무작위 salt 로 새로 만드는 메일 사서함 해시 2줄뿐. 이 비교에서 **새 코드의 버그 하나를 찾아 고침**(스위치 파일이 없으면 `set -e` 로 렌더가 조용히 멈춤).
+  - 켰을 때는 pc3 만 바뀐다(위 내용) — 일회용 시험 인증서로 렌더해 확인.
+- **es-init.sh**: 계정·CA 가 주어지면 ES 호출마다(비밀번호는 curl 설정을 표준입력으로), 확인 응답 401·403 은 "있음"이 아니라 실패.
+- **elastic/es-security.sh**(새): PC 1 에서 전환 때 한 번 — `elastic` 로 역할 8·계정 8 을 만들고 비밀번호를 `.secrets` 값으로 맞춤(다시 돌려도 같음). `--check` 는 계정마다 로그인 확인. 비밀번호는 권한을 막은 임시 curl 설정 파일(끝나면 지움)·표준입력으로만.
+- **init-secrets.sh**: `es-search-{elastic,monitor,logstash,init,search-service,chunking,embedding,rag-query,ops-read}-password`(없을 때만, 기존과 같은 `openssl rand -hex 24`). **아직 만들지 않았다**(전환 때 실행).
+- **watch.sh**: 켜면 ES 상태 확인은 `pmart-es-monitor`, 상품 색인 지표는 `pmart-ops-read` 로 https·CA.
+- **tls/extra-sans.conf**: `pc3 es-search`(pc3 인증서는 아직 발급 전).
+- **로컬 리허설(2026-11-30 PC 1 Docker, 일회용 CA·비밀번호, 끝나고 지움) 30건 통과**: 렌더(켬)와 같은 ES 설정 → es-security.sh·`--check` → es-init(상품·검색·RAG 색인·별칭·동의어) → 계정별 허용·거절(search-service 벡터 갱신·검색 기록·동의어 허용·색인 만들기 403, rag-query `_analyze` 만, monitor 문서 읽기 403 등) → ES healthcheck 명령 → exporter(green 수집). 인증 없이 401, CA 를 믿지 않으면 연결 실패.
+  - 알게 된 것: **PC 1 의 Windows curl 은 사설 CA 에 `--ssl-revoke-best-effort` 가 있어야 붙는다**(watch·es-security 에 넣음).
+- 남음: Logstash 컨테이너 자체로 한 번(리허설은 Logstash 와 같은 update 요청을 계정으로 보냈다), `elastic/reindex.sh`·`search-index-metrics.py`·`deploy/lan/checks` 의 ES 접속, Vault 입력 명령(서비스 네 곳 `pmart.elasticsearch.password` — config-server 가 읽는 기존 경로·방식을 전환 직전에 확인해 만든다).
+
+### 전환 때 pmart-config lan 변경 (지금은 넣지 않음)
+| 파일 | 더할 것 |
+|---|---|
+| `search-service-lan.yml` | `pmart.search.elasticsearch-url: https://es-search:9200` · `pmart.search.create-indices: false` · `pmart.elasticsearch.username: pmart-search-service` · `pmart.elasticsearch.ssl-bundle: es-search` · `spring.ssl.bundle.pem.es-search.truststore.certificate:`(LAN 루트 CA PEM — 공개값) |
+| `chunking-service-lan.yml` | 같은 꼴 — `pmart.chunking.elasticsearch-url`·`pmart.chunking.create-index: false`·계정 `pmart-chunking` |
+| `embedding-service-lan.yml` | `pmart.embedding.elasticsearch-url`·계정 `pmart-embedding` |
+| `rag-query-service-lan.yml` | `pmart.rag-query.elasticsearch-url`·계정 `pmart-rag-query` |
+| Vault(config-server 경로) | 네 서비스 `pmart.elasticsearch.password` = `.secrets/es-search-<서비스>-password` — 사용자가 별도 터미널에서 |
 
 ## 7. 전환 절차 (실행 전 — 사용자 확인 필요)
 

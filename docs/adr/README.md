@@ -100,3 +100,4 @@
 | [0100](0100-vault-secrets-spring-cloud-vault.md) | LAN 서비스 비밀은 Vault(pc2, TLS)에 두고 서비스가 Spring Cloud Vault 로 직접 읽는다(서비스별 AppRole, 기본 꺼짐·LAN 환경변수로 켬) — pmart-config {cipher} 제거. ADR-0027 결정 4 대체 | 승인 (2026-11-28; 결정 3·4·5·6 은 ADR-0101 로 대체) |
 | [0102](0102-vault-root-token-for-pc1-operations.md) | LAN Vault 의 PC 1 운영(배포·관리)은 루트 토큰을 쓴다(파일, 폐기 안 함) — config-server 는 읽기 전용 AppRole 그대로. ADR-0100 결정 8 의 "root 폐기·관리자 토큰" 대체 | 승인 (2026-11-29) |
 | [0101](0101-config-server-vault-composite.md) | LAN 서비스 비밀은 config-server 가 Git + Vault 복합 백엔드로 내려준다(AppRole config-server 하나) — 서비스는 Vault 를 직접 읽지 않는다. ADR-0100 결정 3·4·5·6 대체 | 승인 (2026-11-28, 구현 전) |
+| [0103](0103-search-service-business-projection-and-unified-query-entry.md) | 업무 검색 투영(이벤트·내보내기 → 업무 색인, 백필 기록·보류·원천 버전)은 **search-service 에 더한다**(자기 DB, 전용 스레드·속도 제한, ES 계정 분리, 끄는 스위치 — 사용자 "그냥 같이 써"), 통합 질문 진입점은 rag-query-service 확장(ES·벡터·생성만, 업무 API 없음). ADR-0038·0099 범위 확대 |
