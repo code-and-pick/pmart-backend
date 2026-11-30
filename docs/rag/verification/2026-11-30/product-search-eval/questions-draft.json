@@ -1,5 +1,5 @@
 {
- "_comment": "상품 검색 평가셋 초안(2026-11-30 PC 1 세션 — 사용자 결정: 세션 초안 + 사용자 정답 검토). 정답 기준·기대 종료는 초안이고 사람 검토 전. split dev=조정용(판정 기준 고르기), final=최종 확인용(고르는 데 쓰지 않음). 공통 mfcId=MFC-BJG-01.",
+ "_comment": "상품 검색 평가셋 초안(2026-11-30 PC 1 세션 — 사용자 결정: 세션 초안 + 사용자 정답 검토). 정답 기준·기대 종료는 초안이고 사람 검토 전. split dev=조정용(판정 기준 고르기), final=최종 확인용(고르는 데 쓰지 않음). 공통 mfcId=MFC-BJG-01. | 2026-12-01: 최종 15 사용자 검토(그대로), 상황 F06~F08 정답 상품(relevant) 라벨.",
  "mfcId": "MFC-BJG-01",
  "items": [
   {
@@ -197,7 +197,8 @@
    "q": "비비고 진한 김치만두",
    "params": {},
    "criteria": "그 상품 1위",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F02",
@@ -206,7 +207,8 @@
    "q": "상하목장",
    "params": {},
    "criteria": "상하목장 상품 상위",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F03",
@@ -215,7 +217,8 @@
    "q": "만두",
    "params": {},
    "criteria": "만두 상품 대부분",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F04",
@@ -224,7 +227,8 @@
    "q": "유기농 주스",
    "params": {},
    "criteria": "유기농 주스 상위",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F05",
@@ -233,7 +237,8 @@
    "q": "제로 콜라",
    "params": {},
    "criteria": "제로 콜라·제로 탄산 상위(일반 콜라는 뒤)",
-   "expectedExitDraft": "VECTOR?"
+   "expectedExitDraft": "VECTOR?",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F06",
@@ -241,8 +246,57 @@
    "kind": "상황",
    "q": "혼술 안주",
    "params": {},
-   "criteria": "안주류(닭강정·곱창·감자칩 등)",
-   "expectedExitDraft": "VECTOR"
+   "criteria": "안주류(닭강정·곱창·감자칩 등) — 정답 상품 relevant(LAN MFC-BJG-01 카탈로그, 상품명에 그 낱말이 있는 것) 사용자 \"니말대로\" — 닭강정·소곱창구이·닭발·감자칩·오징어류·소시지류",
+   "expectedExitDraft": "VECTOR",
+   "reviewed": "2026-12-01 사용자 \"그대로\"",
+   "relevant": [
+    "PRD-7a179602-2101-480e-b17a-73de51d6f7ee",
+    "PRD-a2436591-4772-43d0-be09-8d73de99e316",
+    "PRD-da616e81-f3cd-47ec-a73f-ea8f539ce95f",
+    "PRD-e9d263e9-530e-4c9c-913d-2940f8dbaa69",
+    "PRD-a9530f76-4c43-4748-9c71-978c4f008bb7",
+    "PRD-2974308e-85c4-4323-8fbc-b8cb8b0194eb",
+    "PRD-e61dabd3-8933-4f26-9333-0337ebf2b7f1",
+    "PRD-c819b9c5-dc7b-447e-b821-c3953e2bb822",
+    "PRD-0b14ec56-c584-42b9-b91b-8680630206d7",
+    "PRD-97cb563d-4d96-4549-a69c-8632f56ebcbc",
+    "PRD-9ecb81ad-55cc-48b9-9ce1-16ac5bc2f6ce",
+    "PRD-20b3eedd-c7ca-407d-9627-645638bbadc8",
+    "PRD-78ea392a-9a44-4d8a-8c9b-93c5f682cdc6",
+    "PRD-27f489b9-d433-4705-8f35-194bda8141c1",
+    "PRD-f6231aac-b122-434f-b498-3b6fe7635be8",
+    "PRD-8222d6e6-ba08-44c3-b398-f1f4254d5201",
+    "PRD-4be6268c-5973-4c67-b42d-c8bc0dc0c472",
+    "PRD-0fa5f20a-6fc7-4933-853a-4db14b81a6b9",
+    "PRD-eb720110-e177-4a7e-b163-86e5bf54e71f",
+    "PRD-0df54d78-9704-49a7-b7be-b06c38734ca2",
+    "PRD-133cd8e3-6c62-495c-af9c-965736980a39",
+    "PRD-95f8ade6-0eef-43b5-94be-81a770fb646b"
+   ],
+   "relevantNames": [
+    "[냉동]멕시카나 더바삭한 매콤달콤 닭강정 500g",
+    "[냉동]오발탄 소곱창구이(곱창 + 특제소스) 260g",
+    "[냉동]청정원 안주야 직화무뼈닭발 160g",
+    "아미카 알프레도 올리브오일 감자칩 130g",
+    "버터구이 오징어 25g",
+    "진미채 오징어 튀김 80g",
+    "바베큐 오징어 오리지널 100g",
+    "부드러운 오징어 장족 150g",
+    "[2개 묶음] 버터구이 오징어 25g",
+    "[2개 묶음] 한양 오징어숏다리 20g",
+    "[냉동]우물우물 영화관 땅콩버터 오징어 몸통 80g",
+    "한양 꽃보다오징어 소프트 130g",
+    "정화식품 왕오징어구이 200g",
+    "한양 꽃보다오징어 슬라이스 130g",
+    "몸통만 마른오징어 150g 내외 (3~5미)",
+    "롯데 알뜰 소시지 350g",
+    "쟌슨빌 육즙가득 소시지 360g 스모크",
+    "목우촌 주부9단 프랑크 소시지 500g",
+    "목우촌 주부9단 비엔나 소시지 700g",
+    "한성 콤비부어스트 파티 후랑크 소시지 330g",
+    "백설 칼집이 있어 편리한 한입쏙 비엔나 소시지 90g",
+    "[2개 묶음] 백설 칼집이 있어 편리한 한입쏙 비엔나 소시지 90g"
+   ]
   },
   {
    "id": "F07",
@@ -250,8 +304,37 @@
    "kind": "상황",
    "q": "다이어트 밥",
    "params": {},
-   "criteria": "곤약밥·저칼로리 즉석밥(라이스플랜 등)",
-   "expectedExitDraft": "VECTOR"
+   "criteria": "곤약밥·저칼로리 즉석밥(라이스플랜 등) — 정답 상품 relevant(LAN MFC-BJG-01 카탈로그, 상품명에 그 낱말이 있는 것) 사용자 \"현미밥 포함\" — 곤약밥·라이스플랜·현미밥",
+   "expectedExitDraft": "VECTOR",
+   "reviewed": "2026-12-01 사용자 \"그대로\"",
+   "relevant": [
+    "PRD-560d7e8b-2dcb-499c-96eb-e1783e0c8ce8",
+    "PRD-9984c5bc-c39c-4a21-87d8-b53a30698de1",
+    "PRD-1b72160e-ea8f-4eca-b6ed-154a6537a698",
+    "PRD-46b88783-7160-4579-bb87-617d4934b0bb",
+    "PRD-bbc1b423-e053-4547-b0e1-7ebb9e458219",
+    "PRD-4c02c8fe-7c53-4e74-ab46-dabdcbfc9260",
+    "PRD-99d6a8cf-6ddb-4735-97b6-b4ade487ade6",
+    "PRD-2495d09b-21c6-4c6d-9b18-54029b13cf35",
+    "PRD-a9bf717f-fd7c-4a4c-8aa7-67d8bfa6819f",
+    "PRD-7c57e133-8386-4063-ac08-514e73bcf3a8",
+    "PRD-c5bead79-6d00-4f51-bdef-3b33227609fa",
+    "PRD-4be01bd7-afe6-46f8-802a-27d471a9ebb8"
+   ],
+   "relevantNames": [
+    "[배민이지] 식감좋은 발효곤약밥 145g",
+    "[2개 묶음] 햇반 라이스플랜 165kcal 현미귀리 곤약밥 150g",
+    "[4개 묶음] [배민이지] 식감좋은 발효곤약밥 145g",
+    "햇반 라이스플랜 165kcal 현미귀리곤약밥 150g 3입",
+    "햇반 라이스플랜 100% 통곡물밥 130g 6입",
+    "햇반 라이스플랜 파로통곡물밥 190g 4개입",
+    "햇반 발아현미밥 210g 3입",
+    "햇반 발아현미밥130g 6입",
+    "[3개 묶음] 오뚜기 가뿐한끼 현미밥 150g",
+    "햇반 발아현미밥 작은공기 130g 3입",
+    "[4개 묶음] 햇반 발아현미밥 작은공기 130g 3입",
+    "햇반 100% 국내산 현미로 지은밥 130g 3입"
+   ]
   },
   {
    "id": "F08",
@@ -259,8 +342,47 @@
    "kind": "상황",
    "q": "캠핑 고기",
    "params": {},
-   "criteria": "구이용 삼겹살·목살 등",
-   "expectedExitDraft": "VECTOR"
+   "criteria": "구이용 삼겹살·목살 등 — 정답 상품 relevant(LAN MFC-BJG-01 카탈로그, 상품명에 그 낱말이 있는 것) 사용자 \"볶음밥 등 가공식품 제외\" — 삼겹살·오겹살·목살(생고기)·소시지류(볶음밥·찌개·만두·피자·핫도그·닭목살 소금구이 등 제외)",
+   "expectedExitDraft": "VECTOR",
+   "reviewed": "2026-12-01 사용자 \"그대로\"",
+   "relevant": [
+    "PRD-68e89c0f-8cb6-49bf-83e3-a5eee53b0936",
+    "PRD-0caf050d-71d8-4e1d-aad1-fbe5e2a5ab1e",
+    "PRD-abfc4ff4-ccd0-4452-a95d-ba5c0a365e6a",
+    "PRD-64c8fe3c-02fb-4458-b50f-8830ee8ae91e",
+    "PRD-4a313cd6-7d85-4c68-892a-1eba991c30b2",
+    "PRD-bc73a476-5719-4413-9848-40cc83ef5cd3",
+    "PRD-220be61f-ddda-4381-8d6d-2d1eeb8011e7",
+    "PRD-61e13240-f713-4db3-bc25-f0ae95d816ba",
+    "PRD-933b5913-abec-4c9b-a6a2-b41895ef2b2f",
+    "PRD-7216b7eb-2de5-4cbf-8270-9980452514bb",
+    "PRD-8222d6e6-ba08-44c3-b398-f1f4254d5201",
+    "PRD-4be6268c-5973-4c67-b42d-c8bc0dc0c472",
+    "PRD-0fa5f20a-6fc7-4933-853a-4db14b81a6b9",
+    "PRD-eb720110-e177-4a7e-b163-86e5bf54e71f",
+    "PRD-0df54d78-9704-49a7-b7be-b06c38734ca2",
+    "PRD-133cd8e3-6c62-495c-af9c-965736980a39",
+    "PRD-95f8ade6-0eef-43b5-94be-81a770fb646b"
+   ],
+   "relevantNames": [
+    "[냉동]미트포유 대패 삼겹살 600g",
+    "[냉동]미트엔조이 만능 대패 삼겹살 1kg",
+    "IBP 미국산 냉장 통삼겹살 1kg",
+    "Olymel 캐나다산 냉장 통삼겹살 1kg",
+    "Agrosuper 칠레산 냉장 두툼 삼겹살 500g(두께 20mm)",
+    "[냉동]안심한돈 유황후레쉬 무항생제 대패삼겹살 300g",
+    "[냉동]킬로미트 오겹살 보쌈용 1kg 배민단독",
+    "[냉동]킬로미트 오겹살 구이용 1kg 배민단독",
+    "Olymel 캐나다산 냉장 목살 500g",
+    "[냉동]킬로미트 대패 목살 1kg 배민단독",
+    "롯데 알뜰 소시지 350g",
+    "쟌슨빌 육즙가득 소시지 360g 스모크",
+    "목우촌 주부9단 프랑크 소시지 500g",
+    "목우촌 주부9단 비엔나 소시지 700g",
+    "한성 콤비부어스트 파티 후랑크 소시지 330g",
+    "백설 칼집이 있어 편리한 한입쏙 비엔나 소시지 90g",
+    "[2개 묶음] 백설 칼집이 있어 편리한 한입쏙 비엔나 소시지 90g"
+   ]
   },
   {
    "id": "F09",
@@ -269,7 +391,8 @@
    "q": "코카콜나",
    "params": {},
    "criteria": "코카콜라(교정)",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F10",
@@ -278,7 +401,8 @@
    "q": "나랑드 사이다 제로",
    "params": {},
    "criteria": "나랑드사이다 제로",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F11",
@@ -287,7 +411,8 @@
    "q": "ㅁㄱㄹ",
    "params": {},
    "criteria": "막걸리 등 초성 일치",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F12",
@@ -296,7 +421,8 @@
    "q": "노트북 충전기",
    "params": {},
    "criteria": "0건(무관 상품 채우지 않음)",
-   "expectedExitDraft": "ES/0"
+   "expectedExitDraft": "ES/0",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F13",
@@ -307,7 +433,8 @@
     "includeNotCarried": "false"
    },
    "criteria": "부산진구 취급 만두만",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F14",
@@ -318,7 +445,8 @@
     "sort": "POPULAR"
    },
    "criteria": "아이스크림, 판매순",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   },
   {
    "id": "F15",
@@ -327,7 +455,8 @@
    "q": "땅콩 함유",
    "params": {},
    "criteria": "알레르기 땅콩 함유 상품 보강",
-   "expectedExitDraft": "ES"
+   "expectedExitDraft": "ES",
+   "reviewed": "2026-12-01 사용자 \"그대로\""
   }
  ]
 }

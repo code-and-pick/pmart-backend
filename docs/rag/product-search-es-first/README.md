@@ -133,3 +133,12 @@
 - 관측: search-service 지표 `pmart.search.availability.checkpoint.age{mfcId}`, rag-query `pmart.search.product.request{exit}`. 경보 규칙은 초안(결제 경보 미커밋 변경과 겹쳐 미룸).
 - 시험 보강: CategoryCopyIT 재전송(부하 때 흔들림), 두 서비스 함께 돌려 통과.
 - **최종 보고**: [final-report.md](final-report.md)(지시서 §11 형식). 이번 코드는 **배포 전**(Docker Hub 한도).
+
+## 15. 상품 결정 (2026-12-01 새벽, 사용자 "상품결정 하나씩"·"그냥 지금 바로 1번부터 하자. 다음과제도 그냥 바로하자")
+1. **평가셋**: 최종 15 "그대로", 상황 F06~F08 정답 상품 라벨(22·12·17 — `questions-draft.json` `relevant`, F08 가공식품 제외).
+2. **동의어가 검색에 안 먹던 것 — 고침(LAN, 데이터 변경 없음)**: products-v11 검색 분석기가 동의어 집합(28 규칙)을 읽지 않은 상태("달걀"→달걀만, "그릭요구르트"→그대로). es-init 계정으로 `POST /products-v11/_reload_search_analyzers` → "달걀"→[계란, 달걀], "그릭요구르트"→[그릭요거트…]. "달걀" 키워드 2→22건, "그릭요구르트" 0→9건. 예전 search-service 에도 같은 문제였다(같은 색인). 원인 추정: 집합이 비어 있을 때 색인이 만들어지고 규칙이 나중에 들어온 뒤 다시 읽지 않음 — 다음 승인 반영 때 자동으로 다시 읽는지 확인 필요(재색인·es-init 뒤에는 다시 읽기를 절차에 넣을 것).
+3. **판정기 동의어**(rag-query): 동의어 묶음 낱말이 상품명에 있으면 맞음("달걀"↔이름 "계란") — `search-synonym-rules` state 5분 사본. 시험 `ProductSearchJudgeTest.synonymInNameCountsAsMatch`.
+4. **계란 (가-2)**: 지금 동의어 기능은 양방향만(한쪽 방향 `=>` 거부) → 사용자 "가2" — 기존 `seed-egg`[계란, 달걀]에 대란·특란·왕란 추가. **등록은 MD 승인 흐름**(아래 남은 일).
+5. **땅콩 — 원재료 순서**(사용자 "성분 종류에서 제일 앞에 오는게 많은 함량"): product-content 0.12.0 `search.ingredients`(`IngredientRules` — "원재료명 및 함량:" 줄을 괄호 밖 쉼표로, LAN 383/504 상품), 색인 `products-v12`(ingredients·ingredientFirst·ingredientTop3), Logstash 가 채움, rag-query 알레르기 질의에서 첫 원재료 6·앞 3개 3 가산(순서만 — 거르기·판정은 allergens). 시험 IngredientRulesTest·ProductSearchIT(땅콩버터가 우도땅콩 막걸리보다 위 — 이전 구현이면 실패).
+6. **카테고리 사본 버그 고침**: 다시 채우기 직후 사건이 오면 옛 판 노드가 남던 것(새로 고침 전이라 지우기 검색이 못 봄 — "흔들리는 시험"으로 보였던 것) → 지우기 전 `_refresh`, 투영 역할에 사본 두 색인 `maintenance`(es-security).
+- 시험: product-content 36·8, search-service 59·27, rag-query 31·10 실패 0. **배포 전**(Docker Hub 한도) — 배포 때: es-security(maintenance) → product-content 0.12.0 → search-service(정의 v12·Logstash·refresh) → **재색인 products-v12**(REINDEX.md, 사용자 확인) → rag-query.
