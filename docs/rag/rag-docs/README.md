@@ -1,5 +1,8 @@
 # 운영자 RAG 문서 (rag-docs)
 
+> **옛 사본입니다 (2026-12-01).** 문서의 정본은 GitHub **`code-and-pick/pmart-all-docs`**(운영자 `operator/`·고객 `customer/`)입니다(사용자 2026-12-01 "관리 정본은 깃허브인거야"). 새 RAG(rag-query — 운영자·고객 색인 rag-operator·rag-customer)는 **이 폴더를 읽지 않습니다** — 그 저장소에 push 하면 웹훅으로 다시 색인됩니다. 이 폴더를 고쳐도 답에 반영되지 않고, 11-28 이후 정본에서 고친 내용(예: 장바구니 제4조 재고·품절)이 여기엔 없습니다.
+> 이 폴더를 아직 쓰는 것은 옛 RAG(ai-assistant·customer-assistant)의 문서 가져오기·평가 시험뿐이고, 옛 RAG 를 내릴 때 함께 지웁니다. 아래 내용은 옛 RAG 기준 기록입니다.
+
 운영 도우미(운영자 RAG, `ai-assistant-service`)가 답할 때 근거로 쓰는 직원용 문서입니다. 영역마다 폴더가 있고, 작성 규칙·근거는 각 폴더의 README 에 있습니다. README 는 색인하지 않습니다.
 
 ## 정본 (2026-11-28, ADR-0092)
