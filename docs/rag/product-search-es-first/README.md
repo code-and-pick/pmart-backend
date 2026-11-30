@@ -110,3 +110,9 @@
 - 최신성: mfc-inventory 0.54.0 `SkuAvailabilityCheckpoint{mfcId, checkedAt, skuCount, changedCount}`(발행기 주기마다 — 값이 안 바뀌어도, 같은 트랜잭션, 버전 = 확인 시각 ms) → search-service 투영이 `sku-availability` 에 `{mfcId}:_checkpoint`(ES 외부 버전 — 옛 신호가 덮지 않음, 상품 조회는 productId 로 거르므로 섞이지 않음) → rag-query `ProductAvailability.detailedWithFreshness`: 설정 `pmart.search.availability-max-delay`(LAN PT2M) — 신호 없음 UNAVAILABLE(asOf 비움), 넘음 STALE(asOf = 마지막 확인), 둘 다 판매 가능 모두 UNKNOWN(품절·0 아님, 업무 API 우회 없음). 안이면 CURRENT·asOf = 확인 시각.
 - **미연결(보고에 남김)**: 센터 없는 검색의 asOf 는 지금 시각 CURRENT 그대로 — 상품·가격·할인 사본의 최신성 신호는 아직 없음. 센터별 확인 시각 경보 규칙도 아직.
 - 시험: mfc-inventory 단위 72·통합 56(확인 신호 — 값 그대로여도 +1), search-service 단위 59·통합 27(확인 신호 문서·옛 신호 무시), rag-query 단위 30·통합 10(신선 CURRENT·10분 전 STALE·없음 UNAVAILABLE·센터 없음, 오타 교정 먼저). search-service `CategoryCopyIT` 가 두 서비스 시험을 함께 돌릴 때 한 번 실패(따로 두 번 통과 — Kafka 소비 준비 지연으로 보임, 시험 보강 남음).
+
+## 12. 3-3b·3-4 LAN (2026-11-30 22:48 KST, 사용자 "푸시해줘")
+- pmart-config `3e798a6` rag-query: `pmart.search.judge.min-ratio: 0.6`(측정용 0.0 에서), `availability-max-delay: PT2M`.
+- 배포(백엔드 `e279e7d85`): search-service `7cc7c66a6e0d`(pc2, 11.6초) → mfc-inventory `7c3431ea8cf5`(pc3, 11.1초) → rag-query `021a6ccb5023`(pc4, 8.0초) — 모두 ERROR 0. 게이트웨이는 그대로(고객 = search-service).
+- 확인 신호: 센터 5곳 `{센터}:_checkpoint` 이 ES 에 들어옴(첫 주기 13:49:16Z). rag-query 상품 검색(MFC-BJG-01) `asOf` = 확인 시각·freshness CURRENT.
+- 재측정(평가셋 35, 비율 0.6 실제 적용 — `judge-measure2`): ES 종료 조정 10/18·최종 8/14(전 9·7), 초안 기대와 일치 12/15·11/12(전 11·10). 오타 "떡뽁이"·"코카콜나" → 교정 뒤 ES(임베딩 0회). "그릭요구르트"는 교정 사전에서 못 고쳐 벡터(VECTOR:AFTER_CORRECTION — 결과는 하이브리드와 같음). "매운 라면" LOW_RATIO 1/4 → 벡터, 상황 문항 → 벡터.

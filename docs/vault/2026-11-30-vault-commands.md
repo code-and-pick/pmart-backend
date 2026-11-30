@@ -138,3 +138,17 @@ bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-search-inf
 - 확인: 상담원 주문 질문 ORDER·READY, 문서 질문 HYBRID — 주문 답은 새 계정으로만 나온다.
 - 스냅샷 `pmart-vault-20261130-190910.snap`(669,899 B, index 3105, SHA-256 `2b49065f257aabc2`) — 6-2 맞추기를 돌리면 다시 만든다.
 
+
+## 7. rag-query 검색자 키 + 공유 사본 형식 맞추기 (23:00 KST — 세션이 실행)
+
+**왜**: 상품 검색을 rag-query 로 옮기면(ADR-0104) 검색 기록·최근 검색어를 rag-query 가 남긴다 — search-service 와 **같은** 검색자 HMAC 키가 필요(새 키 아님). 앞서 미룬 공유 infra 사본 형식 맞추기를 스냅샷 전에 함께(사용자 "다음 스냅샷할때 말해줘").
+
+1. 형식 맞추기(세션 실행 — 허용됨): `bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-search-infra-copy.sh` → 투영·주문·상품 3개 diff → `PATCH 200` → `--check` "모두 같음".
+2. 키 넣기: 세션의 일반 curl PATCH 는 자동 권한 검사가 막음 → 사용자 "b로 해" — **전용 스크립트 하나만 허용하는 규칙**을 `.claude/settings.local.json` 에 추가(`Bash(bash /c/development/pmart-project/pmart-backend/deploy/vault/vault-patch-field.sh *)`).
+```bash
+bash /c/development/pmart-project/pmart-backend/deploy/vault/vault-patch-field.sh "config/rag-query-service,lan" pmart.search.searcher-hash-key /c/development/pmart-project/pmart-backend/deploy/lan/.secrets/search-searcher-hash-key
+```
+- `vault-patch-field.sh <경로> <필드> <값 파일>`: 경로는 `config/<앱>,lan`·`pmart/shared/lan/...` 만, 값 파일은 `deploy/lan/.secrets/` 아래만, 값은 화면에 안 나옴, 넣은 뒤 파일과 비교(`확인: same`).
+- 결과: `PATCH … → 200`, `확인: same`. 세션 확인: `config/rag-query-service,lan` 판 3 → **4**(필드 4), search-service 의 키와 같음.
+3. 스냅샷(세션, Vault API): `pmart-vault-backups\pmart-vault-20261130-230849.snap`(680,722 B, gzip, SHA-256 `6b77cf5300694976`). **드라이브 업로드는 사용자가 2026-12-01 09:00** — 올린 뒤 세션이 링크로 받은 파일 SHA 비교(§3 방법, 새 파일이면 `vault-remote.sh snapshot-url-save`).
+- rag-query 는 다음 재시작 때 키를 읽는다(지금은 그림자 — 게이트웨이 전환 때 재시작).
