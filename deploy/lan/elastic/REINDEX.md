@@ -32,7 +32,7 @@
 
 ## 2. 전체 재생으로 새 색인 만들기 (예: products-v3)
 
-**스크립트(2026-11-05)**: `deploy/lan/elastic/reindex.sh` 가 아래 1~6 을 단계별로 실행하고, 단계마다 조건을 확인한다. 조건이 어긋나면 그 자리에서 멈춘다.
+**스크립트(2026-11-05, 2026-12-01 검색 ES 보안 뒤 https·계정 — 읽기 pmart-ops-read, 바꾸기 pmart-es-init)**: `deploy/lan/elastic/reindex.sh` 가 아래 1~6 을 단계별로 실행하고, 단계마다 조건을 확인한다. 조건이 어긋나면 그 자리에서 멈춘다.
 - 먼저 새 정의 파일(`products-vN.json`)과 `SearchIndex.INDICES` 를 바꿔 둔다.
 - 새 소비 그룹 이름은 색인 번호에서 만든다(`products-v4` → `search-index-logstash-v4`).
 
@@ -71,6 +71,13 @@
    - `search-index.DLT` 새 레코드 없음(있으면 §3 으로 원인부터).
    - 건수 대조: `GET products-v3/_count` = `GET products/_count`(v2) = product-service 상품 수, 판매중지 제외 기준이 같은지.
    - 표본 몇 개 상품의 `saleState`·`basePrice`·`name` 이 v2 와 같은지(새 필드 `saleStateRowVersion`·`filters` 는 v3 에만).
+4-1. **의미 검색 칸 옮기기**(2026-12-01 products-v12 때 처음 — 별칭 교체 전에): aiTags·semanticVector 등은 사건이 아니라 search-service 뒤 작업이 써서 재생으로는 비어 있다. 그대로 바꾸면 몇 시간 동안 의미 검색이 약해진다.
+   ```bash
+   python -I deploy/lan/elastic/semantic-copy.py products-v11 products-v12          # 셀 뿐
+   python -I deploy/lan/elastic/semantic-copy.py products-v11 products-v12 --apply  # 옮김(부분 갱신)
+   ```
+4-2. **동의어 분석기 다시 읽기**(2026-12-01 — 동의어 집합이 비어 있을 때 만든 색인은 나중에 들어온 규칙을 읽지 않았다): es-init 계정으로 `POST /products-vN/_reload_search_analyzers`(본문 없이) 뒤 `_analyze`(analyzer name_nori_search, "달걀")가 [계란, 달걀] 인지 본다.
+
 5. **별칭 교체**(원자적, 한 요청)
    ```bash
    curl -s -X POST http://192.168.0.40:9200/_aliases -H 'Content-Type: application/json' -d '{

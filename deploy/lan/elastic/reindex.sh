@@ -34,11 +34,33 @@ ls "$OUT"/*/target >/dev/null 2>&1 || die "build/ 가 없다 — deploy/lan/lan.
 EPC="$(pc_of es-search)"; LPC="$(pc_of logstash-search)"; KPC="$(pc_of kafka-1)"; PPC="$(pc_of prometheus)"
 [ -n "$EPC" ] && [ -n "$LPC" ] && [ -n "$KPC" ] || die "es-search·logstash-search·kafka-1 배치를 찾지 못했다(render 확인, ADR-0038)"
 ES="http://$(ip_of "$EPC"):9200"
+# 2026-12-01: 검색 ES 보안(https·LAN 루트 CA·계정, 2026-11-30) 뒤 — es-security.conf 에 es-search 가 있으면 https 로, 읽기는 운영 읽기 계정
+# (pmart-ops-read: monitor·products*·sku-*·search-* 읽기), 바꾸기(-X POST·PUT·DELETE)는 초기화 계정(pmart-es-init: products* manage).
+# 비밀번호는 .secrets 파일에서 curl 설정(표준입력)으로만 — 명령줄·화면에 내지 않는다
+LANDIR="$(cd "$(dirname "$0")/.." && pwd)"
+ES_AUTH=""
+if [ -f "$LANDIR/es-security.conf" ] && grep -q '^es-search' "$LANDIR/es-security.conf"; then
+  ES="https://$(ip_of "$EPC"):9200"; ES_AUTH=1
+fi
+escurl() { # escurl <계정 키(ops-read|init)> <user> curl 인자…
+  local key="$1" user="$2"; shift 2
+  if [ -n "$ES_AUTH" ]; then
+    printf 'user = "%s:%s"\n' "$user" "$(tr -d '\r\n' < "$LANDIR/.secrets/es-search-$key-password")" \
+      | curl -K - --ssl-revoke-best-effort --cacert "$LANDIR/tls/pmart-lan-root-ca.crt" "$@"
+  else
+    curl "$@"
+  fi
+}
 
-es() { curl -sf -m 30 "$ES$1" "${@:2}"; }
+es() {
+  case " ${*:2} " in
+    *" -X POST "*|*" -X PUT "*|*" -X DELETE "*) escurl init pmart-es-init -sf -m 30 "$ES$1" "${@:2}" ;;
+    *) escurl ops-read pmart-ops-read -sf -m 30 "$ES$1" "${@:2}" ;;
+  esac
+}
 json() { "$PY" -I -c "import json,sys; d=json.load(sys.stdin); print($1)"; }
 alias_target() { es "/_alias/$ALIAS" | json "','.join(sorted(d))" 2>/dev/null || true; }
-exists() { [ "$(curl -s -o /dev/null -w '%{http_code}' -m 10 -I "$ES/$1")" = 200 ]; }
+exists() { [ "$(escurl init pmart-es-init -s -o /dev/null -w '%{http_code}' -m 10 -I "$ES/$1")" = 200 ]; }
 count() { es "/$1/_count" | json "d['count']"; }
 kx() { quiet_ssh "$(host_of "$KPC")" "docker exec -i pmart-lan-kafka-1-1 sh"; }
 # 그룹 지연 합. 그룹이 없거나 아직 커밋한 오프셋이 없으면 '-'

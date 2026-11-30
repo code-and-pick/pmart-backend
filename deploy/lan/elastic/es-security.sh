@@ -56,8 +56,11 @@ role pmart_search_service '{"cluster":["manage_search_synonyms"],"indices":[
   {"names":["products*","sku-*","search-categories*"],"privileges":["read","view_index_metadata"]},
   {"names":["products*"],"privileges":["write"]},
   {"names":["search-log*","search-recent*","search-terms*","search-synonym-rules*"],"privileges":["read","write","delete","view_index_metadata"]}]}'
+# 2026-12-01: 파이프라인의 http 필터가 같은 ES 를 읽고(가격·취급 _mget·_doc, 상품 _update_by_query) 새로 고친다(_refresh) — 읽기·maintenance.
+# 보안 전환(2026-11-30) 뒤 http 필터에 계정·CA 가 빠져 상품·가격·취급 사건이 DLT 로 갔던 것을 고치면서 같이(render.sh)
 role pmart_logstash_search '{"cluster":["monitor"],"indices":[
-  {"names":["products*","sku-prices*","sku-discounts*","sku-handlings*"],"privileges":["write","view_index_metadata"]}]}'
+  {"names":["products*","sku-prices*","sku-discounts*","sku-handlings*"],"privileges":["read","write","view_index_metadata"]},
+  {"names":["products*","sku-handlings*"],"privileges":["maintenance"]}]}'
 role pmart_chunking '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","write","view_index_metadata"]}]}'
 role pmart_rag_read '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata"]}]}'
 # 2026-11-30 E-1(사용자 "기존 계정에 읽기만 추가"): 주문 질문 — order-search* 읽기. 범위 필터는 rag-query 코드가 토큰 주체로 강제

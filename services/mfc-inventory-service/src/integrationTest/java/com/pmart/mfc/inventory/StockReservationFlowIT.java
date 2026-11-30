@@ -3658,6 +3658,51 @@ class StockReservationFlowIT extends PostgresKafkaContainerSupport {
     assertThat(row.path("version").asInt()).isEqualTo(2);
   }
 
+  /**
+   * 출하 가능 null 읽기(2026-12-01 지시서 v2 §2.2): 마지막으로 낸 값이 null(판정 불가)이고 지금 계산이 0 이면 바뀐 것 — 새 버전. 전에는
+   * null 여부를 다른 칸을 읽은 뒤 봐서 null 이 0 으로 읽혀 발행하지 않았다(이 시험은 옛 코드면 실패).
+   */
+  @Test
+  void availabilityPublisherTreatsStoredNullAsDifferentFromZero() {
+    String sku = newSku();
+    projection(sku, "AMBIENT");
+    handlingOn(sku); // 재고 없음 → A 0
+    availabilityPublisher.publish(mfc);
+    String key = mfc + ":" + sku;
+    Integer shippable =
+        jdbc.queryForObject(
+            "SELECT shippable_available_qty FROM sku_availability_publication WHERE mfc_id = ? AND"
+                + " sku = ?",
+            Integer.class,
+            mfc,
+            sku);
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        shippable != null && shippable == 0, "재고 없는 SKU 의 출하 가능이 0 이어야 이 경우를 만든다");
+    jdbc.update(
+        "UPDATE sku_availability_publication SET shippable_available_qty = NULL WHERE mfc_id = ? AND"
+            + " sku = ?",
+        mfc,
+        sku);
+    availabilityPublisher.publish(mfc);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT version FROM sku_availability_publication WHERE mfc_id = ? AND sku = ?",
+                Long.class,
+                mfc,
+                sku))
+        .as("null → 0 은 새 버전")
+        .isEqualTo(2L);
+    // 다시 돌리면(0 그대로) 사건 없음
+    availabilityPublisher.publish(mfc);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox_event WHERE type = 'SkuAvailabilityChanged' AND"
+                    + " aggregateid = ?",
+                Integer.class,
+                key))
+        .isEqualTo(2);
+  }
+
   /** InventorySnapshotPublished(남은 일 17): 센터 × SKU H·Q·E·R·A, 센터마다 버전 +1, 같은 트랜잭션 outbox. */
   @Test
   void snapshotPublishesCenterSkuBalancesWithIncreasingVersion() {

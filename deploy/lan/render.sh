@@ -1266,6 +1266,14 @@ EOF
                print ind "password => \"${PMART_ES_PASSWORD}\""
                print ind "ssl_certificate_authorities => [\"/usr/share/logstash/config/pmart-ca/ca.crt\"]"
                n++ }
+             # 2026-12-01: 같은 ES 를 부르는 http 필터(url => "${PMART_ES_URL}/…" — 가격·취급 _mget 등)에도 계정·CA. 빠져서 보안
+             # 전환(2026-11-30) 뒤 상품·가격·취급 사건이 모두 PKIX 실패로 DLT 에 갔다(products-v12 재생 때 발견)
+             /url => "\$\{PMART_ES_URL\}\// {
+               match($0, /^ */); ind = substr($0, 1, RLENGTH)
+               print ind "user => \"${PMART_ES_USER}\""
+               print ind "password => \"${PMART_ES_PASSWORD}\""
+               print ind "ssl_certificate_authorities => [\"/usr/share/logstash/config/pmart-ca/ca.crt\"]"
+               m++ }
              END { if (n == 0) exit 3 }' "$SEARCH_SVC/src/main/logstash/search-index.conf" > "$dir/elastic/logstash/pipeline/search-index.conf" \
           || { echo "search-index.conf 에 ES 출력(hosts)이 없음 — 계정을 넣지 못함" >&2; exit 1; }
       else

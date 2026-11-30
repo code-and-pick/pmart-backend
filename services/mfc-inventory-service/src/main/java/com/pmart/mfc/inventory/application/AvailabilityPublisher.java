@@ -120,13 +120,17 @@ public class AvailabilityPublisher {
                   "SELECT sku, product_id, available_qty, shippable_available_qty, handling_enabled,"
                       + " version FROM sku_availability_publication WHERE mfc_id = ?",
                   rs -> {
+                    // null 여부는 그 칸을 읽은 바로 뒤에(2026-12-01 지시서 v2 §2.2 — 전에는 다른 칸을 읽은 뒤 wasNull 을 봐서
+                    // null 이 0 으로
+                    // 읽혀 판정 불가 SKU 를 주기마다 다시 발행할 수 있었다)
                     int sh = rs.getInt("shippable_available_qty");
+                    Integer shippable = rs.wasNull() ? null : sh;
                     prev.put(
                         rs.getString("sku"),
                         new Row(
                             rs.getString("product_id"),
                             rs.getInt("available_qty"),
-                            rs.wasNull() ? null : sh,
+                            shippable,
                             rs.getBoolean("handling_enabled"),
                             rs.getLong("version")));
                   },
