@@ -27,7 +27,8 @@
 | 3-2 | rag-query 상품 검색 `GET /search/products`(search-service 코드 20개 클래스를 패키지만 바꿔 옮김 — `com.pmart.ragquery.product`, 계약 0.6.0 같은 경로·응답, 스위치 `pmart.rag-query.products.enabled` 기본 꺼짐) | 코드·시험 끝(`ProductSearchIT` — 사본에서 판매 가능·카테고리, 할인·정렬·커서·onSale·0건 비슷한 상품, 토큰 없이). 지금은 search-service 와 같은 키워드+kNN — 판정기는 3-3 |
 | 3-2 LAN | rag-query 상품 검색 켬(pc4, 그림자 — 게이트웨이는 search-service) | **끝**(21:35 KST) — 평가셋 35문항 결과·칸 **모두 같음 35/35** |
 | 3-3 | 판정기(부족할 때만 벡터) — `ProductSearchJudge`, 커서에 방식, 응답 헤더 `X-Pmart-Search-Exit`, 지표 `pmart.search.product.exit` | 코드·시험 끝(설정 `pmart.search.judge.top-k`·`min-ratio` 없으면 꺼짐 — 값은 평가셋 측정 뒤 사용자 확인) |
-| 3-4 | 최신성(§7.4 — asOf 를 실제 반영 시각으로, 허용 지연·오래되면 UNKNOWN) | 시작 전 — 허용 지연 값 결정 필요 |
+| 3-3b | 키워드 0건이면 벡터보다 오타 교정 먼저(§6.1) | 코드·시험 끝("두뷰"→"두부" ES 종료·임베딩 0회) |
+| 3-4 | 최신성(§7.4) — mfc-inventory `SkuAvailabilityCheckpoint`(30초마다 센터별, 0.54.0) → search-service `{센터}:_checkpoint` → rag-query 허용 지연 2분(사용자 "너가 말한대로") 넘으면 STALE·모두 UNKNOWN, 없으면 UNAVAILABLE, asOf = 확인 시각 | 코드·시험 끝 |
 | 3-5~ | Vault 검색자 키·게이트웨이 전환·search-service 상품 경로 정리(§5.3) | 시작 전 |
 
 ## 3. 바뀐 것 — 코드
@@ -103,3 +104,9 @@
 - 관측: 응답 헤더 `X-Pmart-Search-Exit`(ES:<사유>:<맞음>/<본 수>·VECTOR:<사유>:<맞음>/<본 수>·KEYWORD·ES_CURSOR·VECTOR_CURSOR·VECTOR_ALWAYS — 숫자는 기준값 측정용, 지표 태그에는 단계·사유만), 지표 `pmart.search.product.exit{exit,reason}`. 검색어는 넣지 않음.
 - 설정 `pmart.search.judge.top-k`·`min-ratio` — 둘 다 없으면 판정 꺼짐(search-service 처럼 kNN 늘 섞음, exit VECTOR_ALWAYS). **값은 평가셋 조정용 20문항으로 측정해 사용자 확인 뒤**.
 - 시험: `ProductSearchJudgeTest`(정확명·"매운 라면"의 라면만·점수 비슷한 여러 적합·많지만 적합 적음·띄어쓰기·0건), `ProductSearchIT.enoughKeywordResultsSkipEmbeddingAndOthersUseIt`(ollama WireMock 으로 임베딩 호출 수: 충분 0회·가격순도 0회·검색어 없음 0회·일부만 맞음 1회·다음 쪽 ES_CURSOR 0회). rag-query 단위 30·통합 10.
+
+## 11. 3-3b·3-4 (2026-11-30 밤, 사용자 "응 진행해줘"·허용 지연 "너가 말한대로")
+- 비율 0.6 추천(측정에서 0.4~1.0 같음). 오타 순서: `ProductSearch.Mode`(AUTO·DEFER_EMPTY·FORCE_VECTOR) — 첫 쪽 0건이면 `CorrectedSearch` 가 교정 먼저, 고친 검색어로 찾으면 그것, 아니면 원래 검색어로 벡터. 0건 검색어 집계는 원래 검색어의 키워드 0건.
+- 최신성: mfc-inventory 0.54.0 `SkuAvailabilityCheckpoint{mfcId, checkedAt, skuCount, changedCount}`(발행기 주기마다 — 값이 안 바뀌어도, 같은 트랜잭션, 버전 = 확인 시각 ms) → search-service 투영이 `sku-availability` 에 `{mfcId}:_checkpoint`(ES 외부 버전 — 옛 신호가 덮지 않음, 상품 조회는 productId 로 거르므로 섞이지 않음) → rag-query `ProductAvailability.detailedWithFreshness`: 설정 `pmart.search.availability-max-delay`(LAN PT2M) — 신호 없음 UNAVAILABLE(asOf 비움), 넘음 STALE(asOf = 마지막 확인), 둘 다 판매 가능 모두 UNKNOWN(품절·0 아님, 업무 API 우회 없음). 안이면 CURRENT·asOf = 확인 시각.
+- **미연결(보고에 남김)**: 센터 없는 검색의 asOf 는 지금 시각 CURRENT 그대로 — 상품·가격·할인 사본의 최신성 신호는 아직 없음. 센터별 확인 시각 경보 규칙도 아직.
+- 시험: mfc-inventory 단위 72·통합 56(확인 신호 — 값 그대로여도 +1), search-service 단위 59·통합 27(확인 신호 문서·옛 신호 무시), rag-query 단위 30·통합 10(신선 CURRENT·10분 전 STALE·없음 UNAVAILABLE·센터 없음, 오타 교정 먼저). search-service `CategoryCopyIT` 가 두 서비스 시험을 함께 돌릴 때 한 번 실패(따로 두 번 통과 — Kafka 소비 준비 지연으로 보임, 시험 보강 남음).
