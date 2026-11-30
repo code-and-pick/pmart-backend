@@ -261,6 +261,25 @@ class AvailabilityProjectionIT extends PostgresKafkaContainerSupport {
                 .value())
         .isEqualTo(404);
 
+    // 확인 신호(최신성): 센터 문서 하나, 옛 신호는 덮지 않음
+    send(
+        "SkuAvailabilityCheckpoint",
+        "E-00000000",
+        2,
+        Map.of(
+            "mfcId", MFC, "checkedAt", "2026-11-30T12:00:30Z", "skuCount", 505, "changedCount", 0));
+    await(
+        () -> "2026-11-30T12:00:30Z".equals(doc("_checkpoint").path("changedAt").asString()),
+        "확인 신호");
+    send(
+        "SkuAvailabilityCheckpoint",
+        "E-00000000",
+        1,
+        Map.of(
+            "mfcId", MFC, "checkedAt", "2026-11-30T12:00:00Z", "skuCount", 505, "changedCount", 0));
+    Thread.sleep(2000);
+    assertThat(doc("_checkpoint").path("changedAt").asString()).isEqualTo("2026-11-30T12:00:30Z");
+
     JsonNode again = runUntilDone();
     assertThat(again.path("state").asString()).isEqualTo("DONE");
     assertThat(again.path("written").asInt()).isZero();

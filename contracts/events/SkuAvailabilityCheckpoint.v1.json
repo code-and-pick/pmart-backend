@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.pmart.local/events/SkuAvailabilityCheckpoint.v1.json",
+  "title": "SkuAvailabilityCheckpoint",
+  "description": "센터 판매 가능 발행기가 이번 주기에 센터 전 SKU 를 다시 계산했다는 확인 신호(2026-11-30 — 상품 검색 ES First 최신성, 지시서 §7.4, 사용자 허용 지연 2분 \"너가 말한대로\"). 값이 바뀌지 않아도 주기마다(LAN 30초) 낸다 — 조용함과 멈춤을 구분하려고. 발행 mfc-inventory(AvailabilityPublisher, SkuAvailabilityChanged 와 같은 트랜잭션·뒤). 구독 search(판매 가능 사본의 센터 확인 시각). 토픽 mfc.inventory.v1(키 = mfcId). 버전 = 확인 시각 epoch ms.",
+  "allOf": [
+    {
+      "$ref": "_envelope.v1.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "SkuAvailabilityCheckpoint"
+        },
+        "aggregateType": {
+          "const": "SkuAvailabilityCheckpoint"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "mfcId",
+            "checkedAt",
+            "skuCount",
+            "changedCount"
+          ],
+          "properties": {
+            "mfcId": {
+              "$ref": "_defs.v1.json#/$defs/CenterId"
+            },
+            "checkedAt": {
+              "$ref": "_defs.v1.json#/$defs/DateTime"
+            },
+            "skuCount": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "이번에 계산한 SKU 수"
+            },
+            "changedCount": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "이번에 SkuAvailabilityChanged 를 낸 수"
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    }
+  ]
+}

@@ -16,6 +16,10 @@ public class SkuAvailabilityProjection {
 
   private static final Logger log = LoggerFactory.getLogger(SkuAvailabilityProjection.class);
   static final String EVENT = "SkuAvailabilityChanged";
+  static final String CHECKPOINT = "SkuAvailabilityCheckpoint";
+
+  /** 센터 확인 신호 문서의 sku 자리(상품 조회는 productId 로 거르므로 섞이지 않는다). */
+  public static final String CHECKPOINT_SKU = "_checkpoint";
 
   private final CopyIndex index;
   private final Clock clock;
@@ -27,11 +31,35 @@ public class SkuAvailabilityProjection {
 
   /** 사건 하나. 다른 종류(같은 토픽의 재고 사건)는 무시. */
   public boolean handle(EventEnvelope e) {
+    if (CHECKPOINT.equals(e.eventType())) {
+      return checkpoint(e.payload());
+    }
     if (!EVENT.equals(e.eventType())) {
       return false;
     }
     JsonNode p = e.payload();
     return write(p.path("mfcId").asString(""), p);
+  }
+
+  /**
+   * 확인 신호(2026-11-30 최신성 — 지시서 §7.4): 센터마다 문서 하나 {@code {mfcId}:_checkpoint}, changedAt = 확인 시각,
+   * version = 확인 시각 ms(ES 외부 버전 — 늦게 온 옛 신호는 덮지 않음). 조회 쪽이 허용 지연과 비교한다.
+   */
+  private boolean checkpoint(JsonNode p) {
+    String mfcId = p.path("mfcId").asString("");
+    String at = p.path("checkedAt").asString("");
+    if (mfcId.isBlank() || at.isBlank()) {
+      return false;
+    }
+    long version = java.time.Instant.parse(at).toEpochMilli();
+    Map<String, Object> doc = new LinkedHashMap<>();
+    doc.put("mfcId", mfcId);
+    doc.put("sku", CHECKPOINT_SKU);
+    doc.put("availableQty", p.path("skuCount").asInt(0)); // 확인한 SKU 수(문서 칸 재사용 — 기록용)
+    doc.put("version", version);
+    doc.put("changedAt", at);
+    doc.put("indexedAt", clock.instant().toString());
+    return index.put(mfcId + ":" + CHECKPOINT_SKU, version, doc);
   }
 
   /** 내보내기 한 줄(백필) — 사건과 같은 칸·버전. */

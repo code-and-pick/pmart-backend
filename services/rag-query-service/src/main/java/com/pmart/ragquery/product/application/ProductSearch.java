@@ -194,6 +194,23 @@ public class ProductSearch {
     this.clock = clock;
   }
 
+  /**
+   * 판정 방식(지시서 §6.1 — 오타 교정을 벡터보다 먼저).
+   *
+   * <ul>
+   *   <li>AUTO: 판정해 부족하면 벡터.
+   *   <li>DEFER_EMPTY: 키워드 0건이면 벡터를 부르지 않고 0건 그대로(exit DEFER) — 호출자가 오타 교정을 먼저 해 본다.
+   *   <li>FORCE_VECTOR: 판정 없이 벡터 보충(교정이 없거나 교정해도 0건일 때).
+   * </ul>
+   */
+  public enum Mode {
+    AUTO,
+    DEFER_EMPTY,
+    FORCE_VECTOR
+  }
+
+  public static final String DEFER = "DEFER";
+
   public Result search(
       @Nullable String q,
       @Nullable String categoryId,
@@ -205,6 +222,32 @@ public class ProductSearch {
       Sort sort,
       int size,
       @Nullable String cursor) {
+    return search(
+        q,
+        categoryId,
+        mfcId,
+        includeNotCarried,
+        price,
+        filters,
+        onSale,
+        sort,
+        size,
+        cursor,
+        Mode.AUTO);
+  }
+
+  public Result search(
+      @Nullable String q,
+      @Nullable String categoryId,
+      @Nullable String mfcId,
+      boolean includeNotCarried,
+      PriceRange price,
+      Map<String, List<String>> filters,
+      boolean onSale,
+      Sort sort,
+      int size,
+      @Nullable String cursor,
+      Mode mode) {
     SearchRules.Page page = SearchRules.page(cursor);
     int from = page == null ? 0 : page.offset();
     String query = SearchRules.normalizeQuery(q);
@@ -253,6 +296,9 @@ public class ProductSearch {
     } else if (!judging()) {
       exit = "VECTOR_ALWAYS"; // 판정 기준 설정 없음 — search-service 와 같은 동작
       res = withKnn(query, req);
+    } else if (mode == Mode.FORCE_VECTOR) {
+      exit = "VECTOR:AFTER_CORRECTION";
+      res = withKnn(query, req);
     } else {
       JsonNode keyword = index.search(SearchIndex.PRODUCTS, req);
       // 판정은 관련도 순 상위로 — 다른 정렬(가격·인기…)이면 관련도 순 상위 topK 를 따로 작게 읽는다(표시 정렬과 판정 신호를 나눔, 지시서 §6.1)
@@ -262,12 +308,17 @@ public class ProductSearch {
       if (v.sufficient()) {
         exit = "ES:" + v.reason() + ":" + v.matched() + "/" + v.considered();
         res = keyword;
+      } else if (v.reason() == ProductSearchJudge.Reason.NO_RESULTS && mode == Mode.DEFER_EMPTY) {
+        exit = DEFER; // 오타 교정을 먼저(CorrectedSearch) — 지표는 세지 않음(다음 호출이 끝난 단계를 센다)
+        res = keyword;
       } else {
         exit = "VECTOR:" + v.reason() + ":" + v.matched() + "/" + v.considered();
         res = withKnn(query, req);
       }
     }
-    count(exit);
+    if (!DEFER.equals(exit)) {
+      count(exit);
+    }
     List<Hit> out = new ArrayList<>();
     for (JsonNode h : res.path("hits").path("hits")) {
       out.add(withPath(hit(h.path("_source"), center)));

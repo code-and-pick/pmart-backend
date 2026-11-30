@@ -3622,9 +3622,18 @@ class StockReservationFlowIT extends PostgresKafkaContainerSupport {
     }
     assertThat(p.path("handlingEnabled").asBoolean()).isTrue();
     assertThat(p.path("version").asInt()).isEqualTo(1);
-    // 그대로면 사건 없음
+    // 그대로면 사건 없음 — 확인 신호(SkuAvailabilityCheckpoint)는 주기마다 하나씩(최신성 — 조용함과 멈춤 구분)
+    java.util.function.Supplier<Integer> checkpoints =
+        () ->
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox_event WHERE type = 'SkuAvailabilityCheckpoint' AND"
+                    + " aggregateid = ?",
+                Integer.class,
+                mfc);
+    int cp = checkpoints.get();
     availabilityPublisher.publish(mfc);
     assertThat(events.apply(key)).isEqualTo(1);
+    assertThat(checkpoints.get()).isEqualTo(cp + 1);
     // 예약 4 → A 6, 버전 2
     confirmedReservation("ORD-AVP", sku, 4);
     availabilityPublisher.publish(mfc);

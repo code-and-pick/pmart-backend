@@ -152,6 +152,7 @@ public class AvailabilityPublisher {
                   changed++;
                 }
               }
+              checkpoint(mfcId, skus.size(), changed, at);
               return new Published(mfcId, skus.size(), changed);
             });
     if (p == null) {
@@ -196,6 +197,30 @@ public class AvailabilityPublisher {
             "SkuAvailability",
             mfcId + ":" + sku,
             r.version(),
+            new EventEnvelope.Actor(EventEnvelope.ActorType.SYSTEM, events.sourceSystem()),
+            EventEnvelope.EventSource.REAL,
+            payload),
+        HandoverPostingService.TOPIC);
+  }
+
+  /**
+   * 확인 신호(2026-11-30 — 상품 검색 최신성, 지시서 §7.4): 값이 바뀌지 않아도 주기마다 센터 하나에 하나. 받는 쪽은 마지막 확인 시각이 허용 지연(LAN
+   * 2분)을 넘으면 판매 가능을 모름으로 본다 — 조용한 것과 멈춘 것을 구분한다. 버전 = 확인 시각 ms(센터마다 늘어남).
+   */
+  private void checkpoint(String mfcId, int skuCount, int changed, Instant at) {
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("mfcId", mfcId);
+    payload.put("checkedAt", at.toString());
+    payload.put("skuCount", skuCount);
+    payload.put("changedCount", changed);
+    events.publish(
+        codec.create(
+            events.sourceSystem(),
+            "SkuAvailabilityCheckpoint",
+            1,
+            "SkuAvailabilityCheckpoint",
+            mfcId,
+            at.toEpochMilli(),
             new EventEnvelope.Actor(EventEnvelope.ActorType.SYSTEM, events.sourceSystem()),
             EventEnvelope.EventSource.REAL,
             payload),

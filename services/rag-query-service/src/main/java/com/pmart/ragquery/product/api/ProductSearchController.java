@@ -103,13 +103,23 @@ public class ProductSearchController implements SearchApi {
             ? search.similar(
                 SearchRules.normalizeQuery(q), mfcId, Boolean.TRUE.equals(includeNotCarried))
             : List.of();
-    Map<String, ListAvailability.Result> detail =
-        availability.detailed(
+    ProductAvailability.Detailed detailed =
+        availability.detailedWithFreshness(
             java.util.stream.Stream.concat(r.items().stream(), similar.stream())
                 .map(ProductSearch.Hit::productId)
                 .distinct()
                 .toList(),
             mfcId);
+    Map<String, ListAvailability.Result> detail = detailed.results();
+    // asOf·freshness(지시서 §7.4): 센터를 준 검색은 판매 가능 사본의 확인 시각·최신성. 센터 없는 검색은 지금 시각 CURRENT 그대로
+    // (상품·가격 사본의 최신성 신호는 아직 없음 — 미연결 항목으로 보고)
+    ProductAvailability.Freshness fr = detailed.freshness();
+    OffsetDateTime asOf =
+        fr.asOf() != null
+            ? OffsetDateTime.ofInstant(fr.asOf(), ZoneOffset.UTC)
+            : "UNAVAILABLE".equals(fr.state())
+                ? null
+                : OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
     // 끝난 단계(ES·VECTOR:<사유>·KEYWORD…) — 측정·확인용 헤더(본문 계약은 그대로, 검색어는 넣지 않음)
     return ResponseEntity.ok()
         .header("X-Pmart-Search-Exit", r.exit())
@@ -131,8 +141,9 @@ public class ProductSearchController implements SearchApi {
                     similar.isEmpty() ? null : similar.stream().map(h -> card(h, detail)).toList())
                 .asOf(
                     new SearchProducts200ResponseAsOf()
-                        .asOf(OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC))
-                        .freshness(SearchProducts200ResponseAsOf.FreshnessEnum.CURRENT)));
+                        .asOf(asOf)
+                        .freshness(
+                            SearchProducts200ResponseAsOf.FreshnessEnum.fromValue(fr.state()))));
   }
 
   /** 카드 + 판매 가능(센터를 줬을 때만, 없으면 UNKNOWN)·"N개 남음". */

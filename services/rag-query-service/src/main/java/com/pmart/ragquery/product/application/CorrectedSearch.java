@@ -52,11 +52,65 @@ public class CorrectedSearch {
       int size,
       @Nullable String cursor,
       boolean noCorrection) {
-    ProductSearch.Result r =
-        search.search(
-            q, categoryId, mfcId, includeNotCarried, price, filters, onSale, sort, size, cursor);
     String query = SearchRules.normalizeQuery(q);
     SearchProperties.Correction cfg = props.correction();
+    // ES First(지시서 §6.1): 첫 쪽 키워드가 0건이면 벡터보다 오타 교정을 먼저 — 고친 검색어로 찾으면 그것으로(판정도 그 검색어로),
+    // 교정이 없거나 그래도 0건이면 그때 원래 검색어로 벡터 보충
+    boolean canCorrect =
+        !noCorrection
+            && query != null
+            && !SearchRules.isChosungQuery(query)
+            && cfg != null
+            && cfg.complete();
+    ProductSearch.Result r =
+        search.search(
+            q,
+            categoryId,
+            mfcId,
+            includeNotCarried,
+            price,
+            filters,
+            onSale,
+            sort,
+            size,
+            cursor,
+            cursor == null && canCorrect
+                ? ProductSearch.Mode.DEFER_EMPTY
+                : ProductSearch.Mode.AUTO);
+    if (ProductSearch.DEFER.equals(r.exit())) {
+      Optional<String> fixed = correct(query);
+      if (fixed.isPresent()) {
+        ProductSearch.Result again =
+            search.search(
+                fixed.get(),
+                categoryId,
+                mfcId,
+                includeNotCarried,
+                price,
+                filters,
+                onSale,
+                sort,
+                size,
+                null);
+        if (again.total() > 0) {
+          return new Outcome(again, 0, fixed.get(), null);
+        }
+      }
+      ProductSearch.Result vector =
+          search.search(
+              q,
+              categoryId,
+              mfcId,
+              includeNotCarried,
+              price,
+              filters,
+              onSale,
+              sort,
+              size,
+              null,
+              ProductSearch.Mode.FORCE_VECTOR);
+      return new Outcome(vector, 0, null, null); // 원래 검색어의 키워드 결과는 0건(0건 검색어 집계 그대로)
+    }
     if (noCorrection
         || query == null
         || SearchRules.isChosungQuery(query)

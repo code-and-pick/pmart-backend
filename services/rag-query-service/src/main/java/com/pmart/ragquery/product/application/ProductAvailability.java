@@ -39,8 +39,22 @@ public class ProductAvailability {
   private final boolean copies;
   private final @Nullable Integer lowStockThreshold;
 
+  /** 판매 가능 사본의 허용 지연(2026-11-30 사용자 "너가 말한대로" 2분 — 지시서 §7.4). 없으면 최신성을 보지 않는다. */
+  private final java.time.@Nullable Duration maxDelay;
+
+  private final java.time.Clock clock;
+
+  /** 최신성: CURRENT·STALE(허용 지연 넘음 — 판매 가능 모두 UNKNOWN)·UNAVAILABLE(확인 신호 없음·읽기 실패). */
+  public record Freshness(java.time.@Nullable Instant asOf, String state) {
+    public static final Freshness NOT_CHECKED = new Freshness(null, "CURRENT");
+  }
+
+  /** 판매 가능 + 그 기준 시각·최신성. */
+  public record Detailed(
+      @Nullable Map<String, ListAvailability.Result> results, Freshness freshness) {}
+
   public ProductAvailability(ContentAvailabilityClient content) {
-    this(content, null, false, null);
+    this(content, null, false, null, null, java.time.Clock.systemUTC());
   }
 
   @org.springframework.beans.factory.annotation.Autowired
@@ -48,7 +62,12 @@ public class ProductAvailability {
       ContentAvailabilityClient content,
       @Nullable SearchIndex index,
       @Value("${pmart.search.copies.enabled:true}") boolean copies,
-      @Value("${pmart.search.low-stock-threshold:#{null}}") @Nullable Integer lowStockThreshold) {
+      @Value("${pmart.search.low-stock-threshold:#{null}}") @Nullable Integer lowStockThreshold,
+      @Value("${pmart.search.availability-max-delay:#{null}}")
+          java.time.@Nullable Duration maxDelay,
+      java.time.Clock clock) {
+    this.maxDelay = maxDelay;
+    this.clock = clock;
     this.content = content;
     this.index = index;
     this.copies = copies && index != null;
@@ -94,6 +113,43 @@ public class ProductAvailability {
                   ListAvailability.of(o), ListAvailability.lowStockQty(o)));
     }
     return out;
+  }
+
+  /**
+   * 판매 가능 + 최신성(지시서 §7.4). 허용 지연이 정해져 있고 사본 모드면 센터 확인 신호({@code {mfcId}:_checkpoint} —
+   * mfc-inventory SkuAvailabilityCheckpoint, 30초마다)의 시각을 본다: 없으면 UNAVAILABLE, 허용 지연을 넘으면 STALE — 둘
+   * 다 판매 가능을 모두 UNKNOWN 으로(품절·0 으로 바꾸지 않고, 업무 API 로 우회하지 않는다). asOf = 확인 시각.
+   */
+  public Detailed detailedWithFreshness(List<String> productIds, @Nullable String mfcId) {
+    Map<String, ListAvailability.Result> d = detailed(productIds, mfcId);
+    if (d == null || maxDelay == null || !copies || index == null) {
+      return new Detailed(d, Freshness.NOT_CHECKED);
+    }
+    Freshness f;
+    try {
+      f =
+          index
+              .get(SearchIndex.SKU_AVAILABILITY, mfcId + ":_checkpoint")
+              .map(c -> java.time.Instant.parse(c.path("changedAt").asString()))
+              .map(
+                  at ->
+                      new Freshness(
+                          at,
+                          java.time.Duration.between(at, clock.instant()).compareTo(maxDelay) > 0
+                              ? "STALE"
+                              : "CURRENT"))
+              .orElse(new Freshness(null, "UNAVAILABLE"));
+    } catch (RuntimeException e) {
+      log.warn("판매 가능 확인 신호 조회 실패 — 모름으로: {}", e.getClass().getSimpleName());
+      f = new Freshness(null, "UNAVAILABLE");
+    }
+    if ("CURRENT".equals(f.state())) {
+      return new Detailed(d, f);
+    }
+    Map<String, ListAvailability.Result> unknown = new HashMap<>();
+    d.keySet()
+        .forEach(k -> unknown.put(k, new ListAvailability.Result(ListAvailability.UNKNOWN, null)));
+    return new Detailed(unknown, f);
   }
 
   /** 판매 가능 사본에서 상품 ID → 옵션(SKU) 목록. 쪽 상품 수는 100 이하라 한 번에 읽는다. */

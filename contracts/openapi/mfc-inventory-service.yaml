@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: mfc-inventory-service
-  version: 0.53.0
+  version: 0.54.0
   description: |
+    0.54.0(2026-11-30, 상품 검색 최신성 — 지시서 §7.4): 사건 `SkuAvailabilityCheckpoint` — 판매 가능 발행기가 주기마다 센터별 확인 신호(값이 안 바뀌어도). API 변화 없음.
     0.53.0(2026-11-30, IV-11 — 상품 검색 ES First, 사용자 "PC 3한테 요청하지말고 너가 바로 해"·"추천대로"): 사건 `SkuAvailabilityChanged`(센터×SKU 판매 가능 수량 — 30초마다 계산해 바뀐 것만)와 내보내기 `GET /internal/availability-exports?mfcId=&after=&size=`(마지막으로 낸 값, 백필용).
     MFC 재고 수량의 **단일 쓰기 주체**. (docs/architecture/service-map.md §5, ADR-0002)
     정본: Balance(센터·위치·SKU·LOT·품질상태·업무상태·수량·버전), LedgerEntry, ReservationPart, MoveAllocation(물량 M·공간 V), commitId 원장.

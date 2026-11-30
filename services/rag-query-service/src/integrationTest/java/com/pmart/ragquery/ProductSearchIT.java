@@ -46,6 +46,8 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.security.permit-paths[2]=/api/v1/search/products",
       // 판정(ADR-0104 지시서 §6) — 의미 검색은 켜고 ollama 는 WireMock 으로 호출 수를 센다
       "pmart.search.judge.top-k=5",
+      "pmart.search.availability-max-delay=PT2M",
+      "pmart.search.correction.few-results=3",
       "pmart.search.judge.min-ratio=0.6",
       "pmart.search.semantic.enabled=true",
       "pmart.search.semantic.ollama-base-url=${ollama.url}",
@@ -215,6 +217,33 @@ class ProductSearchIT {
         {"mfcId":"MFC-1","sku":"E-00000002","productId":"P-2","availableQty":0,"shippableAvailableQty":0,
          "handlingEnabled":true,"version":1}
         """);
+    // 센터 확인 신호(최신성): MFC-1 방금, MFC-2 10분 전(허용 2분 넘음), MFC-3 없음
+    doc(
+        "sku-availability",
+        "MFC-1:_checkpoint",
+        "{\"mfcId\":\"MFC-1\",\"sku\":\"_checkpoint\",\"version\":1,\"changedAt\":\""
+            + java.time.Instant.now()
+            + "\"}");
+    doc(
+        "sku-availability",
+        "MFC-2:_checkpoint",
+        "{\"mfcId\":\"MFC-2\",\"sku\":\"_checkpoint\",\"version\":1,\"changedAt\":\""
+            + java.time.Instant.now().minusSeconds(600)
+            + "\"}");
+    for (String m : List.of("MFC-2", "MFC-3")) {
+      doc(
+          "sku-availability",
+          m + ":E-00000001",
+          ("{\"mfcId\":\"%s\",\"sku\":\"E-00000001\",\"productId\":\"P-1\",\"availableQty\":50,"
+                  + "\"shippableAvailableQty\":50,\"handlingEnabled\":true,\"version\":1}")
+              .formatted(m));
+    }
+    doc(
+        "search-terms",
+        "두부",
+        "{\"term\":\"두부\",\"jamo\":\""
+            + com.pmart.ragquery.product.domain.Hangul.jamo("두부")
+            + "\",\"df\":2}");
     doc(
         "search-categories",
         "t01",
@@ -325,6 +354,30 @@ class ProductSearchIT {
     assertThat(lastExit).startsWith("VECTOR:");
     assertThat(embedCalls()).as("부족 — 그때만 임베딩").isEqualTo(1);
     assertThat(partial.path("total").isNumber()).isTrue();
+
+    // 최신성(지시서 §7.4): 신호가 허용 지연 안이면 CURRENT·asOf = 확인 시각, 넘으면 STALE·모두 UNKNOWN, 없으면 UNAVAILABLE
+    JsonNode fresh = search("?q=국산콩&mfcId=MFC-1");
+    assertThat(fresh.path("asOf").path("freshness").asString()).isEqualTo("CURRENT");
+    assertThat(item(fresh, "P-1").path("availability").asString()).isEqualTo("AVAILABLE");
+    JsonNode stale = search("?q=국산콩&mfcId=MFC-2&includeNotCarried=true");
+    assertThat(stale.path("asOf").path("freshness").asString()).isEqualTo("STALE");
+    assertThat(item(stale, "P-1").path("availability").asString())
+        .as("사본은 50개지만 오래됨 — 모름")
+        .isEqualTo("UNKNOWN");
+    assertThat(stale.path("asOf").path("asOf").asString()).isNotBlank();
+    JsonNode none3 = search("?q=국산콩&mfcId=MFC-3&includeNotCarried=true");
+    assertThat(none3.path("asOf").path("freshness").asString()).isEqualTo("UNAVAILABLE");
+    assertThat(item(none3, "P-1").path("availability").asString()).isEqualTo("UNKNOWN");
+    JsonNode noCenter = search("?q=국산콩");
+    assertThat(noCenter.path("asOf").path("freshness").asString()).isEqualTo("CURRENT");
+
+    // 오타: 키워드 0건이어도 벡터보다 교정이 먼저 — "두뷰" → "두부" 로 ES 에서 끝(임베딩 0회)
+    ollama.resetRequests();
+    JsonNode typo = search("?q=두뷰&mfcId=MFC-1");
+    assertThat(typo.path("correctedQuery").asString()).isEqualTo("두부");
+    assertThat(ids(typo)).containsExactlyInAnyOrder("P-1", "P-2");
+    assertThat(lastExit).startsWith("ES:NAME_MATCH:");
+    assertThat(embedCalls()).as("교정으로 끝 — 임베딩 0회").isZero();
 
     // 첫 쪽이 ES 면 다음 쪽도 ES(다시 판정하지 않음)
     ollama.resetRequests();
