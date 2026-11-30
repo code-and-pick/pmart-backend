@@ -46,6 +46,8 @@
 | `OrderCompleted` | order-service | review, notification, BI | orderId, completedAt | 모든 유효 배송 전달 완료 + 미전달분 해소(구현 2026-11-16, O-1 — 행마다 전달 + 출고 전 취소 = 원수량, payload deliveryIds) | ① |
 | `OrderCancelled` | order-service | claim(취소 확정 → 환불 의도), customer(첫 구매 혜택 복원, FULL), delivery-dispatch(신규 배차 차단), notification, demand-planning, replenishment, BI | orderId, scope(FULL/PARTIAL), lines[], reason, cancelReason(2026-11-19 — 클레임 사유, 알림 문구), claimId, accountId, firstPurchase | 취소 확정(환불 완료와 별개) | ① |
 | `OrderExpired` | order-service | cart, BI | draftId/orderId, reason(PRICE_EXPIRED/RESERVATION_EXPIRED/PAYMENT_FAILED) | 10분 만료·미승인 확정 | ① |
+| `OrderStatusChanged` | order-service(2026-11-30 O-15) | search(주문 검색 투영, ADR-0103) | orderId, orderVersion, status, previousStatus, changedAt | 확정 이후 상태가 바뀔 때마다(기존 사건과 함께) — `PARTIALLY_HANDED_OVER`·`IN_DELIVERY` 처럼 따로 사건이 없던 변화 포함. 같은 상태면 내지 않음 | C |
+| `OrderHidden` | order-service(2026-11-30 O-15) | search(주문 검색 투영 — 고객 질문에서 제외) | orderId, accountId, orderVersion, hiddenAt | 고객이 끝난 주문을 목록에서 숨김(한 번만, 버전 안 올림) | C |
 | `ReservationTimeChanged` | order-service | mfc-fulfillment, delivery-capacity, notification | orderId, oldWindow, newWindow, version | S4 성공 | ① |
 | `CustomerCommitmentChanged` | order-service | replenishment | mfcId, sku, orderLineId, committedQty, dueAt, state(VALID/BLOCKED/CANCELLED), version | 확정·취소·결품으로 C 변동(취소 신청만으로는 아님) | ② |
 | `CheckoutSagaStateChanged` | order-orchestration | backoffice-bff, BI | sagaId, orderId, step, state, lastError | 사가 단계 전이 | ① |

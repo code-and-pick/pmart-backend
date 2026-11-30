@@ -131,4 +131,4 @@
 - **필요한 것**: (가) 주문 상태가 바뀔 때마다 나오는 이벤트(예: `OrderStatusChanged{orderId, status, orderVersion, changedAt}`) 또는 (나) 기존 주문 이벤트 payload 에 `status`·`orderVersion` 을 싣기. 숨김은 `OrderHidden{orderId, hiddenAt, orderVersion}` 같은 사건. 어느 쪽이든 계약 변경(events) — 소비자 영향 확인.
 - **그때까지**: 투영은 이벤트 종류로 정한 상태 + 백필(O-14 내보내기 — 지금 상태를 그대로 줌)로 맞춘다.
 - **사용자 결정**: 필요(가·나 중 고르기). 추천 (가) — 기존 이벤트 의미를 바꾸지 않는다.
-- **상태**: 요청.
+- **상태**: **구현(2026-11-30, 사용자 "O-15 (가)로 진행해줘")** — order-service `OrderService.changeStatus`(상태를 쓰는 세 곳: 출고 전 취소·준비 시작·인계/전달 진행 — 같은 상태면 내지 않음), `hide` 가 `OrderHidden`. 계약 `contracts/events/OrderStatusChanged.v1.json`·`OrderHidden.v1.json`. 투영은 status 를 그대로 쓰고 숨김은 `visibility = HIDDEN`. 기존 소비자 9곳은 모르는 종류를 넘겨 영향 없음(확인). 배포 전.
