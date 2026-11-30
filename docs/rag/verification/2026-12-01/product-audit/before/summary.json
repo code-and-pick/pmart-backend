@@ -1,0 +1,34 @@
+{
+ "startedAt": "2026-12-01T02:07:47+0900",
+ "source": {
+  "products": 505,
+  "pages": 6,
+  "duplicateIds": 0,
+  "published": 505,
+  "representativeSkus": 505,
+  "pricesSet": 504,
+  "pricesNotSet": 1,
+  "handlingRows": 2525,
+  "categoryNodes": 76,
+  "activeDiscounts": 0
+ },
+ "search": {
+  "esDocs": 505,
+  "esOnly": 0
+ },
+ "models": {
+  "embedding": "qwen3-embedding:0.6b",
+  "tag": "qwen3:4b",
+  "prompt": "p2",
+  "dims": 1024
+ },
+ "byClass": {
+  "SOURCE_DATA_GAP": 4
+ },
+ "byClassField": {
+  "SOURCE_DATA_GAP:primaryCategoryId": 2,
+  "SOURCE_DATA_GAP:basePrice": 1,
+  "SOURCE_DATA_GAP:carriedMfcIds": 1
+ },
+ "productsClean": 502
+}

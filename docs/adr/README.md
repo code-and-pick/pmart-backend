@@ -102,3 +102,4 @@
 | [0101](0101-config-server-vault-composite.md) | LAN 서비스 비밀은 config-server 가 Git + Vault 복합 백엔드로 내려준다(AppRole config-server 하나) — 서비스는 Vault 를 직접 읽지 않는다. ADR-0100 결정 3·4·5·6 대체 | 승인 (2026-11-28, 구현 전) |
 | [0103](0103-search-service-business-projection-and-unified-query-entry.md) | 업무 검색 투영(이벤트·내보내기 → 업무 색인, 백필 기록·보류·원천 버전)은 **search-service 에 더한다**(자기 DB, 전용 스레드·속도 제한, ES 계정 분리, 끄는 스위치 — 사용자 "그냥 같이 써"), 통합 질문 진입점은 rag-query-service 확장(ES·벡터·생성만, 업무 API 없음). ADR-0038·0099 범위 확대 |
 | [0104](0104-product-search-es-first-in-rag-query.md) | **초안**(2026-11-30) — 상품 검색을 rag-query 의 ES First 흐름으로 옮긴다: 벡터는 판정기가 부족하다고 할 때만(ADR-0088 결정 5 개정), 판매 가능·카테고리는 ES 사본(sku-availability·search-categories), 전용 계정 pmart-rag-product, 검색 기록 쓰기 rag-query, 게이트웨이 전환으로 되돌리기 |
+| [0105](0105-rag-query-own-database.md) | **초안**(2026-12-01) — rag-query 가 자기 DB `rag_query_service` 를 갖는다(ADR-0099 "DB 없음" 개정): FAQ 답 의견(V1), 뒤에 채팅 이력·답변 다시 보기. pc4 공용 postgres, 비밀번호 Vault |
