@@ -60,6 +60,8 @@
 - **구독**: `ProductVersionPublished`, `ProductContentPublished`, `ProductSaleStateChanged`, `PriceVersionEffective`(표시 가격·가격순), `SkuHandlingChanged`(센터 취급 — 상품 carriedMfcIds, 2026-11-05), `SkuDisplayDiscountChanged`(표시 할인 → 색인 `sku-discounts`, 결과 대표 SKU 에 붙임 — 2026-11-21 ADR-0082 4단계) — **search 소유 Logstash 파이프라인**(`services/search-service/src/main/logstash/search-index.conf`, 소비 그룹은 `deploy/lan/elastic/search-index.env`)이 받아 색인한다. 서비스 자체는 조회만(ADR-0031). `CategoryChanged` 는 아직 쓰지 않는다(이름 경로는 공개 트리 조회).
 - **의존**: Elasticsearch 8.18 + nori(색인, ADR-0031), Logstash(색인 주체), product-content(공개 카드 API — Logstash 가 이름·이미지 보강), product(공개 카테고리 트리). 취급 여부는 동기 조회가 아니라 `SkuHandlingChanged` 색인 사본(2026-11-05). 표시사항 값 nutrition·allergens(products-v9 계약 0.11.0 — 카드 사본, 영양 필터·"땅콩 함유" 검색, 2026-11-23). 목록 판매 가능 여부 `availability`(계약 0.10.0, 2026-11-23)는 mfcId 를 줄 때 검색 요청마다 product-content 카드 일괄 조회(`GET /product-contents?productIds=&mfcId=` — 그 뒤 mfc-inventory 가용, search 기준 2 hop) — 응답 1초 넘거나 실패면 UNKNOWN.
 
+- **업무 검색 투영(ADR-0103, 2026-11-30)**: 주문 검색 색인 `order-search`(별칭 → `order-search-v1`) — 구독 `order.order.v1`(그룹 `search-service-order-projection`, 바인딩 `orderSearchEvents`, `pmart.search.projection.enabled`), 투영 전용 ES 계정 `pmart-search-projection`. **백필(D-1)**: order-service `GET /internal/order-search-exports`(O-14) → 지금 색인에 버전 비교로 덮어씀, 내부 관리 `POST/GET /internal/search-backfills/orders…`. **DB `search_service`(이 서비스 첫 DB — 백필 실행 기록 `search_backfill_run`만, 업무 데이터 없음)**.
+
 ### storefront-service `[1단계 기본]`
 - **소유**: 홈 진열·배너·테마·랭킹/신상품 탭 구성과 발효 버전, 추천(3차).
 - **소유하지 않음**: 상품·가격·재고 정본.

@@ -123,7 +123,7 @@
 - **넣지 않는 것(민감정보 최소화, 사용자 2026-11-30)**: `customer_order_shipping` 전부(받는 사람·전화·주소·좌표·출입 방법·메모), `delivery_note`, `pg_transaction_id`, `shopping_address_id`.
 - **지켜야 할 것**: 업무 명령을 다시 실행하거나 `order.order.v1` 에 다시 발행하지 않는다(다른 업무 소비자를 깨우지 않게). 내보내기와 증분(Kafka)은 `version` 으로 수렴한다.
 - **사용자 결정**: 방향 결정됨(2026-11-30 "정하실 것은 추천안으로" — C6 이 모양으로 초안). 쪽 크기 상한·호출 속도는 측정 뒤 정한다(값을 세션이 정하지 않음).
-- **상태**: 요청(계약·구현 전). 백필 실행은 검색 ES 보안 검증과 사용자 확인 뒤.
+- **상태**: **구현(2026-11-30, 사용자 "추천 순서대로 해줘" — 쪽 100건(최대 500)·쪽 사이 0.2초·지금 색인에 바로·내부 관리 API)** — order-service 0.27.0 `GET /internal/order-search-exports`(REPEATABLE READ 한 쪽, 민감정보 없음 — `OrderSearchExportIT`), search-service 0.15.0 백필(`OrderBackfill`, 실행 기록 DB `search_service`). 배포·백필 실행 전.
 
 ## O-15. 주문 이벤트에 상태를 실어 주기 — 검색 투영이 상태를 놓치지 않게 (2026-11-30, 보낸 영역 platform — PC 1, ADR-0103 C1 구현 중 발견)
 - **요청한 곳**: search-service 업무 검색 투영(`com.pmart.search.projection`, ADR-0103).

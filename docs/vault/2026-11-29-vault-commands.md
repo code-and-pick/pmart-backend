@@ -104,3 +104,17 @@ H=$(mktemp); printf 'header = "X-Vault-Token: %s"
 ### 6-3. 그다음 (세션이 실행)
 - `bash deploy/lan/elastic/es-security.sh` → pc3 ES 에 역할 `pmart_search_projection`·계정 `pmart-search-projection` 생성, 초기화 계정에 `order-search*` 권한. `--check` 9계정 모두 200.
 - search-service 배포(투영 스위치 꺼짐). 스냅샷 갱신은 아직 — Vault 가 바뀌었으니 필요하면 `vault-remote.sh` 스냅샷 후 **새 링크를 저장**한다(2026-11-30 지적).
+
+## 7. search-service DB 비밀번호 넣기 (2026-11-30 — D-1 배포 전, 사용자가 직접 실행)
+
+**왜**: search-service 가 처음으로 DB(`search_service` — 주문 검색 백필 실행 기록)를 쓴다. 다른 서비스처럼 공용 DB 비밀번호(`deploy/lan/.secrets/db-password`)를 config-server 가 읽는 `config/search-service,lan` 의 `spring.datasource.password` 에 넣는다(다른 필드는 그대로 — PATCH). DB 자체는 배포(`lan.sh deploy pc2`)의 init-db 가 없을 때만 만든다.
+
+```bash
+cd /c/development/pmart-project/pmart-backend
+H=$(mktemp); printf 'header = "X-Vault-Token: %s"
+' "$(tr -d '
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" > $H; python -I -c 'import json,sys; print(json.dumps({"data":{"spring.datasource.password":open(sys.argv[1]).read().strip()}}))' deploy/lan/.secrets/db-password | curl -s -K $H --cacert deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -o /dev/null -w "%{http_code}
+" -X PATCH -H 'Content-Type: application/merge-patch+json' --data-binary @- "https://192.168.0.34:8200/v1/config/data/search-service,lan"; rm -f $H
+```
+- 받는 결과: 숫자 하나 — `200` 이면 성공(한 줄로 붙여 넣는다). 세션이 값 비교로 확인한다(값은 안 나온다).
+- 그다음: Vault 가 바뀌었으니 스냅샷을 새로 만들고 드라이브 링크를 바꾼다(§6 과 같은 방법).
