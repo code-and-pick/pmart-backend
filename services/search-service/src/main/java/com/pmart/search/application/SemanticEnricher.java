@@ -5,9 +5,12 @@ import com.pmart.search.infrastructure.CategoryTreeClient;
 import com.pmart.search.infrastructure.OllamaClient;
 import com.pmart.search.infrastructure.SearchIndex;
 import java.time.Clock;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -64,67 +67,111 @@ public class SemanticEnricher {
     }
   }
 
-  /** 한 주기. 만든 건수. */
+  /** 훑기 한 쪽 크기(productId 순, search_after). */
+  static final int PAGE = 500;
+
+  private static final List<String> SOURCE =
+      List.of(
+          "productId", "name", "description", "originText", "primaryCategoryId", "semanticHash");
+
+  /**
+   * 다음 주기에 이어서 훑을 자리(마지막으로 본 productId) — [0] 벡터 없는 상품, [1] 전체. 끝까지 가면 null 로 돌아가 처음부터. 한 인스턴스
+   * 전제(메모리에만 — 재시작하면 처음부터).
+   */
+  private final @Nullable String[] cursors = new String[2];
+
+  /**
+   * 한 주기. 만든 건수.
+   *
+   * <ol>
+   *   <li><b>벡터가 없는 상품</b>을 먼저(해시가 같아도 — 예전에는 해시만 보고 건너뛰어 벡터가 빠진 상품을 다시 만들지 못했다, 지시서 v2 §4.2).
+   *   <li>남은 몫으로 전체를 productId 순으로 훑어 원문 해시가 다른 상품.
+   * </ol>
+   *
+   * 두 훑기 모두 지난 주기에 멈춘 자리부터 이어 가고 끝까지 가면 처음부터 — 상한(예전 2,000건) 없이 다 돌고, 앞쪽에서 계속 실패하는 상품이 뒤쪽을 막지 않는다.
+   * 실패도 센다 — ollama 가 계속 실패하면 한 주기에 batch-size 번만 부른다(2026-11-26 LAN: 500 을 연달아 받으며 전 상품을 훑었다).
+   */
   public synchronized int runOnce() {
-    Map<String, Object> req = new LinkedHashMap<>();
-    req.put("size", 2000);
-    req.put(
-        "_source",
-        List.of(
-            "productId", "name", "description", "originText", "primaryCategoryId", "semanticHash"));
-    req.put(
-        "query",
-        Map.of(
-            "bool",
-            Map.of(
-                "filter",
-                List.of(
-                    Map.of("exists", Map.of("field", "name")),
-                    Map.of("exists", Map.of("field", "productVersion"))))));
-    JsonNode res = index.search(SearchIndex.PRODUCTS, req);
-    int made = 0;
-    int tried =
-        0; // 실패도 센다 — ollama 가 계속 실패하면 한 주기에 batch-size 번만 부른다(2026-11-26 LAN: 500 을 연달아 받으며 전 상품을
-    // 훑었다)
-    for (JsonNode h : res.path("hits").path("hits")) {
-      if (tried >= props.batchSize()) {
-        break;
+    int[] made = {0};
+    int[] tried = {0};
+    Set<String> seen = new HashSet<>();
+    List<Object> noVector = List.of(Map.of("exists", Map.of("field", "semanticVector")));
+    scan(0, noVector, true, seen, made, tried);
+    scan(1, List.of(), false, seen, made, tried);
+    return made[0];
+  }
+
+  /** 한 훑기 — {@code cursors[slot]} 부터 productId 순, 몫이 다 차거나 끝까지. */
+  private void scan(
+      int slot, List<Object> mustNot, boolean force, Set<String> seen, int[] made, int[] tried) {
+    while (tried[0] < props.batchSize()) {
+      Map<String, Object> page = new LinkedHashMap<>();
+      page.put("size", PAGE);
+      page.put("_source", SOURCE);
+      page.put("sort", List.of(Map.of("productId", "asc")));
+      page.put("query", Map.of("bool", Map.of("filter", productFilter(), "must_not", mustNot)));
+      if (cursors[slot] != null) {
+        page.put("search_after", List.of(cursors[slot]));
       }
-      JsonNode d = h.path("_source");
-      String id = h.path("_id").asString();
-      String primary = d.path("primaryCategoryId").asString(null);
-      SemanticRules.Source s =
-          new SemanticRules.Source(
-              d.path("productId").asString(id),
-              d.path("name").asString(""),
-              primary == null ? List.of() : categories.path(primary),
-              d.path("description").asString(null),
-              d.path("originText").asString(null));
-      String hash = SemanticRules.hash(s, props.embeddingModel(), props.tagModel());
-      if (hash.equals(d.path("semanticHash").asString(null))) {
-        continue;
+      JsonNode hits = index.search(SearchIndex.PRODUCTS, page).path("hits").path("hits");
+      for (JsonNode h : hits) {
+        if (tried[0] >= props.batchSize()) {
+          return;
+        }
+        cursors[slot] = h.path("_source").path("productId").asString(h.path("_id").asString());
+        if (seen.add(h.path("_id").asString())) {
+          enrich(h, force, made, tried);
+        }
       }
-      tried++;
-      try {
-        List<String> tags =
-            SemanticRules.parseTags(
-                ollama.generateJson(SemanticRules.tagPrompt(s), props.tagTimeout()),
-                s.name(),
-                mapper);
-        float[] vector =
-            ollama.embed(List.of(SemanticRules.embeddingText(s, tags)), props.tagTimeout()).get(0);
-        Map<String, Object> doc = new LinkedHashMap<>();
-        doc.put("aiTags", String.join(" ", tags));
-        doc.put("semanticVector", vector);
-        doc.put("semanticHash", hash);
-        doc.put("semanticModel", props.embeddingModel() + "+" + props.tagModel());
-        doc.put("semanticAtMs", clock.millis());
-        index.update(SearchIndex.PRODUCTS, id, doc);
-        made++;
-      } catch (RuntimeException e) {
-        log.warn("의미 검색 상품 하나 실패 — 다음 주기에: {}", e.getClass().getSimpleName());
+      if (hits.size() < PAGE) {
+        cursors[slot] = null; // 끝 — 다음 주기는 처음부터
+        return;
       }
     }
-    return made;
+  }
+
+  private static List<Object> productFilter() {
+    return List.of(
+        Map.of("exists", Map.of("field", "name")),
+        Map.of("exists", Map.of("field", "productVersion")),
+        Map.of("exists", Map.of("field", "productId")));
+  }
+
+  /** 상품 하나 — 원문 해시가 같고 벡터도 있으면({@code force} 아님) 건너뛴다. */
+  private void enrich(JsonNode h, boolean force, int[] made, int[] tried) {
+    JsonNode d = h.path("_source");
+    String id = h.path("_id").asString();
+    String primary = d.path("primaryCategoryId").asString(null);
+    SemanticRules.Source s =
+        new SemanticRules.Source(
+            d.path("productId").asString(id),
+            d.path("name").asString(""),
+            primary == null ? List.of() : categories.path(primary),
+            d.path("description").asString(null),
+            d.path("originText").asString(null));
+    String hash = SemanticRules.hash(s, props.embeddingModel(), props.tagModel());
+    if (!force && hash.equals(d.path("semanticHash").asString(null))) {
+      return;
+    }
+    tried[0]++;
+    try {
+      List<String> tags =
+          SemanticRules.parseTags(
+              ollama.generateJson(SemanticRules.tagPrompt(s), props.tagTimeout()),
+              s.name(),
+              mapper);
+      float[] vector =
+          ollama.embed(List.of(SemanticRules.embeddingText(s, tags)), props.tagTimeout()).get(0);
+      Map<String, Object> doc = new LinkedHashMap<>();
+      doc.put("aiTags", String.join(" ", tags));
+      doc.put("semanticVector", vector);
+      doc.put("semanticHash", hash);
+      doc.put("semanticModel", props.embeddingModel() + "+" + props.tagModel());
+      doc.put("semanticAtMs", clock.millis());
+      index.update(SearchIndex.PRODUCTS, id, doc);
+      made[0]++;
+    } catch (RuntimeException e) {
+      log.warn("의미 검색 상품 하나 실패 — 다음 주기에: {}", e.getClass().getSimpleName());
+    }
   }
 }

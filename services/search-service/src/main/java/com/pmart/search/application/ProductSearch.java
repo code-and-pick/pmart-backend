@@ -5,6 +5,8 @@ import com.pmart.search.domain.SearchRules;
 import com.pmart.search.domain.SearchRules.Sort;
 import com.pmart.search.infrastructure.CategoryTreeClient;
 import com.pmart.search.infrastructure.SearchIndex;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +18,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 
@@ -142,8 +145,25 @@ public class ProductSearch {
     this.semantic = semantic;
   }
 
+  /**
+   * 할인 색인을 못 읽어 정가로 보여 준 횟수(2026-11-30 결정 E4 — 동작은 두고 보이게: 검색 ES 권한을 잘못 주면 할인이 조용히 사라진다). 경보 규칙은
+   * 모니터링 설정에서 따로.
+   */
+  private final @Nullable Counter discountFallbacks;
+
   public ProductSearch(
-      SearchIndex index, CategoryTreeClient categories, Clock clock, SearchProperties props) {
+      SearchIndex index,
+      CategoryTreeClient categories,
+      Clock clock,
+      SearchProperties props,
+      ObjectProvider<MeterRegistry> meters) {
+    MeterRegistry m = meters.getIfAvailable();
+    this.discountFallbacks =
+        m == null
+            ? null
+            : Counter.builder("pmart.search.discount.fallback")
+                .description("할인 색인을 못 읽어 정가로 보여 준 상품 목록 응답 수")
+                .register(m);
     this.nutrition = props.nutrition() == null ? null : props.nutrition().thresholds();
     this.index = index;
     this.categories = categories;
@@ -366,6 +386,9 @@ public class ProductSearch {
       }
     } catch (RuntimeException ex) {
       log.warn("할인 색인을 못 읽음 — 정가로: {}", ex.toString());
+      if (discountFallbacks != null) {
+        discountFallbacks.increment();
+      }
       return hits;
     }
     long now = clock.millis();

@@ -260,4 +260,113 @@ class EmbeddingFlowIT {
         .isEqualTo(1);
     await(() -> reconciler.reconcile() == 0);
   }
+
+  Instant embeddedAt(String scope, String chunkId) {
+    return jdbc.queryForObject(
+            "SELECT embedded_at FROM chunk_vector WHERE access_scope = ? AND chunk_id = ?",
+            java.sql.Timestamp.class,
+            scope,
+            chunkId)
+        .toInstant();
+  }
+
+  @Test
+  void reconcileRestoresAPartlyLostDocumentAndLeavesHealthyOnesAlone() throws Exception {
+    // 지시서 v2 §4.1: 청크 하나만 빠지면 문서 판 해시는 그대로라 예전 맞춰 보기는 놓쳤다
+    String lossy = "operator/mfc/partial.md";
+    String healthy = "operator/mfc/healthy.md";
+    putChunk("rag-operator", "p0", lossy, "ph", 0, "ACTIVE");
+    putChunk("rag-operator", "p1", lossy, "ph", 1, "ACTIVE");
+    putChunk("rag-operator", "q0", healthy, "qh", 0, "ACTIVE");
+    notifyJob(lossy, List.of("rag-operator"));
+    notifyJob(healthy, List.of("rag-operator"));
+    await(() -> active("OPERATOR", lossy) == 2 && active("OPERATOR", healthy) == 1);
+    await(() -> reconciler.reconcile() == 0);
+    Instant healthyAt = embeddedAt("OPERATOR", "q0");
+
+    jdbc.update("DELETE FROM chunk_vector WHERE access_scope = 'OPERATOR' AND chunk_id = 'p1'");
+    assertThat(reconciler.reconcile()).isEqualTo(1);
+    await(() -> active("OPERATOR", lossy) == 2);
+    await(() -> reconciler.reconcile() == 0); // 다시 돌려도 같다(멱등)
+    assertThat(embeddedAt("OPERATOR", "q0")).isEqualTo(healthyAt); // 정상 문서는 건드리지 않음
+  }
+
+  @Test
+  void vectorsOfAnotherModelAreNotSearchedAndAreRedoneByReconcile() throws Exception {
+    String doc = "operator/mfc/model-switch.md";
+    putChunk("rag-operator", "m0", doc, "mh", 0, "ACTIVE");
+    notifyJob(doc, List.of("rag-operator"));
+    await(() -> active("OPERATOR", doc) == 1);
+    await(() -> reconciler.reconcile() == 0);
+
+    jdbc.update(
+        "UPDATE chunk_vector SET model = 'old-model' WHERE access_scope = 'OPERATOR' AND chunk_id = 'm0'");
+    var r =
+        RestClient.create()
+            .post()
+            .uri("http://localhost:" + port + "/api/v1/internal/vector-searches")
+            .contentType(MediaType.APPLICATION_JSON)
+            .header("Idempotency-Key", UUID.randomUUID().toString())
+            .header("X-Source-System", "rag-query-service")
+            .body(Map.of("scope", "rag-operator", "question", "질문", "size", 50))
+            .retrieve()
+            .body(String.class);
+    assertThat(r).doesNotContain("\"m0\""); // 질문(fake)과 다른 모델의 벡터는 비교하지 않는다
+
+    assertThat(reconciler.reconcile()).isEqualTo(1);
+    await(
+        () ->
+            "fake"
+                .equals(
+                    jdbc.queryForObject(
+                        "SELECT model FROM chunk_vector WHERE access_scope = 'OPERATOR' AND chunk_id = 'm0'",
+                        String.class)));
+  }
+
+  @Test
+  void reconcileReadsPastTheFirstThousandChunks() throws Exception {
+    // 예전에는 문서 집계를 한 번 질의로(상한 10,000) — 이제 chunkId 순으로 1,000 개씩 끝까지 넘긴다. 첫 쪽(1,000개, 문서 big)은
+    // pgvector 에 미리 맞춰 넣고, 둘째 쪽의 청크 하나(문서 tail)만 빠뜨린다 → 둘째 쪽까지 읽어야 tail 하나만 찾는다.
+    await(() -> reconciler.reconcile() == 0); // 다른 시험이 넣은 일이 먼저 끝나게
+    String big = "customer/faq/page-big.md";
+    String tail = "customer/faq/page-tail.md";
+    StringBuilder bulk = new StringBuilder();
+    List<Object[]> rows = new java.util.ArrayList<>();
+    String vec = "[" + "0.1,".repeat(1023) + "0.1]";
+    for (int i = 0; i <= 1000; i++) {
+      String id = String.format("pg%04d", i);
+      String doc = i < 1000 ? big : tail;
+      bulk.append("{\"index\":{\"_id\":\"").append(id).append("\"}}\n");
+      bulk.append("{\"chunkId\":\"")
+          .append(id)
+          .append("\",\"documentId\":\"")
+          .append(doc)
+          .append(
+              "\",\"contentSha256\":\"pgh\",\"commit\":\"c\",\"sectionPath\":\"FAQ\",\"ordinal\":")
+          .append(i)
+          .append(",\"content\":\"본문 ")
+          .append(id)
+          .append("\",\"status\":\"ACTIVE\"}\n");
+      if (i < 1000) {
+        rows.add(new Object[] {id, doc, i, vec});
+      }
+    }
+    RestClient.create()
+        .post()
+        .uri(esUrl() + "/rag-customer/_bulk?refresh=true")
+        .contentType(MediaType.parseMediaType("application/x-ndjson"))
+        .body(bulk.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))
+        .retrieve()
+        .toBodilessEntity();
+    jdbc.batchUpdate(
+        "INSERT INTO chunk_vector (access_scope, chunk_id, document_id, content_sha256, text_sha256,"
+            + " commit_sha, section_path, ordinal, content, model, model_version, embedding, is_active,"
+            + " embedded_at) VALUES ('CUSTOMER', ?, ?, 'pgh', 't', 'c', 'FAQ', ?, 'x', 'fake', '1',"
+            + " ?::vector, true, now())",
+        rows);
+    assertThat(reconciler.reconcile()).isEqualTo(1); // tail 하나만(big 1,000개는 맞다고 본다)
+    await(() -> active("CUSTOMER", tail) == 1);
+    assertThat(active("CUSTOMER", big)).isEqualTo(1000);
+    await(() -> reconciler.reconcile() == 0);
+  }
 }

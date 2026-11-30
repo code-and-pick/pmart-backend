@@ -34,7 +34,8 @@ public class VectorSearch {
     return new Result(
         embedding.name(),
         embedding.version(),
-        store.nearest(scope, v, Math.max(1, Math.min(size, 50))),
+        store.nearest(
+            scope, v, Math.max(1, Math.min(size, 50)), embedding.name(), embedding.version()),
         ms);
   }
 }

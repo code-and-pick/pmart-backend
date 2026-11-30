@@ -1,2 +1,3 @@
 com.pmart.common.web.CommonWebAutoConfiguration
 com.pmart.common.web.LoadBalancedRestClientAutoConfiguration
+com.pmart.common.web.ElasticsearchAccessAutoConfiguration

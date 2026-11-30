@@ -5,6 +5,7 @@ import com.pmart.chunking.domain.AccessScope;
 import com.pmart.chunking.domain.Chunk;
 import com.pmart.chunking.domain.DocumentType;
 import com.pmart.chunking.domain.IncomingDocument;
+import com.pmart.common.web.ElasticsearchAccess;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpClient;
@@ -16,6 +17,8 @@ import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -45,16 +48,35 @@ public class RagIndex {
   private final RestClient es;
   private final ObjectMapper mapper;
 
-  public RagIndex(ChunkingProperties props, ObjectMapper mapper) {
+  /**
+   * 없는 색인·별칭을 이 서비스가 만드는가 — 로컬·시험 true, LAN false(2026-11-30 결정 E1: 생성은 es-init-search 의 관리 계정, 상시
+   * 계정은 확인만). false 인데 없으면 분명한 오류.
+   */
+  private final boolean createIndex;
+
+  /** ES 인증·HTTPS 신뢰는 {@link ElasticsearchAccess}({@code pmart.elasticsearch.*}). */
+  public RagIndex(
+      ChunkingProperties props,
+      ObjectMapper mapper,
+      ElasticsearchAccess access,
+      @Nullable SslBundles bundles,
+      @Value("${pmart.chunking.create-index:true}") boolean createIndex) {
+    this.createIndex = createIndex;
     this.mapper = mapper;
     HttpClient http =
-        HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(props.timeout())
+        access
+            .applyTls(
+                HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(props.timeout()),
+                bundles)
             .build();
     JdkClientHttpRequestFactory rf = new JdkClientHttpRequestFactory(http);
     rf.setReadTimeout(props.timeout());
-    this.es = RestClient.builder().requestFactory(rf).baseUrl(props.elasticsearchUrl()).build();
+    this.es =
+        access
+            .applyAuth(RestClient.builder().requestFactory(rf).baseUrl(props.elasticsearchUrl()))
+            .build();
   }
 
   /** 별칭이 없으면 색인을 만들고 별칭(쓰기 색인)을 건다. 이미 있으면 그대로. */
@@ -64,6 +86,12 @@ public class RagIndex {
       return;
     }
     String index = alias + VERSION_SUFFIX;
+    if (!createIndex) {
+      throw new IllegalStateException(
+          "RAG 색인 별칭 "
+              + alias
+              + " 없음 — 이 환경은 es-init-search 가 만든다(pmart.chunking.create-index=false)");
+    }
     if (!exists("/" + index)) {
       try (InputStream in = new ClassPathResource(DEFINITION).getInputStream()) {
         es.put()

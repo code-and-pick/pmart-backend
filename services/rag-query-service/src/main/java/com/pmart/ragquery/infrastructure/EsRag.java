@@ -1,5 +1,6 @@
 package com.pmart.ragquery.infrastructure;
 
+import com.pmart.common.web.ElasticsearchAccess;
 import com.pmart.ragquery.application.RagQueryProperties;
 import com.pmart.ragquery.domain.SearchHit;
 import java.net.http.HttpClient;
@@ -7,6 +8,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -24,16 +27,27 @@ public class EsRag {
   private final RestClient es;
   private final ObjectMapper mapper;
 
-  public EsRag(RagQueryProperties props, ObjectMapper mapper) {
+  /** ES 인증·HTTPS 신뢰는 {@link ElasticsearchAccess}({@code pmart.elasticsearch.*}). */
+  public EsRag(
+      RagQueryProperties props,
+      ObjectMapper mapper,
+      ElasticsearchAccess access,
+      @Nullable SslBundles bundles) {
     this.mapper = mapper;
     HttpClient http =
-        HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(props.timeout())
+        access
+            .applyTls(
+                HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(props.timeout()),
+                bundles)
             .build();
     JdkClientHttpRequestFactory rf = new JdkClientHttpRequestFactory(http);
     rf.setReadTimeout(props.timeout());
-    this.es = RestClient.builder().requestFactory(rf).baseUrl(props.elasticsearchUrl()).build();
+    this.es =
+        access
+            .applyAuth(RestClient.builder().requestFactory(rf).baseUrl(props.elasticsearchUrl()))
+            .build();
   }
 
   /** BM25 상위 size(원래 점수 순, score = raw). */

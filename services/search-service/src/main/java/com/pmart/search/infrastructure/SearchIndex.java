@@ -1,6 +1,7 @@
 package com.pmart.search.infrastructure;
 
 import com.pmart.common.web.Downstream;
+import com.pmart.common.web.ElasticsearchAccess;
 import com.pmart.search.application.SearchProperties;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
@@ -10,9 +11,12 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -112,23 +116,39 @@ public class SearchIndex {
 
   private final Map<String, Object> locks = new java.util.concurrent.ConcurrentHashMap<>();
 
+  /**
+   * 없는 색인·별칭·동의어 집합을 이 서비스가 만드는가 — 로컬·시험은 true. LAN 은 false(2026-11-30 결정 E1: 생성은 관리 계정을 쓰는
+   * es-init-search 가 하고, 상시 서비스 계정은 관리 권한 없이 확인만 한다). false 인데 없으면 분명한 오류로 멈춘다.
+   */
+  private final boolean createIndices;
+
+  /** ES 인증·HTTPS 신뢰는 {@link ElasticsearchAccess}({@code pmart.elasticsearch.*}). */
   public SearchIndex(
       SearchProperties props,
       ObjectMapper mapper,
-      ObjectProvider<ObservationRegistry> observations) {
+      ObjectProvider<ObservationRegistry> observations,
+      ElasticsearchAccess access,
+      @Nullable SslBundles bundles,
+      @Value("${pmart.search.create-indices:true}") boolean createIndices) {
+    this.createIndices = createIndices;
     this.observations = observations.getIfAvailable(() -> ObservationRegistry.NOOP);
     HttpClient client =
-        HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(1))
+        access
+            .applyTls(
+                HttpClient.newBuilder()
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .connectTimeout(Duration.ofSeconds(1)),
+                bundles)
             .build();
     JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
     factory.setReadTimeout(Duration.ofSeconds(5));
     this.http =
-        RestClient.builder()
-            .baseUrl(props.elasticsearchUrl())
-            .requestFactory(factory)
-            .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+        access
+            .applyAuth(
+                RestClient.builder()
+                    .baseUrl(props.elasticsearchUrl())
+                    .requestFactory(factory)
+                    .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE))
             .build();
     this.mapper = mapper;
   }
@@ -152,6 +172,25 @@ public class SearchIndex {
                 }
               }
             });
+  }
+
+  /**
+   * 확인 요청의 4xx 중 401·403 은 "있음"이 아니라 오류다 — 인증·권한이 틀렸는데 준비 끝으로 표시하지 않는다(2026-11-30, 검색 ES 인증 준비).
+   */
+  static void requireAccess(int status, String what) {
+    if (status == 401 || status == 403) {
+      throw new IllegalStateException(
+          "Elasticsearch " + what + " 확인 거절(" + status + ") — 계정·권한 확인");
+    }
+  }
+
+  private void requireCreate(String what) {
+    if (!createIndices) {
+      throw new IllegalStateException(
+          "Elasticsearch "
+              + what
+              + " 없음 — 이 환경은 es-init-search 가 만든다(pmart.search.create-indices=false)");
+    }
   }
 
   /** 모든 색인·별칭(시험·로컬에서 Logstash 를 띄우기 전에). */
@@ -192,7 +231,9 @@ public class SearchIndex {
                       .toBodilessEntity()
                       .getStatusCode()
                       .value());
+      requireAccess(status, "색인 " + index);
       if (status == 404) {
+        requireCreate("색인 " + index);
         String body = definition(index);
         try {
           run(
@@ -226,7 +267,9 @@ public class SearchIndex {
                     .toBodilessEntity()
                     .getStatusCode()
                     .value());
+    requireAccess(status, "별칭 " + alias);
     if (status == 404) {
+      requireCreate("별칭 " + alias);
       String body =
           "{\"actions\":[{\"add\":{\"index\":\"" + index + "\",\"alias\":\"" + alias + "\"}}]}";
       try {
@@ -390,7 +433,9 @@ public class SearchIndex {
                     .toBodilessEntity()
                     .getStatusCode()
                     .value());
+    requireAccess(status, "동의어 집합 " + SYNONYM_SET);
     if (status == 404) {
+      requireCreate("동의어 집합 " + SYNONYM_SET);
       putSynonymRules(java.util.List.of());
       log.info("Elasticsearch 동의어 집합 {} 생성(빈 집합)", SYNONYM_SET);
     }

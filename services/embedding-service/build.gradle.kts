@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.spring.ai.ollama) // Ollama qwen3-embedding(자동 설정 starter 없이 — EmbeddingConfig)
 
     "integrationTestImplementation"(libs.spring.boot.starter.jdbc)
+    "integrationTestImplementation"(project(":libraries:common-web")) // ElasticsearchAccess — 보안 켠 ES 시험(SecuredElasticsearchIT)
     "integrationTestImplementation"(platform(libs.spring.ai.bom))
     "integrationTestImplementation"(libs.spring.ai.model)
 }

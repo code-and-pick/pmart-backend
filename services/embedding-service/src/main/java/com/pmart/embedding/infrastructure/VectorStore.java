@@ -1,14 +1,17 @@
 package com.pmart.embedding.infrastructure;
 
+import com.pmart.embedding.domain.DocumentState;
 import com.pmart.embedding.domain.EsChunk;
 import com.pmart.embedding.domain.Scope;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -117,29 +120,55 @@ public class VectorStore {
   /** 벡터 검색 결과 한 줄. */
   public record VectorHit(String chunkId, String documentId, String sectionPath, double cosine) {}
 
-  /** 범위의 ACTIVE 청크 중 질문 벡터와 코사인이 가까운 순(HNSW). */
-  public java.util.List<VectorHit> nearest(Scope scope, float[] query, int size) {
+  /**
+   * 범위의 ACTIVE 청크 중 질문 벡터와 코사인이 가까운 순(HNSW). <b>질문과 같은 모델·판의 벡터만</b> — 모델을 바꾸는 동안 옛 판 벡터와 섞어 비교하지
+   * 않는다(지시서 v2 §4.1).
+   */
+  public java.util.List<VectorHit> nearest(
+      Scope scope, float[] query, int size, String model, String version) {
     String q = literal(query);
     return jdbc.query(
         "SELECT chunk_id, document_id, section_path, 1 - (embedding <=> ?::vector) FROM chunk_vector"
-            + " WHERE access_scope = ? AND is_active ORDER BY embedding <=> ?::vector LIMIT ?",
+            + " WHERE access_scope = ? AND is_active AND model = ? AND model_version = ?"
+            + " ORDER BY embedding <=> ?::vector LIMIT ?",
         (rs, i) ->
             new VectorHit(rs.getString(1), rs.getString(2), rs.getString(3), rs.getDouble(4)),
         q,
         scope.name(),
+        model,
+        version,
         q,
         size);
   }
 
-  /** 범위의 ACTIVE 문서 → 문서 판 해시(맞춰 보기용). */
-  public Map<String, String> activeDocuments(Scope scope) {
-    Map<String, String> out = new HashMap<>();
+  /**
+   * 범위의 ACTIVE 문서 → 판 해시·ACTIVE chunkId 집합·지금 모델이 아닌 벡터가 섞였는지(맞춰 보기용). 문서 판 해시 하나만 보면 청크 일부가 빠져도 같아
+   * 보여서 청크 집합까지 돌려준다.
+   */
+  public Map<String, DocumentState> activeDocuments(Scope scope, String model, String version) {
+    Map<String, Set<String>> hashes = new HashMap<>();
+    Map<String, Set<String>> chunks = new HashMap<>();
+    Set<String> stale = new HashSet<>();
     jdbc.query(
-        "SELECT document_id, min(content_sha256) FROM chunk_vector WHERE access_scope = ? AND is_active GROUP BY document_id",
+        "SELECT document_id, chunk_id, content_sha256, (model = ? AND model_version = ?)"
+            + " FROM chunk_vector WHERE access_scope = ? AND is_active",
         rs -> {
-          out.put(rs.getString(1), rs.getString(2));
+          String doc = rs.getString(1);
+          chunks.computeIfAbsent(doc, k -> new HashSet<>()).add(rs.getString(2));
+          hashes.computeIfAbsent(doc, k -> new HashSet<>()).add(rs.getString(3));
+          if (!rs.getBoolean(4)) {
+            stale.add(doc);
+          }
         },
+        model,
+        version,
         scope.name());
+    Map<String, DocumentState> out = new HashMap<>();
+    for (var e : chunks.entrySet()) {
+      out.put(
+          e.getKey(),
+          new DocumentState(hashes.get(e.getKey()), e.getValue(), stale.contains(e.getKey())));
+    }
     return out;
   }
 

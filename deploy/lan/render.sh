@@ -1210,6 +1210,11 @@ EOF
     fi
     if [[ "$allc" == *" es-init-search "* ]]; then
       mkdir -p "$dir/elastic/indices" && cp "$SEARCH_SVC"/src/main/resources/elasticsearch/*.json "$dir/elastic/indices/"
+      # RAG 청크 색인(chunking-service 정의) — 범위마다 같은 정의, 파일 이름 = 색인 이름(별칭은 -vN 을 뗀 것). 2026-11-30 결정 E1:
+      # LAN 에서는 서비스가 색인을 만들지 않고(pmart.chunking.create-index=false) 이 init 이 만든다. 이미 있으면 그대로.
+      rag_def="services/chunking-service/src/main/resources/elasticsearch/rag-chunks-v2.json"
+      [ -f "$rag_def" ] || { echo "RAG 색인 정의 없음: $rag_def" >&2; exit 1; }
+      cp "$rag_def" "$dir/elastic/indices/rag-operator-v2.json" && cp "$rag_def" "$dir/elastic/indices/rag-customer-v2.json"
     fi
     [[ "$allc" == *" log-janitor "* ]] && tr -d '\r' < "$ELASTIC/log-janitor.sh" > "$dir/elastic/log-janitor.sh"
   fi
