@@ -295,6 +295,10 @@ spring:
               uri: ${pmart.gateway.upstream.rag-query-service}
               predicates:
                 - Path=/api/v1/rag-faqs,/api/v1/rag-faqs/**,/api/v1/rag-faq-feedback,/api/v1/rag-recent-orders
+            - id: rag-query-history # 2026-12-01 BR-115 ①②: 채팅 이력·질문 기록·답변 다시 보기(직원·회원 고객, 본인 것만 — 서비스가 토큰 주체로)
+              uri: ${pmart.gateway.upstream.rag-query-service}
+              predicates:
+                - Path=/api/v1/rag-chat-sessions,/api/v1/rag-chat-sessions/**,/api/v1/rag-question-history,/api/v1/rag-answers/**
             - id: ai-assistant-service # 1차 RAG 앞당김(ADR-0036). 운영자만 — 서비스가 typ=OPERATOR 검사
               uri: ${pmart.gateway.upstream.ai-assistant-service}
               predicates:

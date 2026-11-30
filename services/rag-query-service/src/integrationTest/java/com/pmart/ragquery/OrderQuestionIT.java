@@ -485,4 +485,139 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
                 .value())
         .isEqualTo(403);
   }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  com.pmart.ragquery.application.ChatHistory chatHistory;
+
+  JsonNode askIn(String token, String q, String sessionId, List<String> previous) {
+    Map<String, Object> body = new java.util.HashMap<>();
+    body.put("question", q);
+    body.put("sessionId", sessionId);
+    body.put("previousQuestions", previous);
+    return RestClient.create()
+        .post()
+        .uri("http://localhost:" + port + "/api/v1/rag-searches")
+        .contentType(MediaType.APPLICATION_JSON)
+        .header("Idempotency-Key", UUID.randomUUID().toString())
+        .header("X-Source-System", "it")
+        .header("Authorization", "Bearer " + token)
+        .body(body)
+        .exchange(
+            (req, res) -> {
+              assertThat(res.getStatusCode().value()).isEqualTo(200);
+              return json.readTree(
+                  new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8));
+            });
+  }
+
+  /**
+   * BR-115 ①② 채팅 이력 — 답마다 기록·대화 이어 묻기·목록·다시 보기·질문 기록, 질문 원문 없음, 주문 답은 ID 만, 남의 것 404, 지우기, 보존 기간
+   * 정리.
+   */
+  @Test
+  void chatHistoryRecordsOwnAnswersWithoutQuestionText() {
+    RestClient api =
+        RestClient.builder()
+            .baseUrl("http://localhost:" + port + "/api/v1")
+            .defaultStatusHandler(org.springframework.http.HttpStatusCode::isError, (q, r) -> {})
+            .build();
+    String a = TestJwt.customer("CUS-A");
+    java.util.function.BiFunction<String, String, org.springframework.http.ResponseEntity<String>>
+        get =
+            (path, token) ->
+                api.get()
+                    .uri(path)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .toEntity(String.class);
+
+    JsonNode first = ask(a, "주문 취소는 어떻게 하나요?");
+    String sid = first.path("sessionId").asString();
+    String firstId = first.path("answerId").asString();
+    assertThat(sid).startsWith("chs-");
+    assertThat(firstId).startsWith("ans-");
+    JsonNode second = askIn(a, "어제 시킨 라면 언제 와요?", sid, List.of("주문 취소는 어떻게 하나요?"));
+    assertThat(second.path("sessionId").asString()).isEqualTo(sid);
+    assertThat(second.path("exit").asString()).isEqualTo("ORDER");
+
+    // 질문 원문은 어디에도 없다
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM rag_answer WHERE citations::text LIKE '%어떻게 하나요%'"
+                    + " OR coalesce(answer,'') LIKE '%어떻게 하나요%'",
+                Integer.class))
+        .isZero();
+
+    JsonNode sessions = json.readTree(get.apply("/rag-chat-sessions", a).getBody()).path("items");
+    assertThat(sessions.get(0).path("sessionId").asString()).isEqualTo(sid);
+    assertThat(sessions.get(0).path("questionCount").asInt()).isEqualTo(2);
+
+    JsonNode session = json.readTree(get.apply("/rag-chat-sessions/" + sid, a).getBody());
+    assertThat(session.path("messages").size()).isEqualTo(2);
+    JsonNode orderMsg = session.path("messages").get(1);
+    assertThat(orderMsg.path("exit").asString()).isEqualTo("ORDER");
+    assertThat(orderMsg.path("orderIds").get(0).asString()).isEqualTo("ORD-A");
+    assertThat(orderMsg.toString()).doesNotContain("IN_DELIVERY").doesNotContain("arrival");
+
+    JsonNode replay = json.readTree(get.apply("/rag-answers/" + firstId, a).getBody());
+    assertThat(replay.path("citations").size()).isEqualTo(first.path("evidence").size());
+    assertThat(replay.path("exit").asString()).isEqualTo(first.path("exit").asString());
+    assertThat(replay.path("answer").isNull()).isTrue(); // 고객은 근거 카드만
+
+    JsonNode hist =
+        json.readTree(get.apply("/rag-question-history?size=5", a).getBody()).path("items");
+    assertThat(hist.size()).isGreaterThanOrEqualTo(2);
+    assertThat(hist.get(0).path("askedAt").asString()).isNotBlank();
+
+    // 남의 것: 다시 보기·대화·이어 묻기 404
+    String b = TestJwt.customer("CUS-B");
+    assertThat(get.apply("/rag-answers/" + firstId, b).getStatusCode().value()).isEqualTo(404);
+    assertThat(get.apply("/rag-chat-sessions/" + sid, b).getStatusCode().value()).isEqualTo(404);
+    Map<String, Object> steal = new java.util.HashMap<>();
+    steal.put("question", "주문 취소는 어떻게 하나요?");
+    steal.put("sessionId", sid);
+    assertThat(
+            api.post()
+                .uri("/rag-searches")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + b)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("X-Source-System", "it")
+                .body(steal)
+                .retrieve()
+                .toEntity(String.class)
+                .getStatusCode()
+                .value())
+        .isEqualTo(404);
+
+    // 보존 기간: 마지막 질문을 15일 전으로 돌리면 정리 작업이 대화째 지운다
+    JsonNode other = ask(a, "주문 취소는 어떻게 하나요?");
+    jdbc.update(
+        "UPDATE rag_chat_session SET last_asked_at = now() - interval '15 days' WHERE session_id = ?",
+        other.path("sessionId").asString());
+    chatHistory.purge();
+    assertThat(
+            get.apply("/rag-answers/" + other.path("answerId").asString(), a)
+                .getStatusCode()
+                .value())
+        .isEqualTo(404);
+    assertThat(get.apply("/rag-chat-sessions/" + sid, a).getStatusCode().value()).isEqualTo(200);
+
+    // 지우기
+    assertThat(
+            api.delete()
+                .uri("/rag-chat-sessions/" + sid)
+                .header("Authorization", "Bearer " + a)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("X-Source-System", "it")
+                .retrieve()
+                .toEntity(String.class)
+                .getStatusCode()
+                .value())
+        .isEqualTo(204);
+    assertThat(get.apply("/rag-answers/" + firstId, a).getStatusCode().value()).isEqualTo(404);
+  }
 }

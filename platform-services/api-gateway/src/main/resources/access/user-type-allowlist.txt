@@ -13,6 +13,7 @@ DELETE /api/v1/me/recent-searches/{keyword} CUSTOMER
 DELETE /api/v1/me/wishlist-items/{productId} CUSTOMER
 DELETE /api/v1/mfcs/{mfcId}/replenishment-policies OPERATOR
 DELETE /api/v1/operation-restrictions/{restrictionId} OPERATOR
+DELETE /api/v1/rag-chat-sessions/{sessionId} CUSTOMER,OPERATOR
 DELETE /api/v1/reviews/{reviewId} CUSTOMER
 DELETE /api/v1/reviews/{reviewId}/helpful CUSTOMER
 GET /api/v1/actuator/health PUBLIC
@@ -355,9 +356,13 @@ GET /api/v1/quality-decisions/{qualityDecisionId} OPERATOR
 GET /api/v1/quality-evidence-photos/{evidenceRef} OPERATOR
 GET /api/v1/quality-incidents OPERATOR
 GET /api/v1/quality-incidents/{incidentId} OPERATOR
+GET /api/v1/rag-answers/{answerId} CUSTOMER,OPERATOR
+GET /api/v1/rag-chat-sessions CUSTOMER,OPERATOR
+GET /api/v1/rag-chat-sessions/{sessionId} CUSTOMER,OPERATOR
 GET /api/v1/rag-faq-feedback OPERATOR
 GET /api/v1/rag-faqs CUSTOMER
 GET /api/v1/rag-faqs/{faqId} CUSTOMER
+GET /api/v1/rag-question-history CUSTOMER,OPERATOR
 GET /api/v1/rag-recent-orders CUSTOMER
 GET /api/v1/recommendations OPERATOR
 GET /api/v1/redelivery-payments CUSTOMER

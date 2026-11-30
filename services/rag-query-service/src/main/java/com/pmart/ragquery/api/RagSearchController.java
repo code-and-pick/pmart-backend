@@ -3,6 +3,7 @@ package com.pmart.ragquery.api;
 import com.pmart.common.security.PmartPrincipal;
 import com.pmart.common.web.ErrorCode;
 import com.pmart.common.web.PmartException;
+import com.pmart.ragquery.application.ChatHistory;
 import com.pmart.ragquery.application.RagSearch;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -10,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 질문 하나를 ES-First 로 검색(ADR-0099).
@@ -26,17 +30,24 @@ public class RagSearchController {
   /** 요청: 범위 OPERATOR·CUSTOMER, 질문. */
   public record SearchRequest(@Nullable String scope, @Nullable String question) {}
 
-  /** 화면용 요청: 질문만. */
-  public record UserSearchRequest(@Nullable String question) {}
+  /** 화면용 요청: 질문, (0.9.0) 이어 묻을 대화·앞 질문(앱이 보낸다 — 저장하지 않는다). */
+  public record UserSearchRequest(
+      @Nullable String question,
+      @Nullable String sessionId,
+      @Nullable List<String> previousQuestions) {}
 
   private final RagSearch search;
+  private final ChatHistory history;
+  private final ObjectMapper json;
 
-  public RagSearchController(RagSearch search) {
+  public RagSearchController(RagSearch search, ChatHistory history, ObjectMapper json) {
     this.search = search;
+    this.history = history;
+    this.json = json;
   }
 
   @PostMapping("/api/v1/rag-searches")
-  public RagSearch.Result searchForUser(@RequestBody UserSearchRequest req) {
+  public JsonNode searchForUser(@RequestBody UserSearchRequest req) {
     String scope = scopeOf(PmartPrincipal.current().orElse(null));
     String question = req.question() == null ? "" : req.question().strip();
     if (question.isEmpty() || question.length() > 500) {
@@ -47,11 +58,35 @@ public class RagSearchController {
           false,
           List.of());
     }
+    List<String> previous = req.previousQuestions() == null ? List.of() : req.previousQuestions();
+    String sessionId =
+        req.sessionId() == null || req.sessionId().isBlank() ? null : req.sessionId().strip();
+    if (previous.size() > 3
+        || previous.stream().anyMatch(q -> q == null || q.length() > 500)
+        || (sessionId != null && sessionId.length() > 40)) {
+      throw new PmartException(
+          ErrorCode.VALIDATION_FAILED.name(),
+          HttpStatus.BAD_REQUEST,
+          "previousQuestions(3개 이하, 각 500자 이하)·sessionId(40자 이하)를 확인하세요.",
+          false,
+          List.of());
+    }
     PmartPrincipal p = PmartPrincipal.current().orElseThrow();
+    if (sessionId != null && !history.owns(sessionId, p.subject())) {
+      throw PmartException.notFound("CHAT_SESSION_NOT_FOUND", "대화가 없거나 지워졌습니다.");
+    }
+    boolean customer = "CUSTOMER".equals(scope);
     // 주문 질문의 범위도 토큰 주체로만(ADR-0103 E-1) — 요청 본문에는 범위 칸이 없다
-    return search.searchFor(
-        new RagSearch.Asker("CUSTOMER".equals(scope), p.subject(), p.roles(), p.centerScope()),
-        question);
+    RagSearch.Result r =
+        search.searchFor(
+            new RagSearch.Asker(customer, p.subject(), p.roles(), p.centerScope()),
+            question,
+            ChatHistory.followUpQuery(question, previous));
+    ChatHistory.Recorded rec = history.record(p.subject(), customer, sessionId, r);
+    ObjectNode out = (ObjectNode) json.valueToTree(r);
+    out.put("answerId", rec.answerId());
+    out.put("sessionId", rec.sessionId());
+    return out;
   }
 
   /** 토큰 주체 → 검색 범위. 직원 문서는 직원 토큰으로만. */

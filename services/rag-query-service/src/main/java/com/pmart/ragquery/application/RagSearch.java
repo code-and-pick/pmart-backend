@@ -145,18 +145,23 @@ public class RagSearch {
    * {@link OrderScope}(토큰만). 번호 없이 물었는데 주문이 없으면 문서 검색으로 넘어간다(주문 결과 NO_MATCH 를 함께).
    */
   public Result searchFor(Asker who, String question) {
+    return searchFor(who, question, question);
+  }
+
+  /** 이어 묻기(BR-115 ①, 2026-12-01): 주문 질문 판별·주문 검색은 지금 질문(question)으로, 문서 검색은 앞 질문을 붙인 docQuery 로. */
+  public Result searchFor(Asker who, String question, String docQuery) {
     String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
     if (!props.ordersEnabled() || orders == null) {
-      return search(scope, question);
+      return search(scope, docQuery);
     }
     OrderQuestion.Route route = OrderQuestion.route(question, who.customer());
     if (!route.order()) {
-      return search(scope, question);
+      return search(scope, docQuery);
     }
     var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
     if (filter.isEmpty()) {
       log.info("RAG 주문 질문 범위 없음 → 문서 scope={}", scope);
-      return search(scope, question);
+      return search(scope, docQuery);
     }
     long t0 = System.nanoTime();
     Map<String, Long> ms = new LinkedHashMap<>();
@@ -202,7 +207,7 @@ public class RagSearch {
         return new Result(
             Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.NO_MATCH, none);
       }
-      return search(scope, question).withOrders(none);
+      return search(scope, docQuery).withOrders(none);
     }
     List<OrderAnswer.Item> items =
         hits.stream()

@@ -5,6 +5,8 @@ server:
   port: 8517
 pmart:
   rag-query:
+    history: # 2026-12-01 BR-115 ①② 채팅 이력·답변 다시 보기 — 사용자 결정("응 그렇게해줘"): 마지막 질문에서 14일, 질문 원문 저장 안 함
+      retention: P14D
     elasticsearch-url: http://localhost:9200
     embedding-url: http://localhost:8516
     policy-boost: 1.5 # 운영자 검색 POLICY 문서 점수 곱(정렬에만)
