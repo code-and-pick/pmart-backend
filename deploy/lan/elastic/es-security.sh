@@ -59,7 +59,8 @@ role pmart_logstash_search '{"cluster":["monitor"],"indices":[
   {"names":["products*","sku-prices*","sku-discounts*","sku-handlings*"],"privileges":["write","view_index_metadata"]}]}'
 role pmart_chunking '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","write","view_index_metadata"]}]}'
 role pmart_rag_read '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata"]}]}'
-role pmart_rag_query '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata","indices:admin/analyze"]}]}'
+# 2026-11-30 E-1(사용자 "기존 계정에 읽기만 추가"): 주문 질문 — order-search* 읽기. 범위 필터는 rag-query 코드가 토큰 주체로 강제
+role pmart_rag_query '{"indices":[{"names":["rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata","indices:admin/analyze"]},{"names":["order-search*"],"privileges":["read"]}]}'
 role pmart_es_monitor '{"cluster":["monitor"],"indices":[{"names":["*"],"privileges":["monitor"]}]}'
 role pmart_es_init '{"cluster":["manage_search_synonyms"],"indices":[
   {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*","order-search*"],"privileges":["create_index","manage","view_index_metadata"]}]}'

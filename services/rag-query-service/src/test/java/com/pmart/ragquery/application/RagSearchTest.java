@@ -35,7 +35,7 @@ class RagSearchTest {
   void policyBoostReordersOnlyOperatorAndKeepsRaw() {
     var props =
         new RagQueryProperties(
-            null, null, 1.5, 0, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null);
+            null, null, 1.5, 0, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null, null);
     var s = new RagSearch(null, null, props, null);
     var raw = List.of(h("app", "APP_GUIDE", 20), h("pol", "POLICY", 15));
     assertThat(s.boost(raw, "OPERATOR"))
@@ -52,7 +52,7 @@ class RagSearchTest {
     // 검색 ES 에 인증을 켠 뒤 권한·비밀번호가 틀리면 401/403 — "관련 문서를 찾지 못했습니다"(NO_ANSWER)로 바꾸지 않는다
     var props =
         new RagQueryProperties(
-            null, null, 1.5, 20, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null);
+            null, null, 1.5, 20, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null, null);
     for (HttpStatus status : List.of(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN)) {
       EsRag es = mock(EsRag.class);
       when(es.bm25(anyString(), anyString(), anyInt()))
@@ -61,5 +61,51 @@ class RagSearchTest {
       assertThatThrownBy(() -> s.search("OPERATOR", "질문"))
           .isInstanceOf(HttpClientErrorException.class);
     }
+  }
+
+  @Test
+  void orderIndexFailureIsUnavailableNotNoMatch() {
+    // 주문 검색 색인 장애 — "주문 없음"(NO_MATCH)으로 바꾸지 않는다(단계 C 설계 §7)
+    var props =
+        new RagQueryProperties(
+            null,
+            null,
+            1.5,
+            20,
+            0.7,
+            0.1,
+            3,
+            0.58,
+            60,
+            Duration.ofSeconds(1),
+            null,
+            new RagQueryProperties.Orders(true, null, 0));
+    var orders = mock(com.pmart.ragquery.infrastructure.EsOrders.class);
+    when(orders.search(
+            anyString(),
+            org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.any(),
+            anyString(),
+            anyInt()))
+        .thenThrow(HttpClientErrorException.create(HttpStatus.FORBIDDEN, "x", null, null, null));
+    var s = new RagSearch(mock(EsRag.class), mock(VectorClient.class), props, null, orders);
+    var r = s.searchFor(new RagSearch.Asker(true, "CUS-1", List.of(), List.of()), "내 주문 언제 와요?");
+    assertThat(r.exit()).isEqualTo(RagSearch.Exit.ORDER);
+    assertThat(r.orders().status()).isEqualTo(RagSearch.OrderStatus.UNAVAILABLE);
+    assertThat(r.answer()).isEqualTo(com.pmart.ragquery.domain.OrderAnswer.UNAVAILABLE);
+    // 꺼져 있으면 주문을 찾지 않는다
+    var off =
+        new RagQueryProperties(
+            null, null, 1.5, 20, 0.7, 0.1, 3, 0.58, 60, Duration.ofSeconds(1), null, null);
+    EsRag es = mock(EsRag.class);
+    when(es.bm25(anyString(), anyString(), anyInt())).thenReturn(List.of());
+    VectorClient v = mock(VectorClient.class);
+    when(v.search(anyString(), anyString(), anyInt()))
+        .thenReturn(new VectorClient.Result(List.of(), 1));
+    var r2 =
+        new RagSearch(es, v, off, null, orders)
+            .searchFor(new RagSearch.Asker(true, "CUS-1", List.of(), List.of()), "내 주문 언제 와요?");
+    assertThat(r2.exit()).isNotEqualTo(RagSearch.Exit.ORDER);
+    assertThat(r2.orders()).isNull();
   }
 }

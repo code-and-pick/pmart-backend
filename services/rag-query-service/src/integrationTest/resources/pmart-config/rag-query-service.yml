@@ -18,6 +18,10 @@ pmart:
     no-answer-cosine: 0.58 # 넘긴 질문: 벡터 1위 코사인이 이보다 낮으면 답변 불가
     rrf-k: 60
     timeout: 30s
+    orders: # 주문 질문(2026-11-30 ADR-0103 E-1) — 켜면 화면용 질문이 주문 질문이면 주문 검색 색인(order-search)에서 정해진 문장으로 답한다. 범위는 토큰으로만
+      enabled: false
+      alias: order-search
+      size: 3 # 고객이 번호 없이 물을 때 보여 줄 최근 주문 수
     generation: # ③ 답 생성(2026-11-29) — 벡터까지 간 질문만. 옛 RAG 생성 설정과 같은 값
       enabled: false
       ollama-base-url: http://localhost:11434

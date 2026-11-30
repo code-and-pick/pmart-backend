@@ -1,8 +1,12 @@
 package com.pmart.ragquery.application;
 
+import com.pmart.ragquery.domain.OrderAnswer;
+import com.pmart.ragquery.domain.OrderQuestion;
+import com.pmart.ragquery.domain.OrderScope;
 import com.pmart.ragquery.domain.SearchConfidenceEvaluator;
 import com.pmart.ragquery.domain.SearchConfidenceEvaluator.Decision;
 import com.pmart.ragquery.domain.SearchHit;
+import com.pmart.ragquery.infrastructure.EsOrders;
 import com.pmart.ragquery.infrastructure.EsRag;
 import com.pmart.ragquery.infrastructure.OllamaAnswer;
 import com.pmart.ragquery.infrastructure.VectorClient;
@@ -15,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 질문 검색 흐름(ADR-0099, ES-First 계획 §2-1):
@@ -38,8 +43,37 @@ public class RagSearch {
   public enum Exit {
     ES,
     HYBRID,
-    NO_ANSWER
+    NO_ANSWER,
+    /** 주문 질문을 주문 검색 색인에서 끝냈다(ADR-0103 E-1). */
+    ORDER
   }
+
+  /** 묻는 사람(토큰 주체에서만 — 요청 본문의 범위는 받지 않는다). */
+  public record Asker(boolean customer, String subject, List<String> roles, List<String> centers) {}
+
+  /** 주문 질문 결과(단계 C 설계 §7 — UNAVAILABLE 은 0건으로 바꾸지 않는다). */
+  public enum OrderStatus {
+    READY,
+    NO_MATCH,
+    UNAVAILABLE
+  }
+
+  /** 화면에 보이는 주문 한 줄(민감정보 없음 — 색인에도 없다). */
+  public record OrderCard(
+      String orderId,
+      @Nullable String orderNumber,
+      String status,
+      String statusLabel,
+      @Nullable String productSummary,
+      @Nullable String arrivalStart,
+      @Nullable String arrivalEnd,
+      @Nullable Long totalAmount,
+      @Nullable String confirmedAt) {}
+
+  /**
+   * @param asOf 색인 반영 시각(찾은 문서 중 가장 늦은 indexedAt)
+   */
+  public record Orders(OrderStatus status, List<OrderCard> items, @Nullable String asOf) {}
 
   /** 결과. */
   public record Result(
@@ -49,16 +83,46 @@ public class RagSearch {
       @Nullable Double vectorTop1Cosine,
       int embeddingCalls,
       Map<String, Long> millis,
-      @Nullable String answer) {}
+      @Nullable String answer,
+      @Nullable Orders orders) {
+
+    public Result(
+        Exit exit,
+        List<SearchHit> evidence,
+        Decision decision,
+        @Nullable Double vectorTop1Cosine,
+        int embeddingCalls,
+        Map<String, Long> millis,
+        @Nullable String answer) {
+      this(exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, null);
+    }
+
+    Result withOrders(@Nullable Orders o) {
+      return new Result(
+          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, o);
+    }
+  }
 
   private final EsRag es;
   private final VectorClient vectors;
   private final RagQueryProperties props;
   private final SearchConfidenceEvaluator evaluator;
   private final OllamaAnswer generator;
+  private final @Nullable EsOrders orders;
 
   public RagSearch(
       EsRag es, VectorClient vectors, RagQueryProperties props, OllamaAnswer generator) {
+    this(es, vectors, props, generator, null);
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public RagSearch(
+      EsRag es,
+      VectorClient vectors,
+      RagQueryProperties props,
+      OllamaAnswer generator,
+      @Nullable EsOrders orders) {
+    this.orders = orders;
     this.es = es;
     this.vectors = vectors;
     this.props = props;
@@ -70,6 +134,122 @@ public class RagSearch {
   private List<SearchHit> withContents(String alias, List<SearchHit> cards) {
     Map<String, String> text = es.contents(alias, cards.stream().map(SearchHit::chunkId).toList());
     return cards.stream().map(h -> h.withContent(text.get(h.chunkId()))).toList();
+  }
+
+  /** 주문으로 끝낸 응답의 판정 칸(문서 판정이 아님). */
+  static final Decision NO_DECISION =
+      new Decision(false, "ORDER", new SearchConfidenceEvaluator.Features(0, 0, 0, 0, 0, 0, 0));
+
+  /**
+   * 화면용(토큰 주체) — 주문 질문이면 주문 검색 색인 먼저(ADR-0103 E-1), 아니면 문서 검색. 주문 질문 규칙은 {@link OrderQuestion}, 범위는
+   * {@link OrderScope}(토큰만). 번호 없이 물었는데 주문이 없으면 문서 검색으로 넘어간다(주문 결과 NO_MATCH 를 함께).
+   */
+  public Result searchFor(Asker who, String question) {
+    String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
+    if (!props.ordersEnabled() || orders == null) {
+      return search(scope, question);
+    }
+    OrderQuestion.Route route = OrderQuestion.route(question, who.customer());
+    if (!route.order()) {
+      return search(scope, question);
+    }
+    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
+    if (filter.isEmpty()) {
+      log.info("RAG 주문 질문 범위 없음 → 문서 scope={}", scope);
+      return search(scope, question);
+    }
+    long t0 = System.nanoTime();
+    Map<String, Long> ms = new LinkedHashMap<>();
+    List<JsonNode> hits;
+    try {
+      hits =
+          orders.search(
+              props.orders().alias(),
+              filter.get(),
+              route.orderNumber(),
+              question,
+              route.orderNumber() == null ? props.orders().size() : 1);
+    } catch (RuntimeException e) {
+      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+      log.warn("RAG 주문 검색 실패 scope={} — {}", scope, e.getClass().getSimpleName());
+      return new Result(
+          Exit.ORDER,
+          List.of(),
+          NO_DECISION,
+          null,
+          0,
+          ms,
+          OrderAnswer.UNAVAILABLE,
+          new Orders(OrderStatus.UNAVAILABLE, List.of(), null));
+    }
+    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
+    String asOf =
+        hits.stream()
+            .map(h -> h.path("indexedAt").asString(null))
+            .filter(java.util.Objects::nonNull)
+            .max(String::compareTo)
+            .orElse(null);
+    log.info(
+        "RAG 검색 끝=ORDER scope={} 번호={} 건수={} ms={}",
+        scope,
+        route.orderNumber() != null,
+        cards.size(),
+        ms);
+    if (cards.isEmpty()) {
+      Orders none = new Orders(OrderStatus.NO_MATCH, List.of(), null);
+      if (route.orderNumber() != null) {
+        return new Result(
+            Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.NO_MATCH, none);
+      }
+      return search(scope, question).withOrders(none);
+    }
+    List<OrderAnswer.Item> items =
+        hits.stream()
+            .map(
+                h ->
+                    new OrderAnswer.Item(
+                        h.path("orderNumber").asString(null),
+                        h.path("status").asString(""),
+                        h.path("lines").path(0).path("productName").asString(null),
+                        h.path("lines").size(),
+                        instant(h.path("arrivalWindow").path("start").asString(null)),
+                        instant(h.path("arrivalWindow").path("end").asString(null))))
+            .toList();
+    return new Result(
+        Exit.ORDER,
+        List.of(),
+        NO_DECISION,
+        null,
+        0,
+        ms,
+        OrderAnswer.answer(items),
+        new Orders(OrderStatus.READY, cards, asOf));
+  }
+
+  private static OrderCard card(JsonNode h) {
+    JsonNode lines = h.path("lines");
+    String first = lines.path(0).path("productName").asString(null);
+    String summary =
+        first == null ? null : lines.size() > 1 ? first + " 외 " + (lines.size() - 1) + "건" : first;
+    return new OrderCard(
+        h.path("orderId").asString(""),
+        h.path("orderNumber").asString(null),
+        h.path("status").asString(""),
+        OrderAnswer.label(h.path("status").asString("")),
+        summary,
+        h.path("arrivalWindow").path("start").asString(null),
+        h.path("arrivalWindow").path("end").asString(null),
+        h.path("totalAmount").isNumber() ? h.path("totalAmount").asLong() : null,
+        h.path("confirmedAt").asString(null));
+  }
+
+  private static java.time.@Nullable Instant instant(@Nullable String s) {
+    try {
+      return s == null ? null : java.time.Instant.parse(s);
+    } catch (java.time.format.DateTimeParseException e) {
+      return null;
+    }
   }
 
   /**

@@ -31,7 +31,29 @@ public record RagQueryProperties(
     double noAnswerCosine,
     int rrfK,
     Duration timeout,
-    Generation generation) {
+    Generation generation,
+    @org.jspecify.annotations.Nullable Orders orders) {
+
+  /**
+   * 주문 질문(ADR-0103 E-1, 2026-11-30). 꺼져 있으면 지금처럼 문서만.
+   *
+   * @param alias 주문 검색 색인 별칭(기본 order-search)
+   * @param size 고객이 번호 없이 물을 때 보여 줄 최근 주문 수(기본 3)
+   */
+  public record Orders(boolean enabled, String alias, int size) {
+    public Orders {
+      if (alias == null || alias.isBlank()) {
+        alias = "order-search";
+      }
+      if (size <= 0) {
+        size = 3;
+      }
+    }
+  }
+
+  public boolean ordersEnabled() {
+    return orders != null && orders.enabled();
+  }
 
   /** 답 생성 설정 — 값은 옛 RAG 생성 설정과 같다(qwen3:4b, 온도 0.2, 문맥 8192, 생각 모드 끔, 25s). */
   public record Generation(

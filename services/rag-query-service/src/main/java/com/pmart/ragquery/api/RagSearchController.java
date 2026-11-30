@@ -47,7 +47,11 @@ public class RagSearchController {
           false,
           List.of());
     }
-    return search.search(scope, question);
+    PmartPrincipal p = PmartPrincipal.current().orElseThrow();
+    // 주문 질문의 범위도 토큰 주체로만(ADR-0103 E-1) — 요청 본문에는 범위 칸이 없다
+    return search.searchFor(
+        new RagSearch.Asker("CUSTOMER".equals(scope), p.subject(), p.roles(), p.centerScope()),
+        question);
   }
 
   /** 토큰 주체 → 검색 범위. 직원 문서는 직원 토큰으로만. */

@@ -3,7 +3,7 @@
 서비스 책임의 정본은 `docs/architecture/service-map.md` 의 `rag-query-service` 절이다. 결정은 ADR-0099(새 RAG 범위 ADR-0097).
 
 ## 하는 일
-질문 하나를 ES-First 로 검색: ES BM25 먼저 → `domain/SearchConfidenceEvaluator`(CPU 규칙)가 안전하면 ES 에서 끝(상위 3 카드) → 아니면 embedding-service 벡터 검색과 RRF → 벡터 코사인으로 답변 불가 판정. ③ 생성(LLM)은 아직 없음.
+질문 하나를 ES-First 로 검색: ES BM25 먼저 → `domain/SearchConfidenceEvaluator`(CPU 규칙)가 안전하면 ES 에서 끝(상위 3 카드) → 아니면 embedding-service 벡터 검색과 RRF → 벡터 코사인으로 답변 불가 판정. ③ 생성(LLM)은 직원 범위 HYBRID 만(2026-11-29). **주문 질문(ADR-0103 E-1, 2026-11-30)**: `domain/OrderQuestion`(규칙 — 8자리 번호, 고객은 주문·상태 낱말이고 방법·정책 낱말 없음) → `OrderScope`(토큰으로만 범위) → `infrastructure/EsOrders`(order-search 읽기) → `OrderAnswer`(정해진 문장, 상태 문구는 고객 앱 `os*` 와 같게). 스위치 `pmart.rag-query.orders.enabled`.
 
 ## 규칙
 - 판정은 **원래 BM25 점수**로 한다. 가중치(POLICY ×1.5)는 정렬에만 — 가중치로 커진 점수 차이를 답변 가능성으로 읽지 않는다.
@@ -16,4 +16,4 @@
 ```bash
 ./gradlew :services:rag-query-service:check
 ```
-로컬 포트 8517. LAN PC 2(ES es-search, embedding-service).
+로컬 포트 8517. LAN PC 4(2026-11-30 pc2 → pc4 — embedding-service·ollama 는 PC 2 를 IP 로, ES es-search PC 3).

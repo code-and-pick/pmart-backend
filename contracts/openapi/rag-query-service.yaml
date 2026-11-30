@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.4.0
+  version: 0.5.0
   description: |
+    0.5.0(2026-11-30, ADR-0103 E-1 — 사용자 결정 4개 추천안): 화면용 `POST /rag-searches` 가 주문 질문을 주문 검색 색인(order-search)에서 답한다 — `exit` ORDER, `orders{status READY·NO_MATCH·UNAVAILABLE, items[], asOf}`.
+      가르기는 규칙(8자리 주문번호, 고객은 주문·상태 낱말 — 방법·정책 질문은 문서). 범위는 토큰으로만(고객 자기 주문·숨김 제외 / CS_AGENT·OPERATOR_ADMIN 전체 / MFC_SUPERVISOR·MFC_WORKER 담당 센터 / 그 밖 역할은 문서만).
+      답은 정해진 문장 틀(모델 없음, 상태 문구는 고객 앱 주문 목록과 같음). 번호 없이 물었는데 주문이 없으면 문서 검색으로 넘어가며 `orders.status` NO_MATCH. 주문 색인 장애는 UNAVAILABLE(0건으로 바꾸지 않음). 내부 경로는 그대로(주문 없음).
     0.4.0(2026-11-29, 사용자 "1, 2 해줘"): `evidence[].content` — 근거 청크 본문(화면에 근거를 보여 주기 위한 것).
     0.3.1(2026-11-29, 사용자 "추천대로"): `answer` 는 **직원 범위에서만**. 모델이 근거 없음이라 했거나 인용이 없거나 답의 숫자가 인용 근거에 없거나 질문을 되풀이하면 null.
     0.3.0(2026-11-29, 사용자 "추천안"): ③ 답 생성 — 벡터까지 간 질문(exit HYBRID)만 `answer`(qwen3:4b, 3문장 이내). ES 에서 끝난 것·답변 불가는 null,
@@ -90,8 +93,32 @@ components:
       type: object
       required: [exit, evidence, decision, embeddingCalls, millis]
       properties:
-        exit: { type: string, enum: [ES, HYBRID, NO_ANSWER] }
-        answer: { type: [string, 'null'], description: '(0.3.0) exit HYBRID 에서 근거로 만든 답. (0.3.1) 직원 범위만. 그 밖·생성 실패·검사 탈락이면 null' }
+        exit: { type: string, enum: [ES, HYBRID, NO_ANSWER, ORDER], description: '(0.5.0) ORDER = 주문 질문을 주문 검색 색인에서 끝냄(evidence 빈 목록)' }
+        orders:
+          description: '(0.5.0) 주문 질문일 때만(그 밖 null). 민감정보·접근 범위 칸 없음'
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [status, items]
+              properties:
+                status: { type: string, enum: [READY, NO_MATCH, UNAVAILABLE] }
+                asOf: { type: [string, 'null'], format: date-time, description: 찾은 문서의 색인 반영 시각(가장 늦은 것) }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [orderId, status, statusLabel]
+                    properties:
+                      orderId: { type: string }
+                      orderNumber: { type: [string, 'null'] }
+                      status: { type: string }
+                      statusLabel: { type: string, description: 고객 앱 주문 목록 문구(주문 확인·상품 준비 중·배송 준비·배송 중·일부 전달·배송 완료·주문 취소·주문 시간 만료) }
+                      productSummary: { type: [string, 'null'], description: '첫 상품 이름(+ 외 n건)' }
+                      arrivalStart: { type: [string, 'null'], format: date-time }
+                      arrivalEnd: { type: [string, 'null'], format: date-time }
+                      totalAmount: { type: [integer, 'null'] }
+                      confirmedAt: { type: [string, 'null'], format: date-time }
+        answer: { type: [string, 'null'], description: '(0.3.0) exit HYBRID 에서 근거로 만든 답. (0.3.1) 직원 범위만. 그 밖·생성 실패·검사 탈락이면 null. (0.5.0) exit ORDER 면 정해진 문장 틀의 답(고객·직원 모두)' }
         evidence: { type: array, items: { $ref: '#/components/schemas/Hit' } }
         decision:
           type: object
