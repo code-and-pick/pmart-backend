@@ -28,6 +28,35 @@ public class OrderSearchProjection {
   }
 
   /**
+   * 내보내기 한 건(백필, D-1)을 같은 방법으로 쓴다 — 읽기 → {@link OrderSearchProjector#applySnapshot} → 낙관적 잠금.
+   *
+   * @return 문서를 바꿨으면 true
+   */
+  public boolean handleSnapshot(tools.jackson.databind.JsonNode item) {
+    String id = item.path("orderId").asString(null);
+    if (id == null || id.isBlank()) {
+      return false;
+    }
+    index.ensure();
+    for (int i = 0; i < ATTEMPTS; i++) {
+      Optional<OrderSearchIndex.Current> cur = index.get(id);
+      ObjectNode next =
+          OrderSearchProjector.applySnapshot(
+              cur.map(OrderSearchIndex.Current::source).orElse(null),
+              item,
+              mapper,
+              clock.instant());
+      if (next == null) {
+        return false;
+      }
+      if (index.put(id, next, cur.orElse(null))) {
+        return true;
+      }
+    }
+    throw new IllegalStateException("주문 검색 문서 충돌이 계속됨: " + id);
+  }
+
+  /**
    * @return 문서를 썼으면 true(무시·중복이면 false)
    */
   public boolean handle(EventEnvelope e) {

@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: order-service
-  version: 0.26.1
+  version: 0.27.0
   description: |
+    0.27.0(2026-11-30, O-14 — ADR-0103 단계 D-1): 내부 `GET /internal/order-search-exports?after=&size=` — 검색 적재(백필)용 주문 내보내기. 주문 ID 순 키 커서, 한 쪽 = 한 읽기 트랜잭션, 쪽 크기 기본 100·최대 500(사용자 2026-11-30).
+      받는 사람·전화·주소·좌표·출입·배송 메모·PG 거래번호·쇼핑 주소 ID 는 넣지 않는다(민감정보 최소화). 업무 명령·이벤트 재발행 없음.
     0.26.1(2026-11-26, ADR-0090 A4): 내부 `GET /internal/orders/{orderId}` 줄에 `freeQuantity`(수량 행사 무료분) — claim 이 묶음 단위 반품을 판정한다.
     0.26.0(2026-11-26, ADR-0090 수량 행사 1+1·2+1): 주문 초안 품목 `quantity` 는 **유상 수량**(고객이 고른 수). 수량 행사가 걸리면 pricing 견적이 무료 수량을 더해
       초안·주문 줄 `quantity` = **총 수량**(재고 확인·예약·피킹·무게·구매 한도는 이 수), `paidQuantity`·`freeQuantity`·`offerPromotionId` 따로, 무료분은 `discountShare` 에 들어 있다.
@@ -705,6 +707,28 @@ paths:
             application/problem+json:
               schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
 
+  /internal/order-search-exports:
+    get:
+      tags: [internal]
+      summary: '[search→order] 검색 적재용 주문 내보내기 (내부 호출) — 백필(O-14, ADR-0103)'
+      description: |
+        search-service 업무 검색 투영이 Kafka 보존(7일)보다 오래된 주문을 채운다. 주문 ID 오름차순 키 커서(`after` 보다 큰 ID 부터, OFFSET 아님).
+        한 쪽은 한 읽기 트랜잭션(REPEATABLE READ)이고 `asOf` 는 그 읽기 시각 — 쪽 사이 변경은 이벤트(order.order.v1)가 `version` 비교로 덮는다.
+        업무 명령을 다시 실행하거나 이벤트를 다시 발행하지 않는다. 이 경로는 게이트웨이에 열지 않는다.
+        넣지 않는 것: 배송지 사본 전부(받는 사람·전화·주소·좌표·출입 방법·출입 메모), 배송 요청사항(delivery_note), PG 거래번호, 쇼핑 주소 ID.
+      x-added-in: '2026-11-30'
+      operationId: exportOrdersForSearch
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: string }, description: '이 주문 ID 다음부터(없으면 처음부터)' }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderSearchExportPage' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
   /internal/orders/{orderId}:
     get:
       tags: [internal]
@@ -1112,6 +1136,55 @@ components:
     OrderStatus:
       type: string
       enum: [DRAFT, RESOURCE_PENDING, PAYMENT_PENDING, PAYMENT_UNKNOWN, CONFIRMED, PREPARING, PARTIALLY_HANDED_OVER, IN_DELIVERY, PARTIALLY_DELIVERED, COMPLETED, CANCELLED, EXPIRED]
+    OrderSearchExportPage:
+      type: object
+      required: [items, asOf]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OrderSearchExport' } }
+        nextCursor: { type: [string, 'null'], description: '다음 쪽의 after. 마지막 쪽이면 null' }
+        asOf: { type: string, format: date-time, description: '이 쪽을 읽은 시각(트랜잭션 기준)' }
+    OrderSearchExport:
+      type: object
+      required: [orderId, accountId, mfcId, status, version, deliveryMode, itemAmount, deliveryTip, bagFee, totalAmount, confirmedAt, hidden, lines, deliveryIds]
+      properties:
+        orderId: { type: string }
+        orderNumber: { type: [string, 'null'], description: 화면 주문번호 }
+        accountId: { type: string }
+        mfcId: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        version: { type: integer, description: 주문 버전(이벤트 orderVersion·봉투 aggregateVersion 과 같은 축) }
+        deliveryMode: { type: string }
+        arrivalWindow: { $ref: '#/components/schemas/ArrivalWindow' }
+        itemAmount: { type: integer }
+        deliveryTip: { type: integer }
+        bagFee: { type: integer }
+        totalAmount: { type: integer }
+        paymentAttemptId: { type: [string, 'null'] }
+        confirmedAt: { type: string, format: date-time }
+        hidden: { type: boolean, description: 고객이 목록에서 숨김 }
+        hiddenAt: { type: [string, 'null'], format: date-time }
+        deliveryIds: { type: array, items: { type: string } }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [orderLineId, sku, quantity, unitPrice, lineAmount, originalQty, unfulfilledQty, handedOverQty, cancelledBeforeShipQty, deliveredQty, returnedQty, reshippedQty]
+            properties:
+              orderLineId: { type: string }
+              sku: { type: string }
+              productId: { type: [string, 'null'] }
+              productName: { type: [string, 'null'], description: 주문 당시 상품명 }
+              optionLabel: { type: [string, 'null'] }
+              quantity: { type: integer }
+              unitPrice: { type: integer }
+              lineAmount: { type: integer }
+              originalQty: { type: integer }
+              unfulfilledQty: { type: integer }
+              handedOverQty: { type: integer }
+              cancelledBeforeShipQty: { type: integer }
+              deliveredQty: { type: integer }
+              returnedQty: { type: integer }
+              reshippedQty: { type: integer }
     ArrivalWindow:
       type: object
       required: [date, start, end]

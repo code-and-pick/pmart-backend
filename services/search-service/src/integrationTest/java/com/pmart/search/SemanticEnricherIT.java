@@ -2,7 +2,7 @@ package com.pmart.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pmart.common.test.KafkaContainerSupport;
+import com.pmart.common.test.PostgresKafkaContainerSupport;
 import com.pmart.common.test.TestJwtConfiguration;
 import com.pmart.search.application.SemanticEnricher;
 import com.pmart.search.domain.SemanticRules;
@@ -57,7 +57,7 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.search.semantic.batch-size=2"
     })
 @Import(TestJwtConfiguration.class)
-class SemanticEnricherIT extends KafkaContainerSupport {
+class SemanticEnricherIT extends PostgresKafkaContainerSupport {
 
   static final int DIMS = 1024;
   static final String EMBED = "test-embed";

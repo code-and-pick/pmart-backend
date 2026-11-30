@@ -3,7 +3,7 @@ package com.pmart.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmart.common.test.EventEnvelopeFixtures;
-import com.pmart.common.test.KafkaContainerSupport;
+import com.pmart.common.test.PostgresKafkaContainerSupport;
 import com.pmart.common.test.TestJwtConfiguration;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,7 +41,7 @@ import tools.jackson.databind.ObjectMapper;
       "spring.cloud.stream.bindings.orderSearchEvents-in-0.group=search-projection"
     })
 @Import(TestJwtConfiguration.class)
-class OrderSearchProjectionIT extends KafkaContainerSupport {
+class OrderSearchProjectionIT extends PostgresKafkaContainerSupport {
 
   @Container
   static final GenericContainer<?> ES =

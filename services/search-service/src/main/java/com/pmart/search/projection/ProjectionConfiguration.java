@@ -49,6 +49,30 @@ class ProjectionConfiguration {
     return new OrderSearchProjection(index, mapper, clock);
   }
 
+  @Bean
+  BackfillRunStore backfillRunStore(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    return new BackfillRunStore(jdbc);
+  }
+
+  @Bean
+  OrderExportClient orderExportClient(
+      org.springframework.web.client.RestClient.Builder builder,
+      ProjectionProperties props,
+      ObjectMapper mapper) {
+    return new OrderExportClient(builder, props.orderBaseUrl(), mapper);
+  }
+
+  /** 주문 백필(D-1) — 내부 관리 API(InternalController)가 시작·멈춤·조회. */
+  @Bean
+  OrderBackfill orderBackfill(
+      OrderExportClient exports,
+      OrderSearchProjection projection,
+      BackfillRunStore runs,
+      Clock clock,
+      ProjectionProperties props) {
+    return new OrderBackfill(exports, projection, runs, clock, props.pageSize(), props.pause());
+  }
+
   /** order.order.v1 — 바인딩 orderSearchEvents-in-0(설정 저장소). */
   @Bean
   @ConditionalOnProperty(name = "spring.cloud.stream.bindings.orderSearchEvents-in-0.destination")

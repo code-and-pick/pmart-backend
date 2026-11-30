@@ -6,6 +6,7 @@ CREATE DATABASE order_service;
 CREATE DATABASE mfc_inventory_service;
 CREATE DATABASE product_service;
 CREATE DATABASE product_content_service;
+CREATE DATABASE search_service; -- 2026-11-30 ADR-0103 D-1 백필 실행 기록
 CREATE DATABASE customer_service;
 CREATE DATABASE cart_service;
 CREATE DATABASE storefront_service;

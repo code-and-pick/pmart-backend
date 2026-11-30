@@ -2,7 +2,7 @@ package com.pmart.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pmart.common.test.KafkaContainerSupport;
+import com.pmart.common.test.PostgresKafkaContainerSupport;
 import com.pmart.common.test.TestJwtConfiguration;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
@@ -48,7 +48,7 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.search.semantic.embedding-num-ctx=2048"
     })
 @Import(TestJwtConfiguration.class)
-class SemanticSearchIT extends KafkaContainerSupport {
+class SemanticSearchIT extends PostgresKafkaContainerSupport {
 
   static final int DIMS = 1024;
 

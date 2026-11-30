@@ -59,7 +59,7 @@ import tools.jackson.databind.ObjectMapper;
         baseUrlProperties = {"pmart.search.product-base-url", "pmart.search.content-base-url"}))
 @Testcontainers
 @org.junit.jupiter.api.TestMethodOrder(org.junit.jupiter.api.MethodOrderer.OrderAnnotation.class)
-class SearchFlowIT {
+class SearchFlowIT extends com.pmart.common.test.PostgresContainerSupport {
 
   static final Network NET = Network.newNetwork();
 

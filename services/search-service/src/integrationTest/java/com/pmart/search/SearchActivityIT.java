@@ -2,7 +2,7 @@ package com.pmart.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pmart.common.test.KafkaContainerSupport;
+import com.pmart.common.test.PostgresKafkaContainerSupport;
 import com.pmart.common.test.TestJwt;
 import com.pmart.common.test.TestJwtConfiguration;
 import com.pmart.search.application.PopularKeywords;
@@ -43,7 +43,7 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.search.popular.hidden-keywords[0]=서울"
     })
 @Import(TestJwtConfiguration.class)
-class SearchActivityIT extends KafkaContainerSupport {
+class SearchActivityIT extends PostgresKafkaContainerSupport {
 
   @Container
   static final GenericContainer<?> ES =

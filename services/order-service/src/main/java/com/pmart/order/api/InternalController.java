@@ -43,11 +43,15 @@ public class InternalController implements InternalApi {
 
   private final WithdrawalEligibilityService withdrawals;
 
+  private final com.pmart.order.application.OrderSearchExportService exports;
+
   public InternalController(
       OrderService orders,
       com.pmart.order.application.StaffOrderService staff,
       com.pmart.order.application.TimeChangeService timeChanges,
-      WithdrawalEligibilityService withdrawals) {
+      WithdrawalEligibilityService withdrawals,
+      com.pmart.order.application.OrderSearchExportService exports) {
+    this.exports = exports;
     this.withdrawals = withdrawals;
     this.timeChanges = timeChanges;
     this.orders = orders;
@@ -174,6 +178,69 @@ public class InternalController implements InternalApi {
     if (o.arrivalDate() != null && o.arrivalStart() != null && o.arrivalEnd() != null) {
       out.arrivalWindow(
           new ArrivalWindow().date(o.arrivalDate()).start(o.arrivalStart()).end(o.arrivalEnd()));
+    }
+    return ResponseEntity.ok(out);
+  }
+
+  /**
+   * 검색 적재용 내보내기(O-14, 2026-11-30). 계약에 있는 칸만 옮긴다 — 배송지 사본·배송 메모·PG 거래번호·쇼핑 주소 ID 는 없다. 로그 금지(계정 ID
+   * 포함).
+   */
+  @Override
+  public ResponseEntity<com.pmart.order.api.generated.model.OrderSearchExportPage>
+      exportOrdersForSearch(@Nullable String after, Integer size) {
+    var page = exports.page(after, size == null ? 100 : size);
+    var out =
+        new com.pmart.order.api.generated.model.OrderSearchExportPage()
+            .nextCursor(page.nextCursor())
+            .asOf(OffsetDateTime.ofInstant(page.asOf(), ZoneOffset.UTC));
+    for (var it : page.items()) {
+      OrderRow o = it.order();
+      var x =
+          new com.pmart.order.api.generated.model.OrderSearchExport()
+              .orderId(o.orderId())
+              .orderNumber(o.orderNumber())
+              .accountId(o.accountId())
+              .mfcId(o.mfcId())
+              .status(OrderStatus.fromValue(o.status()))
+              .version(o.version())
+              .deliveryMode(o.deliveryMode())
+              .itemAmount(Math.toIntExact(o.itemAmount()))
+              .deliveryTip(Math.toIntExact(o.deliveryTip()))
+              .bagFee(Math.toIntExact(o.bagFee()))
+              .totalAmount(Math.toIntExact(o.totalAmount()))
+              .paymentAttemptId(o.paymentAttemptId())
+              .confirmedAt(OffsetDateTime.ofInstant(o.confirmedAt(), ZoneOffset.UTC))
+              .hidden(it.hiddenAt() != null)
+              .hiddenAt(
+                  it.hiddenAt() == null
+                      ? null
+                      : OffsetDateTime.ofInstant(it.hiddenAt(), ZoneOffset.UTC))
+              .deliveryIds(new java.util.ArrayList<>(it.deliveryIds()));
+      if (o.arrivalDate() != null && o.arrivalStart() != null && o.arrivalEnd() != null) {
+        x.arrivalWindow(
+            new ArrivalWindow().date(o.arrivalDate()).start(o.arrivalStart()).end(o.arrivalEnd()));
+      }
+      for (LineRow l : it.lines()) {
+        x.addLinesItem(
+            new com.pmart.order.api.generated.model.OrderSearchExportLinesInner()
+                .orderLineId(l.orderLineId())
+                .sku(l.sku())
+                .productId(l.productId())
+                .productName(l.productName())
+                .optionLabel(l.optionLabel())
+                .quantity(l.quantity())
+                .unitPrice(Math.toIntExact(l.unitPrice()))
+                .lineAmount(Math.toIntExact(l.lineAmount()))
+                .originalQty(l.originalQty())
+                .unfulfilledQty(l.unfulfilledQty())
+                .handedOverQty(l.handedOverQty())
+                .cancelledBeforeShipQty(l.cancelledBeforeShipQty())
+                .deliveredQty(l.deliveredQty())
+                .returnedQty(l.returnedQty())
+                .reshippedQty(l.reshippedQty()));
+      }
+      out.addItemsItem(x);
     }
     return ResponseEntity.ok(out);
   }

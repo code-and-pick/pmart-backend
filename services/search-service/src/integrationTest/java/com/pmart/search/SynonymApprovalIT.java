@@ -3,7 +3,7 @@ package com.pmart.search;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.pmart.common.test.EventEnvelopeFixtures;
-import com.pmart.common.test.KafkaContainerSupport;
+import com.pmart.common.test.PostgresKafkaContainerSupport;
 import com.pmart.common.test.TestJwt;
 import com.pmart.common.test.TestJwtConfiguration;
 import java.time.Duration;
@@ -48,7 +48,7 @@ import tools.jackson.databind.ObjectMapper;
       "spring.cloud.stream.bindings.approvalEvents-in-0.destination=platform.approval.v1"
     })
 @Import(TestJwtConfiguration.class)
-class SynonymApprovalIT extends KafkaContainerSupport {
+class SynonymApprovalIT extends PostgresKafkaContainerSupport {
 
   @Container
   static final GenericContainer<?> ES =

@@ -19,10 +19,79 @@ public class InternalController implements InternalApi {
 
   private final IndexStatus indexStatus;
   private final ObjectMapper mapper;
+  // 주문 검색 투영이 켜져 있을 때만 있다(ADR-0103 D-1) — 없으면 백필 경로는 404
+  private final org.springframework.beans.factory.ObjectProvider<
+          com.pmart.search.projection.OrderBackfill>
+      backfill;
 
-  public InternalController(IndexStatus indexStatus, ObjectMapper mapper) {
+  public InternalController(
+      IndexStatus indexStatus,
+      ObjectMapper mapper,
+      org.springframework.beans.factory.ObjectProvider<com.pmart.search.projection.OrderBackfill>
+          backfill) {
     this.indexStatus = indexStatus;
     this.mapper = mapper;
+    this.backfill = backfill;
+  }
+
+  private com.pmart.search.projection.OrderBackfill backfill() {
+    var b = backfill.getIfAvailable();
+    if (b == null) {
+      throw com.pmart.common.web.PmartException.notFound(
+          "PROJECTION_DISABLED", "주문 검색 투영이 꺼져 있습니다.");
+    }
+    return b;
+  }
+
+  private static com.pmart.search.api.generated.model.BackfillRun run(
+      com.pmart.search.projection.BackfillRunStore.Run r) {
+    return new com.pmart.search.api.generated.model.BackfillRun()
+        .runId(r.runId())
+        .source(com.pmart.search.api.generated.model.BackfillRun.SourceEnum.fromValue(r.source()))
+        .state(com.pmart.search.api.generated.model.BackfillRun.StateEnum.fromValue(r.state()))
+        .cursor(r.cursor())
+        .pages(r.pages())
+        .items(r.items())
+        .written(r.written())
+        .error(r.error())
+        .startedAt(java.time.OffsetDateTime.ofInstant(r.startedAt(), java.time.ZoneOffset.UTC))
+        .finishedAt(
+            r.finishedAt() == null
+                ? null
+                : java.time.OffsetDateTime.ofInstant(r.finishedAt(), java.time.ZoneOffset.UTC));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> startOrderBackfill(
+      String idempotencyKey, String xSourceSystem) {
+    return ResponseEntity.accepted().body(run(backfill().start(xSourceSystem)));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> getOrderBackfill(
+      String runId) {
+    return ResponseEntity.ok(
+        run(
+            backfill()
+                .get(runId)
+                .orElseThrow(
+                    () ->
+                        com.pmart.common.web.PmartException.notFound(
+                            "BACKFILL_NOT_FOUND", "백필 실행이 없습니다."))));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> stopOrderBackfill(
+      String idempotencyKey, String runId, String xSourceSystem) {
+    return ResponseEntity.accepted()
+        .body(
+            run(
+                backfill()
+                    .stop(runId)
+                    .orElseThrow(
+                        () ->
+                            com.pmart.common.web.PmartException.notFound(
+                                "BACKFILL_NOT_FOUND", "백필 실행이 없습니다."))));
   }
 
   @Override

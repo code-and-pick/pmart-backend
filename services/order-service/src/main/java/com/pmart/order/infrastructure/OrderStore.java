@@ -637,6 +637,21 @@ public class OrderStore {
   }
 
   /** 고객 목록에서 숨긴 시각(0.12.0). 숨기지 않았으면 empty. */
+  /**
+   * 검색 적재용 내보내기 한 쪽(O-14, 2026-11-30) — 주문 ID 가 after 보다 큰 확정 주문을 ID 순으로 size 건(키 커서, OFFSET 아님).
+   * 호출하는 쪽이 한 읽기 트랜잭션으로 묶는다.
+   */
+  public List<OrderRow> exportPage(@Nullable String after, int size) {
+    return after == null || after.isBlank()
+        ? jdbc.query(
+            "SELECT * FROM customer_order ORDER BY order_id LIMIT ?", (rs, i) -> row(rs), size)
+        : jdbc.query(
+            "SELECT * FROM customer_order WHERE order_id > ? ORDER BY order_id LIMIT ?",
+            (rs, i) -> row(rs),
+            after,
+            size);
+  }
+
   public Optional<Instant> hiddenAt(String orderId) {
     return jdbc
         .query(

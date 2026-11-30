@@ -15,7 +15,36 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  */
 @ConfigurationProperties(prefix = "pmart.search.projection")
 public record ProjectionProperties(
-    boolean enabled, @Nullable String orderAlias, @Nullable Es elasticsearch) {
+    boolean enabled,
+    @Nullable String orderAlias,
+    @Nullable Es elasticsearch,
+    @Nullable Backfill backfill) {
+
+  /**
+   * 백필(ADR-0103 D-1). 쪽 크기·쉼은 사용자 결정(2026-11-30 — 100건·0.2초, 쪽 상한 500 은 order-service 계약).
+   *
+   * @param orderBaseUrl order-service(내보내기 O-14)
+   */
+  public record Backfill(
+      @Nullable String orderBaseUrl,
+      @Nullable Integer pageSize,
+      java.time.@Nullable Duration pause) {}
+
+  public String orderBaseUrl() {
+    return backfill == null || backfill.orderBaseUrl() == null
+        ? "http://order-service:8201"
+        : backfill.orderBaseUrl();
+  }
+
+  public int pageSize() {
+    return backfill == null || backfill.pageSize() == null ? 100 : backfill.pageSize();
+  }
+
+  public java.time.Duration pause() {
+    return backfill == null || backfill.pause() == null
+        ? java.time.Duration.ofMillis(200)
+        : backfill.pause();
+  }
 
   /**
    * @param sslBundle 비면 상품 검색과 같은 묶음 이름({@code pmart.elasticsearch.ssl-bundle})을 쓴다

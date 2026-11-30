@@ -2,7 +2,7 @@ package com.pmart.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.pmart.common.test.KafkaContainerSupport;
+import com.pmart.common.test.PostgresKafkaContainerSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -19,7 +19,7 @@ import org.springframework.web.client.RestClient;
       "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost:1/jwks",
       "pmart.search.elasticsearch-url=http://localhost:1"
     })
-class ServiceBootIT extends KafkaContainerSupport {
+class ServiceBootIT extends PostgresKafkaContainerSupport {
 
   @LocalServerPort int port;
 

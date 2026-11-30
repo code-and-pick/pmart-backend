@@ -272,4 +272,38 @@ class OrderSearchProjectorTest {
     assertThat(d.path("visibility").asString()).isEqualTo("HIDDEN");
     assertThat(d.path("access").path("customerId").asString()).isEqualTo("CUS-9");
   }
+
+  @Test
+  void sameEventOrSnapshotAfterEsRoundTripChangesNothing() throws Exception {
+    // ES 에서 읽은 문서는 숫자가 int — 새로 넣은 long 과 값이 같으면 같은 문서로 본다
+    ObjectNode d = apply(null, confirmed(1));
+    JsonNode stored = M.readTree(d.toString());
+    assertThat(apply(stored, confirmed(1))).isNull();
+    JsonNode snap =
+        M.readTree(
+            """
+            {"orderId":"ORD-1","accountId":"CUS-1","mfcId":"MFC-BJG-01","status":"COMPLETED","version":4,
+             "deliveryMode":"SINGLE","itemAmount":9900,"deliveryTip":0,"bagFee":100,"totalAmount":10000,
+             "confirmedAt":"2026-11-20T03:00:00Z","hidden":false,"deliveryIds":[],
+             "lines":[{"orderLineId":"L1","sku":"SKU-1","productName":"두부","quantity":2,"unitPrice":3000,
+               "originalQty":2,"unfulfilledQty":0,"handedOverQty":2,"cancelledBeforeShipQty":0,"deliveredQty":2}]}
+            """);
+    ObjectNode s1 = OrderSearchProjector.applySnapshot(null, snap, M, NOW);
+    assertThat(s1.path("status").asString()).isEqualTo("COMPLETED");
+    assertThat(OrderSearchProjector.applySnapshot(M.readTree(s1.toString()), snap, M, NOW))
+        .isNull();
+    // 전달 수량은 줄지 않는다(배송 묶음을 모르는 이벤트가 와도)
+    ObjectNode s2 =
+        apply(
+            M.readTree(s1.toString()),
+            ev(
+                "OrderPartiallyDelivered",
+                5,
+                Map.of(
+                    "deliveryId",
+                    "DLV-9",
+                    "deliveredLines",
+                    List.of(Map.of("orderLineId", "L1", "qty", 1)))));
+    assertThat(line(s2, "L1").path("deliveredQty").asInt()).isEqualTo(2);
+  }
 }

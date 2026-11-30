@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: search-service
-  version: 0.14.0
+  version: 0.15.0
   description: |
+    0.15.0(2026-11-30, ADR-0103 단계 D-1): 내부 주문 검색 백필 관리 `POST /internal/search-backfills/orders`(시작 — 이미 도는 것이 있으면 그것을 202 로)·`GET /internal/search-backfills/orders/{runId}`·`POST …/{runId}/stop`.
+      order-service 내보내기(O-14, 쪽 100건·쪽 사이 0.2초 — 사용자 2026-11-30)를 지금 색인 order-search 에 버전 비교로 덮어 쓴다. 실행 기록은 search-service DB. 주문 검색 투영이 켜져 있을 때만 있다(없으면 404).
     0.14.0(2026-11-25, 클라이언트 BR-100 R7 "N개 남음" — 사용자 "10개 이하"): 결과 카드 `lowStockQty` — storefront 0.18.0 과 같은 판정(product-content 0.10.0 옵션 LOW 수량 합, 넉넉한 옵션이 있으면 null).
     0.13.0(2026-11-23, 고객앱 BR-89 — 사용자 "응"(대표 상품 사진 자동)): `GET /search/category-images?mfcId=` — 카테고리마다 대표 사진 하나(그 카테고리와 하위의
     판매 가능 상품 중 최근 판매 많은 → 별점 → 최근 게시 순 1위 상품의 대표 사진). 상위·하위·칩 모두(상품이 있는 것만). mfcId 를 주면 그 센터가 취급하는 상품만.
@@ -370,6 +372,60 @@ paths:
                   finishedAt: { type: [string, 'null'], format: date-time }
         '404': { $ref: '_common.yaml#/components/responses/NotFound' }
 
+  /internal/search-backfills/orders:
+    post:
+      tags: [internal]
+      summary: '[운영→search] 주문 검색 백필 시작 (내부 호출) — ADR-0103 D-1'
+      description: |
+        order-service `GET /internal/order-search-exports` 를 처음부터 끝까지 넘기며 주문 문서를 버전 비교로 덮어 쓴다(옛 버전은 버림 — 이벤트 소비와 같이 돌아도 된다).
+        이미 RUNNING 인 실행이 있으면 새로 만들지 않고 그 실행을 돌려준다. 업무 서비스에 명령·이벤트를 보내지 않는다.
+      x-added-in: '2026-11-30'
+      operationId: startOrderBackfill
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '202':
+          description: 시작했거나 이미 도는 중
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackfillRun' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/search-backfills/orders/{runId}:
+    get:
+      tags: [internal]
+      summary: 주문 검색 백필 진행 조회
+      x-added-in: '2026-11-30'
+      operationId: getOrderBackfill
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackfillRun' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/search-backfills/orders/{runId}/stop:
+    post:
+      tags: [internal]
+      summary: 주문 검색 백필 멈춤 (지금 쪽을 끝내고 STOPPED)
+      x-added-in: '2026-11-30'
+      operationId: stopOrderBackfill
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - { name: runId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '202':
+          description: 멈춤 요청 받음(이미 끝났으면 그 상태 그대로)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackfillRun' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
   /internal/index-status:
     get:
       tags: [internal]
@@ -402,6 +458,20 @@ paths:
 
 components:
   schemas:
+    BackfillRun:
+      type: object
+      required: [runId, source, state, pages, items, written, startedAt]
+      properties:
+        runId: { type: string }
+        source: { type: string, enum: [ORDER] }
+        state: { type: string, enum: [RUNNING, DONE, STOPPED, FAILED] }
+        cursor: { type: [string, 'null'], description: 마지막으로 끝낸 쪽의 끝 주문 ID }
+        pages: { type: integer }
+        items: { type: integer, description: 받은 주문 수 }
+        written: { type: integer, description: 문서를 바꾼 수(이미 같거나 더 새 버전이면 세지 않음) }
+        error: { type: [string, 'null'], description: 실패 까닭(개인정보 없음) }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
     SortKey:
       type: string
       description: '0.9.0 DISCOUNT_RATE = 할인율 높은 순(같으면 할인가 낮은 순) — onSale=true 와 함께만(아니면 400 VALIDATION_FAILED)'

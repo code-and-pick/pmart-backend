@@ -11,11 +11,7 @@ spring:
       bindings:
         approvalEvents-in-0:
           destination: platform.approval.v1
-  autoconfigure:
-    # 상태를 갖지 않는 서비스(DB 없음). common-messaging 이 spring-jdbc 를 끌어와 DataSource 자동구성이 켜지므로 끈다.
-    # DB(색인·inbox 등)가 생기면 이 제외를 지우고 PMART_DB_* 를 받는다.
-    exclude:
-      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+  # DB(2026-11-30 ADR-0103 D-1): 주문 검색 백필 실행 기록(search_service — Flyway V1). 접속은 프로필(lan·local)에, 비밀번호는 Vault.
 server:
   port: 8105
 pmart:

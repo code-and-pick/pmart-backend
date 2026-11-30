@@ -193,11 +193,105 @@ public final class OrderSearchProjector {
         doc.put("occurredAt", at);
       }
     }
-    if (current != null && withoutIndexedAt(doc).equals(withoutIndexedAt(current))) {
+    if (current != null && sameDoc(doc, current)) {
       return null; // 중복·옛 이벤트 — 쓰지 않는다
     }
     doc.put("indexedAt", now.toString());
     return doc;
+  }
+
+  /**
+   * 내보내기 한 건(O-14 — order-service 의 지금 상태, D-1 백필)을 문서에 적용한다. 이벤트와 같은 버전 규칙: 주문 version 이 지금
+   * statusVersion·baseVersion·행 lineVersion 보다 클 때만 그 부분을 덮는다 — 같은 주문의 더 새 이벤트가 먼저 왔으면 그대로. 숨김은
+   * HIDDEN 으로 (되돌리기 없음). 내보내기에도 민감정보가 없고, 계약에 있는 칸 중 색인 정의에 있는 것만 옮긴다.
+   *
+   * @return 새 문서, 바꿀 것이 없으면 null
+   */
+  public static @Nullable ObjectNode applySnapshot(
+      @Nullable JsonNode current, JsonNode x, ObjectMapper mapper, Instant now) {
+    String orderId = x.path("orderId").asString(null);
+    if (orderId == null || orderId.isBlank()) {
+      return null;
+    }
+    long v = x.path("version").asLong(-1);
+    ObjectNode doc = current == null ? base(orderId, mapper) : (ObjectNode) current.deepCopy();
+    if (v > doc.path("baseVersion").asLong(-1)) {
+      copyText(x, doc, "orderNumber");
+      copyText(x, doc, "mfcId");
+      copyText(x, doc, "deliveryMode");
+      JsonNode w = x.path("arrivalWindow");
+      if (w.isObject() && w.hasNonNull("date")) {
+        ObjectNode aw = mapper.createObjectNode();
+        aw.put("start", seoul(w.path("date").asString(), w.path("start").asString("00:00")));
+        aw.put("end", seoul(w.path("date").asString(), w.path("end").asString("24:00")));
+        doc.set("arrivalWindow", aw);
+      }
+      for (String f : new String[] {"itemAmount", "deliveryTip", "bagFee", "totalAmount"}) {
+        if (x.path(f).isNumber()) {
+          doc.put(f, x.path(f).asLong());
+        }
+      }
+      copyText(x, doc, "confirmedAt");
+      for (JsonNode l : x.path("lines")) {
+        ObjectNode line = line(doc, l.path("orderLineId").asString(""), mapper);
+        copyText(l, line, "sku");
+        copyText(l, line, "productName");
+        if (l.path("quantity").isNumber()) {
+          line.put("qty", l.path("quantity").asInt());
+        }
+        if (l.path("unitPrice").isNumber()) {
+          line.put("unitPrice", l.path("unitPrice").asLong());
+        }
+      }
+      owner(doc, x.path("accountId").asString(null), x.path("mfcId").asString(null), mapper);
+      addLink(doc, "paymentAttemptIds", x.path("paymentAttemptId").asString(null), mapper);
+      doc.put("baseVersion", v);
+    }
+    for (JsonNode l : x.path("lines")) {
+      ObjectNode line = line(doc, l.path("orderLineId").asString(""), mapper);
+      if (v > line.path("lineVersion").asLong(-1)) {
+        for (String f :
+            new String[] {"cancelledBeforeShipQty", "handedOverQty", "unfulfilledQty"}) {
+          if (l.path(f).isNumber()) {
+            line.put(f, l.path(f).asInt());
+          }
+        }
+        line.put("lineVersion", v);
+      }
+      // 전달 수량은 늘기만 한다 — 더 큰 쪽
+      if (l.path("deliveredQty").asInt(0) > line.path("deliveredQty").asInt(0)) {
+        line.put("deliveredQty", l.path("deliveredQty").asInt());
+      }
+    }
+    for (JsonNode d : x.path("deliveryIds")) {
+      addLink(doc, "deliveryIds", d.asString(null), mapper);
+    }
+    status(doc, x.path("status").asString("CONFIRMED"), v);
+    if (x.path("hidden").asBoolean(false)) {
+      doc.put("visibility", "HIDDEN");
+    }
+    ObjectNode versions = obj(doc, "sourceVersions", mapper);
+    versions.put("order", Math.max(versions.path("order").asLong(-1), v));
+    if (!"HIDDEN".equals(doc.path("visibility").asString(""))) {
+      doc.put(
+          "visibility",
+          doc.path("access").path("customerId").isString() ? "VISIBLE" : "PENDING_OWNER");
+    }
+    if (current != null && sameDoc(doc, current)) {
+      return null;
+    }
+    doc.put("indexedAt", now.toString());
+    return doc;
+  }
+
+  /** 도착 날짜(서울)·"HH:mm"(24:00 = 다음 날 0시) → ISO 시각. */
+  static String seoul(String date, String hhmm) {
+    java.time.LocalDate d = java.time.LocalDate.parse(date);
+    java.time.ZoneId z = java.time.ZoneId.of("Asia/Seoul");
+    if ("24:00".equals(hhmm)) {
+      return d.plusDays(1).atStartOfDay(z).toInstant().toString();
+    }
+    return d.atTime(java.time.LocalTime.parse(hhmm)).atZone(z).toInstant().toString();
   }
 
   private static ObjectNode base(String orderId, ObjectMapper mapper) {
@@ -265,7 +359,8 @@ public final class OrderSearchProjector {
     }
     for (JsonNode l : doc.path("lines")) {
       Integer q = sum.get(l.path("orderLineId").asString(""));
-      if (q != null) {
+      // 백필(내보내기)이 준 누계보다 줄이지 않는다 — 배송 묶음 목록이 보존 기간 밖 배송을 모를 수 있다(전달 수량은 늘기만 한다)
+      if (q != null && q > l.path("deliveredQty").asInt(0)) {
         ((ObjectNode) l).put("deliveredQty", q);
       }
     }
@@ -304,6 +399,14 @@ public final class OrderSearchProjector {
     if (s != null && !s.isBlank()) {
       to.put(as, s);
     }
+  }
+
+  /**
+   * indexedAt 을 뺀 내용이 같은가 — JSON 글자로 비교한다(ES 에서 읽은 숫자는 int, 새로 넣은 숫자는 long 이라 노드 비교는 값이 같아도 다르다고 본다
+   * — 2026-11-30 백필 시험에서 같은 내보내기를 다시 넣을 때 바꾼 것으로 센 원인).
+   */
+  private static boolean sameDoc(JsonNode a, JsonNode b) {
+    return withoutIndexedAt(a).toString().equals(withoutIndexedAt(b).toString());
   }
 
   private static JsonNode withoutIndexedAt(JsonNode d) {
