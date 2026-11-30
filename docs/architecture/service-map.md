@@ -451,6 +451,7 @@
 - **소유하지 않음**: ES 색인(chunking-service — 읽기만), 벡터·질문 임베딩(embedding-service), 문서 원본(pmart-all-docs).
 - **API**(계약 0.1.0): `POST /internal/rag-searches`(서비스 간 — 화면 공개는 권한과 함께 따로).
 - **의존(동기)**: es-search(읽기), embedding-service `POST /internal/vector-searches`.
+- **주문 질문(ADR-0103 E-1, 2026-11-30 — 계약 0.5.0)**: 화면용 `POST /rag-searches` 가 주문 질문(8자리 주문번호, 고객은 주문·상태 낱말)이면 주문 검색 색인 `order-search`(search-service 투영) 읽기 → `exit ORDER`·`orders`·정해진 문장 답(모델 없음). 범위는 토큰으로만(고객 자기 주문·숨김 제외 / CS_AGENT·OPERATOR_ADMIN 전체 / MFC_SUPERVISOR·MFC_WORKER 담당 센터 / 그 밖 문서만). 업무 서비스 API·DB 는 부르지 않는다. 스위치 `pmart.rag-query.orders.enabled`(기본 꺼짐).
 
 ### approval-service `[1단계 — 추가 제안, ADR-0004]`
 - **소유**: ChangeRequest(초안; 승인 아님), ApprovalDossier(원도메인 승인 ID 참조, 이중 발급 금지), 승인 단위(업무 종류+원객체/행+범위+예상 버전+허용 행위+수량/금액+조건+효력/만료), 5축 상태(요청 DRAFT/SUBMITTED/WITHDRAW_REQUESTED/WITHDRAWN · 심사 REVIEW_PENDING/EVIDENCE_REQUIRED/APPROVED/PARTIALLY_APPROVED/REJECTED/EXPIRED/SUPERSEDED · 실행 NOT_REQUESTED/VALIDATING/ACCEPTED/IN_PROGRESS/PARTIAL/APPLIED/REJECTED/UNKNOWN_RESULT · 전달 PENDING/DELIVERED/ACKNOWLEDGED/RETRY_PENDING/FAILED · 사건), 부분 집행 불변식(`승인량 = 누적 유효 집행 + 승인된 미집행 취소 + 열린 잔량`), 재심사(새 버전+계보), 통합 승인함(BO-10, 종류별 결정 범위), 대량 변경(BO-26: 파일 해시 고정·행별 멱등·결과 분리), PolicyReference 레지스트리(BO-09: 원정책 ID·버전·반영 상태 연결; 계산 엔진 복제 없음), ApplicationReceipt(수신자별 반영 확인).

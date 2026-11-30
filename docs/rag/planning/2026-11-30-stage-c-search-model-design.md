@@ -68,6 +68,8 @@
 
 `READY` · `INDEXING_DELAYED`(원천 버전이 소비 위치보다 앞섬·보류 문서 있음) · `NO_MATCH` · `NEEDS_CLARIFICATION`(주문 특정 안 됨) · `UNAVAILABLE`(ES·벡터 장애 — **결과 0건으로 바꾸지 않는다**). 응답에 반영 기준 시각.
 
+- **E-1 구현(2026-11-30, 사용자 결정 4개 추천안)**: rag-query `POST /rag-searches` — 규칙으로 주문 질문을 가르고(없으면 문서), 정해진 문장 틀로 답, 직원 범위는 역할 표(CS_AGENT·OPERATOR_ADMIN 전체 / MFC_SUPERVISOR·MFC_WORKER 담당 센터 / 그 밖 불가), ES 는 rag-query 계정에 order-search* 읽기만 더함. 상태는 READY·NO_MATCH·UNAVAILABLE 만(INDEXING_DELAYED·NEEDS_CLARIFICATION 은 아직 — 번호 없는 직원 질문은 문서로).
+
 ## 8. 결정할 것 (추천 먼저)
 
 | # | 내용 | 추천 |
