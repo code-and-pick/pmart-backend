@@ -291,6 +291,10 @@ spring:
                 - Path=/api/v1/rag-searches
               metadata:
                 response-timeout: 85000 # 2026-11-30 답 생성 생각 단계 켬 — 생성 제한 75s + 검색보다 길게(사용자 "가"). 전: 35000. ms
+            - id: rag-query-customer # 2026-12-01 BR-115 ③④⑦: 고객 FAQ·FAQ 의견·최근 주문(옛 customer-assistant 의 것). 토큰 필수 — 고객·운영 구분은 서비스가
+              uri: ${pmart.gateway.upstream.rag-query-service}
+              predicates:
+                - Path=/api/v1/rag-faqs,/api/v1/rag-faqs/**,/api/v1/rag-faq-feedback,/api/v1/rag-recent-orders
             - id: ai-assistant-service # 1차 RAG 앞당김(ADR-0036). 운영자만 — 서비스가 typ=OPERATOR 검사
               uri: ${pmart.gateway.upstream.ai-assistant-service}
               predicates:
