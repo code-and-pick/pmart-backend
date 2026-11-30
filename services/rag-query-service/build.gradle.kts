@@ -7,7 +7,7 @@ plugins {
 
 pmartOpenApi {
     basePackage.set("com.pmart.ragquery")
-    enabled.set(false) // 서비스 간 경로 하나 — 컨트롤러가 직접(계약 파일은 검증만)
+    // 0.6.0(2026-11-30 ADR-0104 초안): 상품 검색 응답을 search-service 와 똑같이 — 계약에서 생성(질문 검색 경로는 지금처럼 컨트롤러가 직접)
 }
 
 dependencies {
