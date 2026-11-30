@@ -43,11 +43,50 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.search.content-base-url=http://localhost:1",
       "pmart.security.permit-paths[0]=/actuator/health/**",
       "pmart.security.permit-paths[1]=/error",
-      "pmart.security.permit-paths[2]=/api/v1/search/products"
+      "pmart.security.permit-paths[2]=/api/v1/search/products",
+      // 판정(ADR-0104 지시서 §6) — 의미 검색은 켜고 ollama 는 WireMock 으로 호출 수를 센다
+      "pmart.search.judge.top-k=5",
+      "pmart.search.judge.min-ratio=0.6",
+      "pmart.search.semantic.enabled=true",
+      "pmart.search.semantic.ollama-base-url=${ollama.url}",
+      "pmart.search.semantic.embedding-model=test-embed",
+      "pmart.search.semantic.similarity=0.5",
+      "pmart.search.semantic.knn-boost=3",
+      "pmart.search.semantic.knn-k=20",
+      "pmart.search.semantic.query-timeout=PT1.5S"
     })
+@org.wiremock.spring.EnableWireMock(
+    @org.wiremock.spring.ConfigureWireMock(name = "ollama", baseUrlProperties = "ollama.url"))
 @Import(TestJwtConfiguration.class)
 @Testcontainers
 class ProductSearchIT {
+
+  @org.wiremock.spring.InjectWireMock("ollama")
+  com.github.tomakehurst.wiremock.WireMockServer ollama;
+
+  String lastExit;
+
+  int embedCalls() {
+    return ollama
+        .findAll(
+            com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor(
+                com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/embed")))
+        .size();
+  }
+
+  void stubEmbed() {
+    StringBuilder v = new StringBuilder();
+    for (int i = 0; i < 1024; i++) {
+      v.append(i == 0 ? "" : ",").append(i == 0 ? "1.0" : "0.0");
+    }
+    ollama.stubFor(
+        com.github.tomakehurst.wiremock.client.WireMock.post(
+                com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo("/api/embed"))
+            .willReturn(
+                com.github.tomakehurst.wiremock.client.WireMock.aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"embeddings\":[[" + v + "]]}")));
+  }
 
   @Container
   static final GenericContainer<?> ES =
@@ -201,6 +240,7 @@ class ProductSearchIT {
             .retrieve()
             .toEntity(String.class);
     assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
+    lastExit = r.getHeaders().getFirst("X-Pmart-Search-Exit");
     return mapper.readTree(r.getBody());
   }
 
@@ -259,5 +299,39 @@ class ProductSearchIT {
     assertThat(none.path("total").asInt()).isZero();
     assertThat(none.path("similarItems").isArray()).isTrue();
     assertThat(none.path("similarItems").size()).isGreaterThan(0);
+  }
+
+  /**
+   * 판정(지시서 §6 · §10.1·10.3): 상품명이 맞으면 ES 에서 끝 — 검색어 임베딩 0회(캐시도 아님 — 처음 보는 검색어). 낱말 일부만 맞거나 0건이면 그때만
+   * 임베딩. 다음 쪽은 첫 쪽 방식을 커서로 이어 쓴다. 검색어 없음은 판정 대상 아님.
+   */
+  @Test
+  void enoughKeywordResultsSkipEmbeddingAndOthersUseIt() {
+    stubEmbed();
+    ollama.resetRequests();
+    search("?q=부침 두부&mfcId=MFC-1");
+    assertThat(lastExit).startsWith("ES:NAME_MATCH:");
+    assertThat(embedCalls()).as("충분 — 임베딩 0회").isZero();
+
+    search("?q=두부&mfcId=MFC-1&sort=PRICE_ASC"); // 표시 정렬이 달라도 판정은 관련도 순으로
+    assertThat(lastExit).startsWith("ES:NAME_MATCH:");
+    assertThat(embedCalls()).isZero();
+
+    search("?sort=NEWEST");
+    assertThat(lastExit).isEqualTo("KEYWORD");
+    assertThat(embedCalls()).isZero();
+
+    JsonNode partial = search("?q=매운 두부&mfcId=MFC-1&includeNotCarried=true");
+    assertThat(lastExit).startsWith("VECTOR:");
+    assertThat(embedCalls()).as("부족 — 그때만 임베딩").isEqualTo(1);
+    assertThat(partial.path("total").isNumber()).isTrue();
+
+    // 첫 쪽이 ES 면 다음 쪽도 ES(다시 판정하지 않음)
+    ollama.resetRequests();
+    JsonNode p1 = search("?q=두부&mfcId=MFC-1&size=1");
+    assertThat(lastExit).startsWith("ES:NAME_MATCH:");
+    search("?q=두부&mfcId=MFC-1&size=1&cursor=" + p1.path("page").path("nextCursor").asString());
+    assertThat(lastExit).isEqualTo("ES_CURSOR");
+    assertThat(embedCalls()).isZero();
   }
 }

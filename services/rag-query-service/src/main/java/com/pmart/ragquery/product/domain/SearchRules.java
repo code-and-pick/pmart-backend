@@ -107,13 +107,43 @@ public final class SearchRules {
         .encodeToString(("o:" + offset).getBytes(StandardCharsets.UTF_8));
   }
 
+  /**
+   * 상품 검색 ES First(ADR-0104 초안, 지시서 §6.3): 첫 쪽에서 고른 방식(키워드만 / 벡터 보충)을 다음 쪽도 그대로 쓰게 커서에 담는다 — "o:"
+   * 키워드만(search-service 와 같은 모양), "v:" 벡터 보충. 쪽마다 다시 판정하지 않는다(중복·누락 방지).
+   */
+  public record Page(int offset, boolean vector) {}
+
+  public static String cursor(int offset, boolean vector) {
+    return vector
+        ? Base64.getUrlEncoder()
+            .withoutPadding()
+            .encodeToString(("v:" + offset).getBytes(StandardCharsets.UTF_8))
+        : cursor(offset);
+  }
+
+  /** 커서 → 쪽(없으면 null — 첫 쪽). */
+  public static @Nullable Page page(@Nullable String cursor) {
+    if (cursor == null || cursor.isBlank()) {
+      return null;
+    }
+    boolean vector;
+    try {
+      vector =
+          new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8)
+              .startsWith("v:");
+    } catch (IllegalArgumentException e) {
+      throw new InvalidCursorException();
+    }
+    return new Page(offset(cursor), vector);
+  }
+
   public static int offset(@Nullable String cursor) {
     if (cursor == null || cursor.isBlank()) {
       return 0;
     }
     try {
       String raw = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-      if (!raw.startsWith("o:")) {
+      if (!raw.startsWith("o:") && !raw.startsWith("v:")) {
         throw new InvalidCursorException();
       }
       int offset = Integer.parseInt(raw.substring(2));

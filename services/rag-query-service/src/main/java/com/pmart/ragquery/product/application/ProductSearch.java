@@ -3,6 +3,7 @@
 package com.pmart.ragquery.product.application;
 
 import com.pmart.ragquery.product.domain.LabelRules;
+import com.pmart.ragquery.product.domain.ProductSearchJudge;
 import com.pmart.ragquery.product.domain.SearchRules;
 import com.pmart.ragquery.product.domain.SearchRules.Sort;
 import com.pmart.ragquery.product.infrastructure.CategoryTreeClient;
@@ -90,12 +91,17 @@ public class ProductSearch {
   public record Discount(
       long salePrice, int ratePercent, @Nullable String name, @Nullable Instant endsAt) {}
 
+  /**
+   * @param exit 상품 검색이 끝난 단계(ADR-0104 — 지표·응답 헤더용): ES(판정 통과 — 임베딩·kNN 0회), VECTOR(부족 — kNN 보충),
+   *     KEYWORD(판정 대상 아님 — 검색어 없음·초성·할인율순·의미 검색 꺼짐), 그리고 판정 사유
+   */
   public record Result(
       List<Hit> items,
       long total,
       @Nullable String nextCursor,
       Sort appliedSort,
-      List<String> appliedFilters) {}
+      List<String> appliedFilters,
+      String exit) {}
 
   /** 선택 가능한 필터 값과 현재 조건의 건수(색인 집계). */
   public record Facet(String key, String value, long count) {}
@@ -156,13 +162,26 @@ public class ProductSearch {
    */
   private final @Nullable Counter discountFallbacks;
 
+  /** 판정 기준(설정 pmart.search.judge.*) — 둘 다 있어야 판정을 켠다. 없으면 search-service 처럼 kNN 을 늘 섞는다. */
+  private final @Nullable Integer judgeTopK;
+
+  private final @Nullable Double judgeMinRatio;
+  private final @Nullable MeterRegistry meters;
+
   public ProductSearch(
       SearchIndex index,
       CategoryTreeClient categories,
       Clock clock,
       SearchProperties props,
-      ObjectProvider<MeterRegistry> meters) {
+      ObjectProvider<MeterRegistry> meters,
+      @org.springframework.beans.factory.annotation.Value("${pmart.search.judge.top-k:#{null}}")
+          @Nullable Integer judgeTopK,
+      @org.springframework.beans.factory.annotation.Value("${pmart.search.judge.min-ratio:#{null}}")
+          @Nullable Double judgeMinRatio) {
+    this.judgeTopK = judgeTopK;
+    this.judgeMinRatio = judgeMinRatio;
     MeterRegistry m = meters.getIfAvailable();
+    this.meters = m;
     this.discountFallbacks =
         m == null
             ? null
@@ -186,7 +205,8 @@ public class ProductSearch {
       Sort sort,
       int size,
       @Nullable String cursor) {
-    int from = SearchRules.offset(cursor);
+    SearchRules.Page page = SearchRules.page(cursor);
+    int from = page == null ? 0 : page.offset();
     String query = SearchRules.normalizeQuery(q);
     String center = mfcId == null || mfcId.isBlank() ? null : mfcId;
     boolean byDiscount = sort == Sort.DISCOUNT_RATE;
@@ -218,26 +238,36 @@ public class ProductSearch {
             namesFor(rest),
             extra(onSale ? onSaleFilter() : null, nut)));
     req.put("sort", sort(sort, query != null));
-    // 의미 검색(ADR-0088): 검색어 벡터와 가까운 상품을 같은 거르기로 더한다(점수 합 — 가중치 낮게, 키워드 일치가 앞). 초성·할인율순은 빼고
-    Map<String, Object> knn =
-        query == null || SearchRules.isChosungQuery(query) || byDiscount
-            ? null
-            : knn(query, (Map<?, ?>) req.get("query"));
-    if (knn != null) {
-      req.put("knn", knn);
-    }
+    // ES First(ADR-0104 초안, 지시서 §6): 키워드 결과를 먼저 판정하고 부족할 때만 검색어 벡터로 kNN 을 더한다(같은 거르기 — 점수 합).
+    // 다음 쪽은 첫 쪽의 방식을 커서로 이어 쓴다(다시 판정하지 않음). 판정 대상 아님 = 검색어 없음·초성·할인율순·의미 검색 꺼짐
+    boolean eligible =
+        query != null && !SearchRules.isChosungQuery(query) && !byDiscount && semanticReady();
+    String exit;
     JsonNode res;
-    try {
+    if (!eligible) {
+      exit = "KEYWORD";
       res = index.search(SearchIndex.PRODUCTS, req);
-    } catch (RuntimeException e) {
-      if (knn == null) {
-        throw e;
+    } else if (page != null) {
+      exit = page.vector() ? "VECTOR_CURSOR" : "ES_CURSOR";
+      res = page.vector() ? withKnn(query, req) : index.search(SearchIndex.PRODUCTS, req);
+    } else if (!judging()) {
+      exit = "VECTOR_ALWAYS"; // 판정 기준 설정 없음 — search-service 와 같은 동작
+      res = withKnn(query, req);
+    } else {
+      JsonNode keyword = index.search(SearchIndex.PRODUCTS, req);
+      // 판정은 관련도 순 상위로 — 다른 정렬(가격·인기…)이면 관련도 순 상위 topK 를 따로 작게 읽는다(표시 정렬과 판정 신호를 나눔, 지시서 §6.1)
+      JsonNode probe = sort == Sort.RELEVANCE && size >= judgeTopK ? keyword : relevanceProbe(req);
+      ProductSearchJudge.Verdict v =
+          ProductSearchJudge.judge(query, names(probe), judgeTopK, judgeMinRatio);
+      if (v.sufficient()) {
+        exit = "ES:" + v.reason() + ":" + v.matched() + "/" + v.considered();
+        res = keyword;
+      } else {
+        exit = "VECTOR:" + v.reason() + ":" + v.matched() + "/" + v.considered();
+        res = withKnn(query, req);
       }
-      // 벡터 칸이 아직 없는 색인(재색인 전) 등 — 키워드만으로 다시(검색은 실패시키지 않는다)
-      log.warn("의미 검색 질의 실패 — 키워드만: {}", e.getClass().getSimpleName());
-      req.remove("knn");
-      res = index.search(SearchIndex.PRODUCTS, req);
     }
+    count(exit);
     List<Hit> out = new ArrayList<>();
     for (JsonNode h : res.path("hits").path("hits")) {
       out.add(withPath(hit(h.path("_source"), center)));
@@ -248,10 +278,74 @@ public class ProductSearch {
       out = SearchRules.pageOf(sortByDiscount(out), from, size);
     }
     int pos = from + out.size();
-    String next = SearchRules.hasNext(pos, total, !out.isEmpty()) ? SearchRules.cursor(pos) : null;
+    boolean vectorUsed = exit.startsWith("VECTOR");
+    String next =
+        SearchRules.hasNext(pos, total, !out.isEmpty())
+            ? SearchRules.cursor(pos, vectorUsed && !"VECTOR_ALWAYS".equals(exit))
+            : null;
     List<String> applied = new ArrayList<>();
     filters.forEach((k, vs) -> vs.forEach(v -> applied.add(k + "." + v)));
-    return new Result(out, total, next, sort, List.copyOf(applied));
+    return new Result(out, total, next, sort, List.copyOf(applied), exit);
+  }
+
+  private boolean semanticReady() {
+    return vectors != null && semantic != null && semantic.searchReady();
+  }
+
+  private boolean judging() {
+    return judgeTopK != null && judgeTopK > 0 && judgeMinRatio != null;
+  }
+
+  /** 같은 거르기·검색어로 관련도 순 상위 topK 의 이름만. */
+  private JsonNode relevanceProbe(Map<String, Object> req) {
+    Map<String, Object> probe = new LinkedHashMap<>();
+    probe.put("from", 0);
+    probe.put("size", judgeTopK);
+    probe.put("_source", List.of("name"));
+    probe.put("query", req.get("query"));
+    probe.put("sort", List.of(Map.of("_score", Map.of("order", "desc"))));
+    return index.search(SearchIndex.PRODUCTS, probe);
+  }
+
+  private static List<String> names(JsonNode res) {
+    List<String> out = new ArrayList<>();
+    for (JsonNode h : res.path("hits").path("hits")) {
+      out.add(h.path("_source").path("name").asString(""));
+    }
+    return out;
+  }
+
+  /** kNN 을 더해 검색(벡터를 못 얻으면 키워드만). 벡터 칸이 없는 색인 등 실패면 키워드만으로 다시 — 검색은 실패시키지 않는다. */
+  private JsonNode withKnn(String query, Map<String, Object> req) {
+    Map<String, Object> knn = knn(query, (Map<?, ?>) req.get("query"));
+    if (knn == null) {
+      return index.search(SearchIndex.PRODUCTS, req);
+    }
+    Map<String, Object> withVec = new LinkedHashMap<>(req);
+    withVec.put("knn", knn);
+    try {
+      return index.search(SearchIndex.PRODUCTS, withVec);
+    } catch (RuntimeException e) {
+      log.warn("의미 검색 질의 실패 — 키워드만: {}", e.getClass().getSimpleName());
+      return index.search(SearchIndex.PRODUCTS, req);
+    }
+  }
+
+  /**
+   * 끝난 단계 지표(pmart.search.product.exit — exit = ES·VECTOR·KEYWORD…, reason = 판정 사유). 검색어는 넣지 않는다.
+   */
+  private void count(String exit) {
+    MeterRegistry m = meters;
+    if (m == null) {
+      return;
+    }
+    String[] parts = exit.split(":"); // 단계:사유:맞음/본수 — 지표에는 단계·사유만(숫자는 헤더에만)
+    Counter.builder("pmart.search.product.exit")
+        .description("상품 검색이 끝난 단계(ES 판정 통과·벡터 보충·판정 대상 아님)")
+        .tag("exit", parts[0])
+        .tag("reason", parts.length > 1 ? parts[1] : "-")
+        .register(m)
+        .increment();
   }
 
   /** kNN 부분(ADR-0088). 거르기는 키워드 질의의 filter·must_not 그대로(센터 취급·카테고리·가격·필터·판매중지). 벡터를 못 얻으면 null. */

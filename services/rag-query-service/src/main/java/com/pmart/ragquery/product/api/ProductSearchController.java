@@ -110,26 +110,29 @@ public class ProductSearchController implements SearchApi {
                 .distinct()
                 .toList(),
             mfcId);
-    return ResponseEntity.ok(
-        new SearchProducts200Response()
-            .query(SearchRules.normalizeQuery(q))
-            .items(r.items().stream().map(h -> card(h, detail)).toList())
-            .total((int) r.total())
-            .page(
-                new SearchProducts200ResponsePage()
-                    .nextCursor(r.nextCursor())
-                    .size(r.items().size()))
-            .appliedSort(
-                SearchProducts200Response.AppliedSortEnum.fromValue(r.appliedSort().name()))
-            .correctedQuery(o.correctedQuery())
-            .suggestedQuery(o.suggestedQuery())
-            .appliedFilters(r.appliedFilters())
-            .similarItems(
-                similar.isEmpty() ? null : similar.stream().map(h -> card(h, detail)).toList())
-            .asOf(
-                new SearchProducts200ResponseAsOf()
-                    .asOf(OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC))
-                    .freshness(SearchProducts200ResponseAsOf.FreshnessEnum.CURRENT)));
+    // 끝난 단계(ES·VECTOR:<사유>·KEYWORD…) — 측정·확인용 헤더(본문 계약은 그대로, 검색어는 넣지 않음)
+    return ResponseEntity.ok()
+        .header("X-Pmart-Search-Exit", r.exit())
+        .body(
+            new SearchProducts200Response()
+                .query(SearchRules.normalizeQuery(q))
+                .items(r.items().stream().map(h -> card(h, detail)).toList())
+                .total((int) r.total())
+                .page(
+                    new SearchProducts200ResponsePage()
+                        .nextCursor(r.nextCursor())
+                        .size(r.items().size()))
+                .appliedSort(
+                    SearchProducts200Response.AppliedSortEnum.fromValue(r.appliedSort().name()))
+                .correctedQuery(o.correctedQuery())
+                .suggestedQuery(o.suggestedQuery())
+                .appliedFilters(r.appliedFilters())
+                .similarItems(
+                    similar.isEmpty() ? null : similar.stream().map(h -> card(h, detail)).toList())
+                .asOf(
+                    new SearchProducts200ResponseAsOf()
+                        .asOf(OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC))
+                        .freshness(SearchProducts200ResponseAsOf.FreshnessEnum.CURRENT)));
   }
 
   /** 카드 + 판매 가능(센터를 줬을 때만, 없으면 UNKNOWN)·"N개 남음". */
