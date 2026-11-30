@@ -142,3 +142,15 @@
 5. **땅콩 — 원재료 순서**(사용자 "성분 종류에서 제일 앞에 오는게 많은 함량"): product-content 0.12.0 `search.ingredients`(`IngredientRules` — "원재료명 및 함량:" 줄을 괄호 밖 쉼표로, LAN 383/504 상품), 색인 `products-v12`(ingredients·ingredientFirst·ingredientTop3), Logstash 가 채움, rag-query 알레르기 질의에서 첫 원재료 6·앞 3개 3 가산(순서만 — 거르기·판정은 allergens). 시험 IngredientRulesTest·ProductSearchIT(땅콩버터가 우도땅콩 막걸리보다 위 — 이전 구현이면 실패).
 6. **카테고리 사본 버그 고침**: 다시 채우기 직후 사건이 오면 옛 판 노드가 남던 것(새로 고침 전이라 지우기 검색이 못 봄 — "흔들리는 시험"으로 보였던 것) → 지우기 전 `_refresh`, 투영 역할에 사본 두 색인 `maintenance`(es-security).
 - 시험: product-content 36·8, search-service 59·27, rag-query 31·10 실패 0. **배포 전**(Docker Hub 한도) — 배포 때: es-security(maintenance) → product-content 0.12.0 → search-service(정의 v12·Logstash·refresh) → **재색인 products-v12**(REINDEX.md, 사용자 확인) → rag-query.
+
+## 16. 배포·재색인 products-v12 (2026-12-01 01:20~01:50 KST, 사용자 "제한 풀렸다 배포해줘"·"재색인도 바로해줘")
+- 이미지(백엔드 `fc922b3c1`): product-content `4bc4f0f4a953`(pc2 — `search.ingredients`, "스키피 땅콩버터" → 첫 원재료 "땅콩 93.0%"), search-service `da78456ec433`(pc2), rag-query `95c7bcf344d8`(pc4). es-security(투영 maintenance).
+- **reindex.sh 가 보안 전 http 그대로**였다 → https·계정(읽기 ops-read, 바꾸기 es-init)으로 고침.
+- 첫 재생: **DLT 6,867** — 파이프라인의 ES 조회 http 필터(가격·취급 _mget 등)에 계정·CA 가 없어 PKIX 실패(2026-11-30 보안 전환 때 출력에만 넣음 — 그 뒤 상품·가격·취급 사건이 오면 v11 에서도 같았을 것). render.sh 가 http 필터에도 계정·CA, es-security 의 Logstash 역할에 읽기·maintenance → 별칭 그대로 둔 채 Logstash 정지(stop) → v12·그룹 삭제 → 다시 재생: DLT 늘지 않음, 505건.
+- R-46 옛 센터 ID `MFC-SEED-01` 이 v12 carriedMfcIds 503건에 되살아남 → painless 로 MFC-BJG-01 로(503 고침, 남음 0). sku-handlings 는 옛 키 없음.
+- 의미 칸 복사 `semantic-copy.py`(새 스크립트) 505/505. 동의어 분석기: v12 는 처음부터 동작(달걀→[계란, 달걀]).
+- 대조(v11 ↔ v12, 새 칸·갱신 시각 제외): 키 505=505, **다른 칸 없음**. 원재료 있는 상품 383.
+- switch(01:41) → search-service·rag-query 배포(ERROR 0) → finish(Logstash 별칭으로, 그룹 search-index-logstash-v12, 옛 그룹 삭제). products-v11 은 되돌림용으로 남김(`reindex.sh drop products-v11` 는 확인 뒤).
+- 게이트웨이 확인: "땅콩 함유" 땅콩버터가 1~3위(막걸리 1위 아님), "그릭요구르트" ES 종료(동의어 판정, 73ms), "떡뽁이" 교정 뒤 ES, "무항생제 계란" 아직 벡터(계란 동의어 승인 대기).
+- 계란 동의어: seed-md 요청·제출 → 승인 `AP-ab84d89c…` **대기** — seed-approver 에 SEARCH_SYNONYM 승인 권한(OPERATOR_ADMIN) 없음, claude-dev 로 승인하는 것은 자동 권한 검사가 막음(감독 우회).
+- 지시서 v2(20:51) §2.2 지적 — mfc-inventory 발행기 null 읽기 순서 버그 고침(코드·시험, **배포 전**).
