@@ -1,0 +1,1447 @@
+{
+ "_comment": "현재 방식(search-service — 키워드+kNN 항상, 가용 API) 기준 결과 2026-11-30 저녁, 게이트웨이 공개 경로·토큰 없음. 순위·이름은 이 시각 LAN 실제 응답.",
+ "rows": [
+  {
+   "id": "P01",
+   "q": "햇반 발아현미밥",
+   "params": {},
+   "status": 200,
+   "ms": 446,
+   "total": 15,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "햇반 발아현미밥 210g 3입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 발아현미밥130g 6입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 발아현미밥 작은공기 130g 3입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] 햇반 발아현미밥 작은공기 130g 3입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 100% 국내산 현미로 지은밥 130g 3입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 식감좋은 발효곤약밥 145g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 흑미밥 210g 8입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 컵반 미역국밥 167g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] [배민이지] 식감좋은 발효곤약밥 145g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 흑미밥 작은공기 130g 3입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P02",
+   "q": "서울우유 1000ml",
+   "params": {},
+   "status": 200,
+   "ms": 504,
+   "total": 20,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "서울우유 1000ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 서울우유 1000ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "서울우유 저지방우유 1000ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "서울우유 신선한 우유로 만든 생크림 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "서울우유 아침에 버터 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "매일우유 저지방1% 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[3개 묶음] 비요뜨 쵸코링 138g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "매일우유 오리지널 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 갓 짜낸 1급A 우유 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "서울우유 체다슬라이스 치즈 54g (18g×3매)",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P03",
+   "q": "라라스윗",
+   "params": {},
+   "status": 200,
+   "ms": 384,
+   "total": 12,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]라라스윗 초콜릿 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 바닐라빈 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 생우유 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 생요거트 망고 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 생요거트 플레인 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 초코바 바닐라맛 아이스크림 360ml (90ml × 4개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 제주감귤 제로바 420ml (70ml x 6개입)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 자두 제로바 아이스크림 420ml (70ml x 6개입)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 포도 제로바 아이스크림 420ml (70ml x 6개입)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 생우유 모나카 아이스크림 560ml (140ml × 4개)",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P04",
+   "q": "라면",
+   "params": {},
+   "status": 200,
+   "ms": 369,
+   "total": 13,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "팔도 틈새라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 신라면 건면 97g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 신라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "삼양라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오뚜기 열라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오뚜기 진라면 매운맛 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 안성탕면 125g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 너구리 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오뚜기 스낵면 108g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "이태리부대찌개 햄듬뿍 이태리부대전골 929g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P05",
+   "q": "매운 라면",
+   "params": {},
+   "status": 200,
+   "ms": 322,
+   "total": 9,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "오뚜기 진라면 매운맛 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 너구리 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 신라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][2개 묶음] 미미네 어묵많이 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]미미네 어묵많이 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][2개 묶음] NEW 미미네 오리지널 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "삼양라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]NEW 미미네 오리지널 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오뚜기 열라면 120g 5입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P06",
+   "q": "무항생제 계란",
+   "params": {},
+   "status": 200,
+   "ms": 402,
+   "total": 16,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "양지뜨레 무항생제 대란 30구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 무항생제 대란 10구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 무항생제 특란 10구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 무항생제 대란 20구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 무항생제 백색 대란 30구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "풀무원 무항생제 1+등급 목초란 10구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "청계원 무항생제 1등급 대란 4구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "유정마을 동물복지 무항생제 1번 유정란 10구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "신선한 자연방사 무항생제 1번 유정란 10구",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 자연방사 난각1번 무항생제 유정란 10구",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P07",
+   "q": "저당 아이스크림",
+   "params": {},
+   "status": 200,
+   "ms": 408,
+   "total": 20,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]라라스윗 저당 생요거트 망고 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 생요거트 플레인 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 생우유 모나카 아이스크림 560ml (140ml × 4개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 초코바 말차맛 아이스크림 360ml (90ml × 4개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 쿠키앤크림 초코바 아이스크림 360ml (90ml × 4개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 초코바 바닐라맛 아이스크림 360ml (90ml × 4개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 생우유 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]무화당 저당 생크림롤 100g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]하겐다즈 딸기 미니컵 100ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]롯데 티코 미니 쿠앤크 170ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P08",
+   "q": "비 오는 날 국물",
+   "params": {},
+   "status": 200,
+   "ms": 874,
+   "total": 3,
+   "correctedQuery": null,
+   "suggestedQuery": "비 오늘 날 국물",
+   "top": [
+    {
+     "name": "[냉동]NEW 미미네 오리지널 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][2개 묶음] NEW 미미네 오리지널 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]석관동 국물떡볶이 490g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P09",
+   "q": "야식 안주",
+   "params": {},
+   "status": 200,
+   "ms": 318,
+   "total": 1,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]청정원 안주야 직화무뼈닭발 160g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P10",
+   "q": "아이 간식",
+   "params": {},
+   "status": 200,
+   "ms": 294,
+   "total": 13,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "바베큐 오징어 오리지널 100g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "부드러운 오징어 장족 150g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "버터구이 오징어 25g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "정화식품 왕오징어구이 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "몸통만 마른오징어 150g 내외 (3~5미)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[3개 묶음] 한성 몬스터크랩 72g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "바오 유기농가마솥 누룽지 300g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][5개 묶음] 쌀로만든 피자떡마리 100g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 단팥붕어빵 300g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]할머니분식 줄서서 먹는 강릉식 쫀득감자 200g 배민단독",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P11",
+   "q": "그릭요구르트",
+   "params": {},
+   "status": 200,
+   "ms": 393,
+   "total": 9,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "그릭데이 그릭요거트 시그니처 100g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 그릭데이 그릭요거트 시그니처 100g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 요즘 플레인 그릭요거트 100g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "요즘 마시는 그릭요거트 스타터 1.8L",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "그릭데이 플레인 요거트 1.8L",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "매일바이오 무가당 그릭요거트 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "빙그레 요플레 오리지널 딸기 85g 4입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]상하목장 그릭요거트 프로즌 플레인 220ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "빙그레 요플레 복숭아 85g 4입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P12",
+   "q": "떡뽁이",
+   "params": {},
+   "status": 200,
+   "ms": 294,
+   "total": 5,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]추억의 국민학교 떡볶이 오리지널맛 600g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 매콤달달 떡볶이 520g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 국산 떡국떡 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][2개 묶음] 미미네 어묵많이 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]NEW 미미네 오리지널 국물떡볶이 570g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P13",
+   "q": "김치왕만두",
+   "params": {},
+   "status": 200,
+   "ms": 399,
+   "total": 8,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동][배민이지] 아삭매콤한 김치 왕만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 진한 김치만두 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]만두장성 시장 김치만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]풀무원 얇은피 꽉찬 속 김치만두 400g×2개입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][3개 묶음] 굽네 닭가슴살 김치만두 180g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[시험] 고기 왕만두 1kg",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 국내산 돼지고기 왕교자만두 455g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]호밍스 초간편 국물요리 묵은지김치찌개 190g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P14",
+   "q": "ㄷㅂ",
+   "params": {},
+   "status": 200,
+   "ms": 79,
+   "total": 60,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[시험] 국산콩 두부 300g",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "동원 더바삭한 양반김 5g×12봉",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "햇반 컵반 치킨마요 덮밥 233g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]더바른도시락 식단 BEST 6종",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "만전김 두번구운 김밥김 25g(10매)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "단백질과자점 고단백 누네띠네 55g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]더바른 저당 밥알찹쌀떡 600g (60g×10개입)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]더바른 딸기크림떡 360g (60g×6개입)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][3개 묶음] 서주 더블더블 딸기&사과 125ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "참프레 동물복지 냉장 닭볶음탕용 800g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P15",
+   "q": "자동차 타이어",
+   "params": {},
+   "status": 200,
+   "ms": 439,
+   "total": 0,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [],
+   "similar": 20
+  },
+  {
+   "id": "P16",
+   "q": "우유",
+   "params": {
+    "onSale": "true"
+   },
+   "status": 200,
+   "ms": 446,
+   "total": 36,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "서울우유 신선한 우유로 만든 생크림 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "서울우유 저지방우유 1000ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "매일 소화가 잘되는 우유 930ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "파스퇴르 우유 100% 생크림 250ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 갓 짜낸 1급A 우유 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "서울우유 1000ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "풀무원 우유또띠아 225g 5개입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[배민이지] 동물복지 무항생제 우유 900mL",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "매일우유 오리지널 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "건국우유 생크림 200ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P17",
+   "q": "막걸리",
+   "params": {
+    "sort": "PRICE_ASC"
+   },
+   "status": 200,
+   "ms": 317,
+   "total": 10,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "국순당 쌀막걸리 5.8도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "호랑이생막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "느린마을막걸리 방울톡 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "느린마을 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "조은술세종 우도땅콩 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "자연담은복분자막걸리 6도 360ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 느린마을 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "배혜정도가 우곡생주 생막걸리 10도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "해창막걸리 9도 900ml",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "복순도가 손막걸리 6.5도 935ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P18",
+   "q": "",
+   "params": {
+    "categoryId": "p02-c01-l01"
+   },
+   "status": 200,
+   "ms": 52,
+   "total": 10,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "오뚜기 열라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 안성탕면 125g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 신라면 건면 97g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "삼양라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 멸치칼국수 98g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 너구리 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "팔도 틈새라면 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오뚜기 진라면 매운맛 120g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오뚜기 스낵면 108g 5입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "농심 신라면 120g 5입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P19",
+   "q": "국내산 돼지고기",
+   "params": {},
+   "status": 200,
+   "ms": 339,
+   "total": 18,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동][배민이지] 국내산 돼지고기 왕교자만두 455g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "무항생제 한돈 냉장 목심 구이용 600g(1등급이상 암퇘지)",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "무항생제 한돈 냉장 뒷다리 불고기용 600g(1등급이상 암퇘지)",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "무항생제 한돈 냉장 앞다리 덩어리 600g(1등급이상 암퇘지)",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "[냉동][배민이지] 부산식 돼지수육국밥 700g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][2개 묶음] [배민이지] 부산식 돼지수육국밥 700g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "IBP 미국산 냉장 통삼겹살 1kg",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]킬로미트 오겹살 보쌈용 1kg 배민단독",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]킬로미트 목전지 대패구이 1kg 배민단독",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]킬로미트 오겹살 구이용 1kg 배민단독",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "P20",
+   "q": "요거트",
+   "params": {
+    "filters": "nutrition.저당"
+   },
+   "status": 200,
+   "ms": 310,
+   "total": 2,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "매일바이오 무가당 그릭요거트 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 그릭데이 그릭요거트 시그니처 100g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F01",
+   "q": "비비고 진한 김치만두",
+   "params": {},
+   "status": 200,
+   "ms": 402,
+   "total": 8,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]비비고 진한 김치만두 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]만두장성 시장 김치만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 아삭매콤한 김치 왕만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][3개 묶음] 굽네 닭가슴살 김치만두 180g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]풀무원 얇은피 꽉찬 속 김치만두 400g×2개입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]부침명장 한입아삭 김치전 300g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]만두장성 시장 부추고기만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 왕교자 455g 2개입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F02",
+   "q": "상하목장",
+   "params": {},
+   "status": 200,
+   "ms": 304,
+   "total": 7,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "상하목장 유기농우유 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "상하목장 유기농 요거트 플레인 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]상하목장 아이스크림 밀크 474ml (파인트)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]상하목장 그릭요거트 프로즌 플레인 220ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] 매일 상하목장 유기농 멸균우유 125ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "상하 유기농주스 사과딸기케일 125ml 4입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "상하 유기농주스 사과오렌지케일 125ml 4입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F03",
+   "q": "만두",
+   "params": {},
+   "status": 200,
+   "ms": 296,
+   "total": 9,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]만두장성 시장 부추고기만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[시험] 고기 왕만두 1kg",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 아삭매콤한 김치 왕만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]만두장성 시장 김치만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 진한 김치만두 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]풀무원 얇은피 꽉찬 속 김치만두 400g×2개입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 국내산 돼지고기 왕교자만두 455g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][3개 묶음] 굽네 닭가슴살 김치만두 180g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 왕교자 455g 2개입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F04",
+   "q": "유기농 주스",
+   "params": {},
+   "status": 200,
+   "ms": 310,
+   "total": 9,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "상하 유기농주스 사과딸기케일 125ml 4입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "상하 유기농주스 사과오렌지케일 125ml 4입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "PMart 제주 감귤 주스 1L × 6병",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "상하목장 유기농우유 900ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "상하목장 유기농 요거트 플레인 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] 매일 상하목장 유기농 멸균우유 125ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]제주성이시돌목장 녹차우유젤라또 100ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]제주성이시돌목장 요거트젤라또 100ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "친환경 양배추 1/2컷 500g 이상",
+     "availability": "SOLD_OUT"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F05",
+   "q": "제로 콜라",
+   "params": {},
+   "status": 200,
+   "ms": 385,
+   "total": 9,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[4개 묶음] 코카콜라 제로 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] 펩시 제로 슈거 라임향 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 펩시 제로슈거 라임향 1.5L",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 칠성사이다 제로 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "나랑드사이다 제로 1.5L",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] CLOOP 애사비소다 오리지널 제로 500ml",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "하이트 제로 무알콜 음료 350ml 6개 (무알콜/성인용)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "코카콜라 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[6개 묶음] 칠성사이다 제로 250ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F06",
+   "q": "혼술 안주",
+   "params": {},
+   "status": 200,
+   "ms": 404,
+   "total": 0,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [],
+   "similar": 2
+  },
+  {
+   "id": "F07",
+   "q": "다이어트 밥",
+   "params": {},
+   "status": 200,
+   "ms": 406,
+   "total": 0,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [],
+   "similar": 20
+  },
+  {
+   "id": "F08",
+   "q": "캠핑 고기",
+   "params": {},
+   "status": 200,
+   "ms": 389,
+   "total": 0,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [],
+   "similar": 12
+  },
+  {
+   "id": "F09",
+   "q": "코카콜나",
+   "params": {},
+   "status": 200,
+   "ms": 378,
+   "total": 4,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "코카콜라 1.5L",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "코카콜라 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[4개 묶음] 코카콜라 제로 500ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "코카콜라 1.5L + 스프라이트 1.5L",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F10",
+   "q": "나랑드 사이다 제로",
+   "params": {},
+   "status": 200,
+   "ms": 339,
+   "total": 3,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "나랑드사이다 제로 1.5L",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[6개 묶음] 칠성사이다 제로 250ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 칠성사이다 제로 500ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F11",
+   "q": "ㅁㄱㄹ",
+   "params": {},
+   "status": 200,
+   "ms": 59,
+   "total": 17,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "느린마을 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[2개 묶음] 느린마을 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "조은술세종 우도땅콩 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "해창막걸리 9도 900ml",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "호랑이생막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "국순당 쌀막걸리 5.8도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "복순도가 손막걸리 6.5도 935ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "느린마을막걸리 방울톡 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오늘도 와사비 크래미 계란 메밀김밥 290g 배민단독",
+     "availability": "SOLD_OUT"
+    },
+    {
+     "name": "자연담은복분자막걸리 6도 360ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F12",
+   "q": "노트북 충전기",
+   "params": {},
+   "status": 200,
+   "ms": 340,
+   "total": 0,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [],
+   "similar": 20
+  },
+  {
+   "id": "F13",
+   "q": "만두",
+   "params": {
+    "includeNotCarried": "false"
+   },
+   "status": 200,
+   "ms": 57,
+   "total": 9,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동]만두장성 시장 부추고기만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[시험] 고기 왕만두 1kg",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 아삭매콤한 김치 왕만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]만두장성 시장 김치만두 400g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 진한 김치만두 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]풀무원 얇은피 꽉찬 속 김치만두 400g×2개입",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 국내산 돼지고기 왕교자만두 455g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][3개 묶음] 굽네 닭가슴살 김치만두 180g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]비비고 왕교자 455g 2개입",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F14",
+   "q": "아이스크림",
+   "params": {
+    "sort": "POPULAR"
+   },
+   "status": 200,
+   "ms": 311,
+   "total": 33,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "[냉동][5개 묶음] 서주 초코멜로바 아이스크림 75ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 생요거트 망고 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][4개 묶음] 오레오 바 아이스크림 92ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동][배민이지] 메이플&바닐라 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]상하목장 아이스크림 밀크 474ml (파인트)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 저당 초코바 바닐라맛 아이스크림 360ml (90ml × 4개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]빙그레 투게더 미니어처 270ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]롯데 티코 밀크초코 510ml (34ml×15개)",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 바닐라빈 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]라라스윗 생우유 파인트 아이스크림 474ml",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  },
+  {
+   "id": "F15",
+   "q": "땅콩 함유",
+   "params": {},
+   "status": 200,
+   "ms": 394,
+   "total": 13,
+   "correctedQuery": null,
+   "suggestedQuery": null,
+   "top": [
+    {
+     "name": "조은술세종 우도땅콩 막걸리 6도 750ml",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "스키피 땅콩버터 청크 462g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오넛티 땅콩버터 오리지널 100% 80g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "오넛티 땅콩버터 오리지널 100% 230g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "넛츠그린 무가당 땅콩버터 스프레드 (스무스) 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]우물우물 영화관 땅콩버터 오징어 몸통 80g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "풀무원 특등급 국산콩 무농약 콩나물 200g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "The푸짐한 소고기 샤브샤브 835g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]보양옥 묵은지청국장 550g",
+     "availability": "AVAILABLE"
+    },
+    {
+     "name": "[냉동]올드페리도넛 시그니처 4종 세트 680g",
+     "availability": "AVAILABLE"
+    }
+   ],
+   "similar": 0
+  }
+ ]
+}

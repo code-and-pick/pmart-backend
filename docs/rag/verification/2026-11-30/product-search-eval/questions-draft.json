@@ -1,0 +1,333 @@
+{
+ "_comment": "상품 검색 평가셋 초안(2026-11-30 PC 1 세션 — 사용자 결정: 세션 초안 + 사용자 정답 검토). 정답 기준·기대 종료는 초안이고 사람 검토 전. split dev=조정용(판정 기준 고르기), final=최종 확인용(고르는 데 쓰지 않음). 공통 mfcId=MFC-BJG-01.",
+ "mfcId": "MFC-BJG-01",
+ "items": [
+  {
+   "id": "P01",
+   "split": "dev",
+   "kind": "정확명",
+   "q": "햇반 발아현미밥",
+   "params": {},
+   "criteria": "이름에 '햇반'과 '발아현미' 가 모두 있는 상품이 1위",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P02",
+   "split": "dev",
+   "kind": "정확명",
+   "q": "서울우유 1000ml",
+   "params": {},
+   "criteria": "서울우유 1000ml(낱개·묶음) 상위",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P03",
+   "split": "dev",
+   "kind": "브랜드",
+   "q": "라라스윗",
+   "params": {},
+   "criteria": "라라스윗 상품만 상위 10개 모두",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P04",
+   "split": "dev",
+   "kind": "상품군",
+   "q": "라면",
+   "params": {},
+   "criteria": "라면(봉지·컵) 상품이 상위 10개 대부분, 라면 아닌 것(라면사리 제외 기준은 검토)",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P05",
+   "split": "dev",
+   "kind": "속성",
+   "q": "매운 라면",
+   "params": {},
+   "criteria": "매운맛 라면(진라면 매운맛·틈새라면 등) 상위 — '라면'만 맞고 맵지 않은 것은 뒤",
+   "expectedExitDraft": "VECTOR?"
+  },
+  {
+   "id": "P06",
+   "split": "dev",
+   "kind": "속성",
+   "q": "무항생제 계란",
+   "params": {},
+   "criteria": "무항생제 표기 계란 상위",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P07",
+   "split": "dev",
+   "kind": "속성",
+   "q": "저당 아이스크림",
+   "params": {},
+   "criteria": "저당·제로 표기 아이스크림 상위",
+   "expectedExitDraft": "ES?"
+  },
+  {
+   "id": "P08",
+   "split": "dev",
+   "kind": "상황",
+   "q": "비 오는 날 국물",
+   "params": {},
+   "criteria": "국·탕·찌개·전골·라면 등 국물 요리 상위",
+   "expectedExitDraft": "VECTOR"
+  },
+  {
+   "id": "P09",
+   "split": "dev",
+   "kind": "상황",
+   "q": "야식 안주",
+   "params": {},
+   "criteria": "닭발·곱창·닭강정·떡볶이 등 야식·안주류",
+   "expectedExitDraft": "VECTOR"
+  },
+  {
+   "id": "P10",
+   "split": "dev",
+   "kind": "상황",
+   "q": "아이 간식",
+   "params": {},
+   "criteria": "어린이 치즈·요거트·주스 등 아이용 간식",
+   "expectedExitDraft": "VECTOR"
+  },
+  {
+   "id": "P11",
+   "split": "dev",
+   "kind": "오타",
+   "q": "그릭요구르트",
+   "params": {},
+   "criteria": "그릭요거트 상품(동의어·교정)",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P12",
+   "split": "dev",
+   "kind": "오타",
+   "q": "떡뽁이",
+   "params": {},
+   "criteria": "떡볶이 상품(교정 correctedQuery)",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P13",
+   "split": "dev",
+   "kind": "띄어쓰기",
+   "q": "김치왕만두",
+   "params": {},
+   "criteria": "김치 왕만두 상품",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P14",
+   "split": "dev",
+   "kind": "초성",
+   "q": "ㄷㅂ",
+   "params": {},
+   "criteria": "두부 등 초성 일치 상품, 임베딩 없음",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P15",
+   "split": "dev",
+   "kind": "결과없음",
+   "q": "자동차 타이어",
+   "params": {},
+   "criteria": "0건 또는 무관한 상품을 채우지 않음(similarItems 별도)",
+   "expectedExitDraft": "ES/0"
+  },
+  {
+   "id": "P16",
+   "split": "dev",
+   "kind": "필터",
+   "q": "우유",
+   "params": {
+    "onSale": "true"
+   },
+   "criteria": "할인 중인 우유만",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P17",
+   "split": "dev",
+   "kind": "정렬",
+   "q": "막걸리",
+   "params": {
+    "sort": "PRICE_ASC"
+   },
+   "criteria": "막걸리만, 가격 오름차순",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P18",
+   "split": "dev",
+   "kind": "카테고리",
+   "q": "",
+   "params": {
+    "categoryId": "p02-c01-l01"
+   },
+   "criteria": "빈 검색어 카테고리 탐색 — 그 카테고리 상품, 임베딩 없음",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P19",
+   "split": "dev",
+   "kind": "원산지",
+   "q": "국내산 돼지고기",
+   "params": {},
+   "criteria": "국내산 표기 돼지고기 상품",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "P20",
+   "split": "dev",
+   "kind": "영양필터",
+   "q": "요거트",
+   "params": {
+    "filters": "nutrition.저당"
+   },
+   "criteria": "저당 기준 충족 요거트만",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F01",
+   "split": "final",
+   "kind": "정확명",
+   "q": "비비고 진한 김치만두",
+   "params": {},
+   "criteria": "그 상품 1위",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F02",
+   "split": "final",
+   "kind": "브랜드",
+   "q": "상하목장",
+   "params": {},
+   "criteria": "상하목장 상품 상위",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F03",
+   "split": "final",
+   "kind": "상품군",
+   "q": "만두",
+   "params": {},
+   "criteria": "만두 상품 대부분",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F04",
+   "split": "final",
+   "kind": "속성",
+   "q": "유기농 주스",
+   "params": {},
+   "criteria": "유기농 주스 상위",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F05",
+   "split": "final",
+   "kind": "속성",
+   "q": "제로 콜라",
+   "params": {},
+   "criteria": "제로 콜라·제로 탄산 상위(일반 콜라는 뒤)",
+   "expectedExitDraft": "VECTOR?"
+  },
+  {
+   "id": "F06",
+   "split": "final",
+   "kind": "상황",
+   "q": "혼술 안주",
+   "params": {},
+   "criteria": "안주류(닭강정·곱창·감자칩 등)",
+   "expectedExitDraft": "VECTOR"
+  },
+  {
+   "id": "F07",
+   "split": "final",
+   "kind": "상황",
+   "q": "다이어트 밥",
+   "params": {},
+   "criteria": "곤약밥·저칼로리 즉석밥(라이스플랜 등)",
+   "expectedExitDraft": "VECTOR"
+  },
+  {
+   "id": "F08",
+   "split": "final",
+   "kind": "상황",
+   "q": "캠핑 고기",
+   "params": {},
+   "criteria": "구이용 삼겹살·목살 등",
+   "expectedExitDraft": "VECTOR"
+  },
+  {
+   "id": "F09",
+   "split": "final",
+   "kind": "오타",
+   "q": "코카콜나",
+   "params": {},
+   "criteria": "코카콜라(교정)",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F10",
+   "split": "final",
+   "kind": "띄어쓰기",
+   "q": "나랑드 사이다 제로",
+   "params": {},
+   "criteria": "나랑드사이다 제로",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F11",
+   "split": "final",
+   "kind": "초성",
+   "q": "ㅁㄱㄹ",
+   "params": {},
+   "criteria": "막걸리 등 초성 일치",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F12",
+   "split": "final",
+   "kind": "결과없음",
+   "q": "노트북 충전기",
+   "params": {},
+   "criteria": "0건(무관 상품 채우지 않음)",
+   "expectedExitDraft": "ES/0"
+  },
+  {
+   "id": "F13",
+   "split": "final",
+   "kind": "필터",
+   "q": "만두",
+   "params": {
+    "includeNotCarried": "false"
+   },
+   "criteria": "부산진구 취급 만두만",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F14",
+   "split": "final",
+   "kind": "정렬",
+   "q": "아이스크림",
+   "params": {
+    "sort": "POPULAR"
+   },
+   "criteria": "아이스크림, 판매순",
+   "expectedExitDraft": "ES"
+  },
+  {
+   "id": "F15",
+   "split": "final",
+   "kind": "알레르기",
+   "q": "땅콩 함유",
+   "params": {},
+   "criteria": "알레르기 땅콩 함유 상품 보강",
+   "expectedExitDraft": "ES"
+  }
+ ]
+}
