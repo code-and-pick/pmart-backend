@@ -24,7 +24,8 @@
 | 2 | search-service 판매 가능 사본·카테고리 사본 | **LAN 반영·대조 끝**(20:29~20:36 KST) — 같은 문서 §6-2 |
 | 3-0 | ADR-0104 초안(0088 개정·0103 확장) | **초안** — 사용자 승인 대기(`docs/adr/0104-product-search-es-first-in-rag-query.md`) |
 | 3-1 | search-service 가 먼저 사본 읽기(스위치 `pmart.search.copies.enabled`, 기본 꺼짐 — 판매 가능 = sku-availability, 카테고리·패널 = search-categories 한 번 조회) | **LAN 켬**(21:02 KST, 백엔드 `f21be8d0a` 이미지 `f311d0acc248`, pmart-config `d4f629e` — 임계값 10 사용자 "응"). 평가셋 35문항 켜기 전후 비교: 카드 465장 결과 순서·수·가용·N개 남음·카테고리 **다름 0**, 중앙 205→196ms |
-| 3-2~ | rag-query 상품 분기(판정기·검색 기록)·그림자 비교·Vault 키·게이트웨이 전환 | 시작 전 |
+| 3-2 | rag-query 상품 검색 `GET /search/products`(search-service 코드 20개 클래스를 패키지만 바꿔 옮김 — `com.pmart.ragquery.product`, 계약 0.6.0 같은 경로·응답, 스위치 `pmart.rag-query.products.enabled` 기본 꺼짐) | 코드·시험 끝(`ProductSearchIT` — 사본에서 판매 가능·카테고리, 할인·정렬·커서·onSale·0건 비슷한 상품, 토큰 없이). 지금은 search-service 와 같은 키워드+kNN — 판정기는 3-3 |
+| 3-3~ | 판정기(부족할 때만 벡터)·LAN 그림자 비교·Vault 검색자 키·게이트웨이 전환 | 시작 전 |
 
 ## 3. 바뀐 것 — 코드
 
@@ -77,3 +78,10 @@
 - search-service 배포(pc2, 기동 11.0초, ERROR 0 — 시작 때 Eureka 하위 컨텍스트 경고 1줄은 다른 서비스에도 있는 기존 것).
 - 비교(세션 임시 `copies_compare.py` — 공개 검색 경로, MFC-BJG-01): 켜기 전(API 경로) 35/35 200·중앙 205ms·최대 396ms → 켠 뒤 35/35·중앙 196ms·최대 411ms. 카드 465장(결과+유사 상품) 결과 순서·수 다름 0, availability 다름 0, lowStockQty 다름 0, categoryPath 다름 0.
 - 업무 API 를 부르지 않는 것은 단위 시험(`CopyReadsTest` — product-content·패널 개별 조회 0회)으로 확인.
+
+## 8. 3-2 rag-query 상품 검색 (2026-11-30 밤, 사용자 "상품검색부터 한다고했어")
+- 옮긴 것(패키지만 바꾼 사본, 머리 주석에 출처): domain `Hangul·LabelRules·ListAvailability·SearchRules·SearchKeywords`, application `ProductSearch·CorrectedSearch·QueryCorrector·ProductAvailability·QueryVectors·SemanticProperties·SearchProperties·SearchActivity·RecentSearches·PopularKeywords·FilterAttributes`, infrastructure `CategoryTreeClient·SearchIndex·ContentAvailabilityClient·OllamaClient`. 컨트롤러는 새로(`ProductSearchController` — search-service `searchProducts` 와 같은 순서).
+- rag-query 에서 바꾼 것: ① 스위치 `pmart.rag-query.products.enabled`(모든 상품 빈·경로) ② ES 계정 `pmart.rag-query.products.elasticsearch.*`(pmart-rag-product — Vault 비밀번호는 이미 있음) ③ 색인·동의어 집합을 만들지도 확인하지도 않음(`create-indices` 기본 false, 동의어 관리 권한 없음) ④ 사본 읽기 기본 켬(판매 가능·카테고리 — 업무 API 없음) ⑤ 시계 빈.
+- 검색 동작 설정은 search-service 와 같은 키 `pmart.search.*`(영양 기준·교정·최근·인기·임계값). **검색자 키(`searcher-hash-key`)가 없으면 검색 기록을 남기지 않는다** — 그림자 비교 동안 기록이 두 번 쌓이지 않게 일부러 비워 둔다(전환 때 Vault 에 넣음).
+- 계약: `rag-query-service.yaml` 0.6.0 — 경로는 search-service.yaml 과 같은 정의(스키마 참조), rag-query 코드 생성 켬(질문 검색 경로는 그대로 컨트롤러 직접).
+- 시험: rag-query 단위 24·통합 9(새 `ProductSearchIT` — LAN 처럼 색인을 미리 만들고 search-service 정의 파일 그대로).
