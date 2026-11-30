@@ -57,9 +57,18 @@ public class OllamaAnswer {
   private final RagQueryProperties.Generation props;
   private final ObjectMapper mapper;
   private final RestClient client;
+  private final java.util.concurrent.Semaphore slots;
+  private final io.micrometer.core.instrument.@org.jspecify.annotations.Nullable MeterRegistry
+      meters;
 
-  public OllamaAnswer(RagQueryProperties properties, ObjectMapper mapper) {
+  public OllamaAnswer(
+      RagQueryProperties properties,
+      ObjectMapper mapper,
+      org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry>
+          meters) {
     this.props = properties.generation();
+    this.slots = new java.util.concurrent.Semaphore(props.maxConcurrent());
+    this.meters = meters.getIfAvailable();
     this.mapper = mapper;
     HttpClient http =
         HttpClient.newBuilder()
@@ -119,6 +128,14 @@ public class OllamaAnswer {
         List.of(
             Map.of("role", "system", "content", SYSTEM),
             Map.of("role", "user", "content", user.toString())));
+    // 동시 처리 상한(maxConcurrent) — 자리가 없으면 기다리지 않고 근거만(생성 실패와 같게)
+    if (!slots.tryAcquire()) {
+      log.info("답 생성 자리 없음(동시 {}) — 근거만 돌려준다", props.maxConcurrent());
+      if (meters != null) {
+        meters.counter("pmart.rag.generation.rejected").increment();
+      }
+      return Optional.empty();
+    }
     try {
       String raw =
           client
@@ -139,6 +156,8 @@ public class OllamaAnswer {
     } catch (RuntimeException e) {
       log.warn("답 생성 실패 — 근거만 돌려준다 cause={}", e.getClass().getSimpleName());
       return Optional.empty();
+    } finally {
+      slots.release();
     }
   }
 

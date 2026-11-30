@@ -71,7 +71,8 @@ public record RagQueryProperties(
       String keepAlive,
       Duration timeout,
       boolean think,
-      boolean atEsExit) {
+      boolean atEsExit,
+      int maxConcurrent) {
     // atEsExit: ES 에서 끝난 직원 질문에도 답을 만든다 — 생각 단계는 끄고(빠르게, 근거가 확실한 질문). 2026-11-30 사용자 "(다)로 진행해줘"
     // — 업무 도우미가 쉬운 질문에 근거 카드만 내던 것. 기본 꺼짐
     // think: Qwen3 생각 단계(2026-11-30 사용자 "켜고 싶은데" → 스위치만, 기본 꺼짐 — 측정 뒤 켠다). 켜면 Ollama 가 생각 글을
@@ -92,12 +93,17 @@ public record RagQueryProperties(
       if (timeout == null) {
         timeout = Duration.ofSeconds(25);
       }
+      // 답 생성 동시 처리 상한(2026-12-01 사용자 "올라마 추천대로 해줘" — 4). 넘으면 기다리지 않고 근거만(ADR-0106 조건 6:
+      // 답 생성이 몰려도 자동완성·상품 검색이 같은 서버 스레드를 기다리지 않게)
+      if (maxConcurrent <= 0) {
+        maxConcurrent = 4;
+      }
     }
   }
 
   public RagQueryProperties {
     if (generation == null) {
-      generation = new Generation(false, null, null, 0.2, 0, null, null, false, false);
+      generation = new Generation(false, null, null, 0.2, 0, null, null, false, false, 0);
     }
     if (elasticsearchUrl == null || elasticsearchUrl.isBlank()) {
       elasticsearchUrl = "http://localhost:9200";

@@ -48,6 +48,7 @@ pmart:
       enabled: false
       ollama-base-url: http://localhost:11434
       model: qwen3:4b
+      max-concurrent: 4 # 2026-12-01 사용자 "올라마 추천대로 해줘" — 답 생성 동시 4개까지, 넘으면 기다리지 않고 근거만(자동완성·상품 검색이 같은 스레드를 기다리지 않게, ADR-0106)
       temperature: 0.2
       num-ctx: 8192
       keep-alive: 24h
