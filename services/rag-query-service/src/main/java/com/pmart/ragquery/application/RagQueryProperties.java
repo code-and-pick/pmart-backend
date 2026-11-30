@@ -40,7 +40,13 @@ public record RagQueryProperties(
    * @param alias 주문 검색 색인 별칭(기본 order-search)
    * @param size 고객이 번호 없이 물을 때 보여 줄 최근 주문 수(기본 3)
    */
-  public record Orders(boolean enabled, String alias, int size) {
+  public record Orders(
+      boolean enabled,
+      String alias,
+      int size,
+      com.pmart.common.web.@org.jspecify.annotations.Nullable ElasticsearchAccess elasticsearch) {
+    // elasticsearch: 주문 읽기 전용 ES 계정(2026-11-30 사용자 "주문읽기도 떼어내줘" — order-search* 읽기만). 비면 서비스 계정
+    // (pmart.elasticsearch.*) 그대로. 묶음 이름이 비면 서비스의 묶음을 물려받는다
     public Orders {
       if (alias == null || alias.isBlank()) {
         alias = "order-search";

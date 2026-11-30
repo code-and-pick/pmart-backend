@@ -79,7 +79,7 @@ class RagSearchTest {
             60,
             Duration.ofSeconds(1),
             null,
-            new RagQueryProperties.Orders(true, null, 0));
+            new RagQueryProperties.Orders(true, null, 0, null));
     var orders = mock(com.pmart.ragquery.infrastructure.EsOrders.class);
     when(orders.search(
             anyString(),

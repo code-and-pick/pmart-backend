@@ -44,9 +44,10 @@ public class EsOrders {
   public EsOrders(
       RagQueryProperties props,
       ObjectMapper mapper,
-      ElasticsearchAccess access,
+      ElasticsearchAccess service,
       @Nullable SslBundles bundles) {
     this.mapper = mapper;
+    ElasticsearchAccess access = ordersAccess(props, service);
     HttpClient http =
         access
             .applyTls(
@@ -61,6 +62,18 @@ public class EsOrders {
         access
             .applyAuth(RestClient.builder().requestFactory(rf).baseUrl(props.elasticsearchUrl()))
             .build();
+  }
+
+  /** 주문 전용 계정(설정이 있으면) — 비면 서비스 계정. 묶음 이름이 비면 서비스 것을 쓴다. */
+  static ElasticsearchAccess ordersAccess(RagQueryProperties props, ElasticsearchAccess service) {
+    ElasticsearchAccess own = props.orders() == null ? null : props.orders().elasticsearch();
+    if (own == null || own.username() == null || own.username().isBlank()) {
+      return service;
+    }
+    return new ElasticsearchAccess(
+        own.username(),
+        own.password(),
+        own.sslBundle() == null ? service.sslBundle() : own.sslBundle());
   }
 
   /**

@@ -22,13 +22,19 @@ for app in $APPS; do
   key="${app%-service}"; [ "$app" = search-service ] && key=search-service
   f="$SECRETS/es-search-$key-password"; [ -f "$f" ] || { echo "비밀번호 파일 없음: $f — init-secrets.sh 먼저" >&2; exit 1; }
   url="$VAULT/v1/config/data/$app,lan"
-  # search-service 는 업무 투영 전용 계정 비밀번호도 같은 경로에(ADR-0103 C1, pmart.search.projection.elasticsearch.password)
-  f2=""; [ "$app" = search-service ] && f2="$SECRETS/es-search-search-projection-password"
-  [ -z "$f2" ] || [ -f "$f2" ] || { echo "비밀번호 파일 없음: $f2 — init-secrets.sh 먼저" >&2; exit 1; }
+  # 서비스 계정 외 전용 계정 비밀번호(같은 경로, "필드=키" 쌍): search-service 투영(ADR-0103 C1),
+  # rag-query 주문 읽기·상품 검색(2026-11-30 사용자 "주문읽기도 떼어내줘" — 계정 분리, 상품 계정은 단계 3 부터 씀)
+  extras=""
+  [ "$app" = search-service ] && extras="pmart.search.projection.elasticsearch.password=search-projection"
+  [ "$app" = rag-query-service ] && extras="pmart.rag-query.orders.elasticsearch.password=rag-orders pmart.rag-query.products.elasticsearch.password=rag-product"
+  pairs="pmart.elasticsearch.password=$f"
+  for e in $extras; do
+    ef="$SECRETS/es-search-${e#*=}-password"; [ -f "$ef" ] || { echo "비밀번호 파일 없음: $ef — init-secrets.sh 먼저" >&2; exit 1; }
+    pairs="$pairs ${e%%=*}=$ef"
+  done
   body() { "$PY" -I -c 'import json,sys
-d={"pmart.elasticsearch.password":open(sys.argv[1]).read().strip()}
-if len(sys.argv)>2 and sys.argv[2]: d["pmart.search.projection.elasticsearch.password"]=open(sys.argv[2]).read().strip()
-print(json.dumps({"data":d}))' "$f" "$f2"; }
+d={a.split("=",1)[0]:open(a.split("=",1)[1]).read().strip() for a in sys.argv[1:]}
+print(json.dumps({"data":d}))' $pairs; }
   code="$(v -o /dev/null -w '%{http_code}' "$url")"
   case "$code" in
     200) code="$(body | v -o /dev/null -w '%{http_code}' -X PATCH -H 'Content-Type: application/merge-patch+json' --data-binary @- "$url")"; how="필드 추가" ;;
@@ -36,10 +42,10 @@ print(json.dumps({"data":d}))' "$f" "$f2"; }
     *) echo "실패 $code: config/$app,lan 읽기" >&2; exit 1 ;;
   esac
   case "$code" in 2??) ;; *) echo "실패 $code: config/$app,lan 쓰기" >&2; exit 1 ;; esac
-  same="$(v "$url" | "$PY" -I -c 'import json,sys; d=json.load(sys.stdin)["data"]["data"]; ok=d.get("pmart.elasticsearch.password")==open(sys.argv[1]).read().strip()
-ok=ok and (len(sys.argv)<3 or not sys.argv[2] or d.get("pmart.search.projection.elasticsearch.password")==open(sys.argv[2]).read().strip())
-print("same" if ok else "diff")' "$f" "$f2")"
+  same="$(v "$url" | "$PY" -I -c 'import json,sys; d=json.load(sys.stdin)["data"]["data"]
+ok=all(d.get(a.split("=",1)[0])==open(a.split("=",1)[1]).read().strip() for a in sys.argv[1:])
+print("same" if ok else "diff")' $pairs)"
   echo "config/$app,lan — $how, 확인: $same"
   [ "$same" = same ] || exit 1
 done
-echo "끝 — 네 서비스 pmart.elasticsearch.password + search-service 투영 계정"
+echo "끝 — 네 서비스 pmart.elasticsearch.password + search-service 투영 계정 + rag-query 주문·상품 계정"
