@@ -22,7 +22,9 @@
 | 1 | 요청 경로·의존 목록·원천 연결표·옮길 기능·평가셋 초안·지금 방식 기준 결과 | 끝 — [`../planning/2026-11-30-product-search-es-first-stage1.md`](../planning/2026-11-30-product-search-es-first-stage1.md) §1~§7 |
 | IV-11 | mfc-inventory 판매 가능 수량 이벤트·내보내기 | **LAN 반영**(2026-11-30 20:31 KST) |
 | 2 | search-service 판매 가능 사본·카테고리 사본 | **LAN 반영·대조 끝**(20:29~20:36 KST) — 같은 문서 §6-2 |
-| 3 | rag-query 상품 분기(판정기·사본 읽기·검색 기록), 게이트웨이 목적지 | 시작 전 — ADR 초안·평가셋 검토·Vault HMAC 키가 먼저 |
+| 3-0 | ADR-0104 초안(0088 개정·0103 확장) | **초안** — 사용자 승인 대기(`docs/adr/0104-product-search-es-first-in-rag-query.md`) |
+| 3-1 | search-service 가 먼저 사본 읽기(스위치 `pmart.search.copies.enabled`, 기본 꺼짐 — 판매 가능 = sku-availability, 카테고리·패널 = search-categories 한 번 조회) | 코드·시험 끝(단위 59·통합 27), LAN 켜기 전 — 임계값 `pmart.search.low-stock-threshold` 확인 대기 |
+| 3-2~ | rag-query 상품 분기(판정기·검색 기록)·그림자 비교·Vault 키·게이트웨이 전환 | 시작 전 |
 
 ## 3. 바뀐 것 — 코드
 
