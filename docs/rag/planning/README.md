@@ -23,5 +23,7 @@
 | [`2026-11-30-rag-assistant-consolidation.md`](2026-11-30-rag-assistant-consolidation.md) | 사용자가 준 설계안 원문 — 옛 두 도우미 서비스(ai-assistant·customer-assistant)의 업무 기능을 새 rag-query-service 에 모듈로 합치는 완전 통합(모듈러 모놀리스) | **제안**(결정 대기 — ADR-0051·0097 을 바꾸므로 확정하면 새 ADR) |
 | [`2026-11-30-rag-assistant-consolidation-review.md`](2026-11-30-rag-assistant-consolidation-review.md) | 위 설계안 리뷰(Claude, PC 1 백엔드 세션) — ADR-0051·0097 과 충돌, 바탕 서비스 앞뒤 다름, 병목은 Ollama, 빠진 정책(C2~C6)·이전 대상, FAQ 정본 | 작성 |
 | [`2026-11-30-es-first-all-data-handoff-v3.md`](2026-11-30-es-first-all-data-handoff-v3.md) | 사용자가 준 Codex 작업 지시서 v3 원문(v2 전체 + 단계 D 백필 절차 D0~D9) — 41개 데이터 영역 ES 중심 통합 조회(온라인 질문에서 업무 API 호출 제외), 부록 A~D 연결표·근거. 운영 관측은 [`../verification/2026-11-30/data-connections/ops-observation.md`](../verification/2026-11-30/data-connections/ops-observation.md) | **지시서**(단계 A 관측 끝, 이후 단계는 승인 대기) |
+| [`2026-11-30-es-search-auth-tls-plan.md`](2026-11-30-es-search-auth-tls-plan.md) | 검색 ES 인증·역할·HTTPS 준비안(사용자 A안 + TLS) — 붙는 곳 전부, 계정·권한표, pc3 인증서(SAN es-search), 전환·되돌리기 절차, 결정 E1~E5 | **준비안**(실행 전) |
+| [`2026-11-30-stage-c-search-model-design.md`](2026-11-30-stage-c-search-model-design.md) | 단계 C 설계 — 업무 검색 문서 봉투·접근 범위 강제·민감정보 제외표, 첫 단위 주문 문서, 결제·클레임·배송 주문 연결, order-service 내보내기 API 안, 결정 C1~C6 | **설계안** |
 
 그림을 고치면 영문판(`.en.svg`)도 같은 커밋에서 고친다.

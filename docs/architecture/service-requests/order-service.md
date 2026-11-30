@@ -115,3 +115,12 @@
 - **계획(2026-11-26 PC 1, 사용자 "백오피스 재구매율까지 반영되게 하고 싶은데")**: 자주 산 상품(고객 본인 조회)·리뷰 재구매 표시와 같은 "산 것" 정의(확정 주문 중 취소·만료 아님, 서로 다른 주문 수)로 함께 만든다. 안·순서 `docs/operations/2026-11-26-pc1-session-handoff.md` §2-2.
 - **결정(2026-11-26 오후, 사용자 "그대로 해줘")**: 기간 기준 = **첫 구매 기준**(기간 안에 첫 구매를 한 고객 — 가입일은 쓰지 않음, order 가 모름), 횟수·금액은 기간 끝까지. 금액 = 줄 금액 − 할인 분담(남은 수량 비율, 배달팁·봉투 빼고·환불 안 뺌). 고객 한 명 칸은 O-12 때. API `GET /orders/metrics/customers`(계약 0.24.0).
 - **상태(2026-11-26)**: 구현·시험 통과(`PurchaseHistoryIT.customerMetricsUseFirstPurchaseCohort`) — 응답 `customerCount`(분모)·`repeatCustomerCount`·`oneTimeCustomerCount`·`orderCount`·`purchaseAmount`, 권한·mfcId 는 다른 주문 집계와 같고 기간 366일. **LAN 배포 2026-11-26**(9f4504ac pc2 order-service, pc4 api-gateway) — 11-01~26 고객 8·재구매 4 확인.
+
+## O-14. 검색 적재용 주문 내보내기 — 기존 주문 백필 (2026-11-30, 보낸 영역 platform — PC 1, ES 중심 통합 조회 지시서 v3 단계 D·결정 C6)
+- **요청한 곳**: 업무 검색 투영(결정 C1 — 새 투영 서비스, 아직 없음). 설계 `docs/rag/planning/2026-11-30-stage-c-search-model-design.md` §4·§6.
+- **지금**: 주문 이벤트(`order.order.v1`)는 보존 7일이라 이미 지난 주문을 다시 만들 수 없다(2026-11-30 관측 — 처음 오프셋 318/끝 554). order-service 에 재발행·내보내기 API 가 없다.
+- **필요한 것**: `GET /api/v1/internal/order-search-exports?after=<orderId>&size=<n>`(게이트웨이에 없음, 서비스 토큰) — 주문 ID 순 키 커서(OFFSET 아님), 한 쪽 = 한 읽기 트랜잭션. 응답 `items[]`(주문 ID·화면 주문번호·계정·MFC·상태·`version`·도착 날짜/창·배송 방식·금액·확정 시각·`hidden_at` 여부·행[sku·productId·주문 당시 상품명·옵션·수량·단가·행 금액·취소/배송/반품 수량]·배송 ID 목록) · `nextCursor` · `asOf`.
+- **넣지 않는 것(민감정보 최소화, 사용자 2026-11-30)**: `customer_order_shipping` 전부(받는 사람·전화·주소·좌표·출입 방법·메모), `delivery_note`, `pg_transaction_id`, `shopping_address_id`.
+- **지켜야 할 것**: 업무 명령을 다시 실행하거나 `order.order.v1` 에 다시 발행하지 않는다(다른 업무 소비자를 깨우지 않게). 내보내기와 증분(Kafka)은 `version` 으로 수렴한다.
+- **사용자 결정**: 방향 결정됨(2026-11-30 "정하실 것은 추천안으로" — C6 이 모양으로 초안). 쪽 크기 상한·호출 속도는 측정 뒤 정한다(값을 세션이 정하지 않음).
+- **상태**: 요청(계약·구현 전). 백필 실행은 검색 ES 보안 검증과 사용자 확인 뒤.
