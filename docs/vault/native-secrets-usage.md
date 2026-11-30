@@ -41,7 +41,7 @@ bash native-secrets.sh fetch D:/pmart-keys
   ```bash
   bash native-secrets.sh save
   ```
-  링크·암호를 숨김 입력으로 받아 **실제로 내려받아 풀어 본 뒤** 맞을 때만 `~/.pmart-vault/native-secrets-url`·`native-secrets-pass` 에 저장한다(한 줄씩, 본인만 읽기, 저장소 밖 — `PMART_NATIVE_URL_FILE`·`PMART_NATIVE_PASS_FILE` 로 바꿀 수 있다). 그 뒤 `fetch` 는 아무것도 묻지 않는다(없는 것만 묻는다).
+  링크·암호를 숨김 입력으로 받아 **실제로 내려받아 풀어 본 뒤** 맞을 때만 `<pmart-project>/.pmart-vault/native-secrets-url`·`native-secrets-pass`(PC 1 은 `C:\development\pmart-project\.pmart-vault\` — unseal 키 파일과 같은 폴더, 저장소 밖)에 저장한다(한 줄씩, 본인만 읽기). `<pmart-project>` 는 스크립트가 있는 저장소의 상위 폴더라 **저장소 안의 `deploy/vault/native-secrets.sh` 로 돌린다** — 저장소 밖으로 복사해 돌리면 `PMART_NATIVE_URL_FILE`·`PMART_NATIVE_PASS_FILE` 로 위치를 준다. 그 뒤 `fetch` 는 아무것도 묻지 않는다(없는 것만 묻는다).
   - **두 파일이 다 있으면 그 PC 에 들어온 사람은 묶음을 풀 수 있다**(평문을 두는 것과 거의 같다 — 사용자가 받아들임). 끄려면 두 파일을 지운다.
   - 드라이브에 새 버전을 올려도 링크가 같으면 그대로 된다. 암호를 바꿔 `pack` 하면 `save` 를 다시 한다.
 - 이미 있는데 **내용이 다른** 파일은 덮어쓰지 않고 이름을 알려 준다(지우고 다시 받으면 바뀐다).

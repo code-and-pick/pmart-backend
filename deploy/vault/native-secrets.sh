@@ -9,12 +9,15 @@
 #   만든 파일을 드라이브에 올리고 "링크가 있는 모든 사용자 — 뷰어". 값을 바꾸면 같은 파일에 "새 버전"으로 올리면 링크가 그대로다.
 # - fetch: 내려받아 복호화 → 안의 해시 목록 대조 → 받을 폴더에 푼다. 이미 있는 다른 내용의 파일은 덮어쓰지 않는다.
 # - 암호·링크·값은 화면·명령 인자·로그에 내지 않는다. 암호를 잊으면 파일을 열 수 없다(PC 1 원본에서 다시 pack).
-# - 저장 파일(2026-11-30 사용자 "구글드라이브 링크, 묶음 암호도 같이"): ~/.pmart-vault/native-secrets-url·native-secrets-pass
+# - 저장 파일(2026-11-30 사용자 "구글드라이브 링크, 묶음 암호도 같이" → "사용자 폴더 말고 C:\development\pmart-project\.pmart-vault"):
+#   <pmart-project>/.pmart-vault/native-secrets-url·native-secrets-pass — vault.sh 의 unseal-keys·unseal-keys-url 과 같은 폴더
 #   (한 줄씩, 본인만 읽기, 저장소 밖 — PMART_NATIVE_URL_FILE·PMART_NATIVE_PASS_FILE 로 바꿈). 있으면 fetch 가 묻지 않는다.
 #   **둘 다 한 PC 에 있으면 그 PC 에 들어온 사람은 묶음을 풀 수 있다**(평문을 두는 것과 거의 같다 — 사용자가 받아들임). 지우면 다시 묻는다.
 set -euo pipefail
-URL_FILE="${PMART_NATIVE_URL_FILE:-$HOME/.pmart-vault/native-secrets-url}"
-PASS_FILE="${PMART_NATIVE_PASS_FILE:-$HOME/.pmart-vault/native-secrets-pass}"
+# <pmart-project> = 이 스크립트(저장소 deploy/vault/)의 세 단계 위 — vault.sh 와 같은 계산. 저장소 밖에서 돌리면 PMART_NATIVE_*_FILE 로 준다
+KEEP_DIR="$(cd "$(dirname "$0")/../../.." && pwd)/.pmart-vault"
+URL_FILE="${PMART_NATIVE_URL_FILE:-$KEEP_DIR/native-secrets-url}"
+PASS_FILE="${PMART_NATIVE_PASS_FILE:-$KEEP_DIR/native-secrets-pass}"
 
 # 묶음에 넣는 파일(네이티브 up.sh 가 SECRETS_DIR 에서 읽는 것 + RAG). LAN 전용 비밀은 넣지 않는다
 FILES=(toss-secret-key toss-client-key kakao-rest-api-key kakao-mobility-rest-api-key kakao-admin-key.txt
