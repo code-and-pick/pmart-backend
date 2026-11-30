@@ -61,3 +61,46 @@ bash deploy/vault/vault-remote.sh generate-root   # unseal 키 2개
 bash deploy/lan/lan-power.sh start --dry-run   # 켤 것만 보기
 bash deploy/lan/lan-power.sh start             # 의존 순서로 켜고 감시 작업도 다시 켬
 ```
+
+## 6. 검색 ES 주문 투영 계정 비밀번호 넣기 (2026-11-30 16시대 — 사용자가 직접 실행, 성공)
+
+**왜**: search-service 의 주문 검색 투영(ADR-0103 C1)은 상품 검색과 **다른 ES 계정**(`pmart-search-projection`, 주문 색인 `order-search*` 읽기·쓰기만)을 쓴다. 그 계정 비밀번호를 config-server 가 읽는 Vault 경로에 넣어야 서비스가 ES 에 로그인할 수 있다. 세션의 Vault 쓰기는 자동 권한 검사가 막아서(2026-11-30) 사용자가 직접 실행했다.
+
+**앞 단계**: 비밀번호 파일 `deploy/lan/.secrets/es-search-search-projection-password` — `bash deploy/lan/init-secrets.sh`(없는 파일만 만든다, 기존 비밀번호는 그대로)로 세션이 만들었다.
+
+**토큰**: root 토큰 파일 `C:\development\pmart-project\.pmart-vaultault-root-token`(사본 — 원본은 §4 의 `deploy/lan/.secrets/vault-root-token`). 붙여 넣는 대신 파일에서 읽게 하면 화면에 안 남는다.
+
+### 6-1. 서비스 경로 `config/<앱>,lan` (config-server 가 읽음)
+```bash
+VAULT_TOKEN="$(tr -d '
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" bash deploy/lan/elastic/es-security-vault.sh
+#   또는 그냥 bash deploy/lan/elastic/es-security-vault.sh → 토큰 숨김 입력
+```
+- 하는 일: 네 서비스(search·chunking·embedding·rag-query)의 `pmart.elasticsearch.password` 를 다시 넣고(같은 값 — 바뀌지 않음), **search-service 에는 `pmart.search.projection.elasticsearch.password` 를 더한다**(PATCH — 다른 필드는 그대로). 끝에 Vault 값이 파일과 같은지 비교한다(값은 안 나온다).
+- 받는 결과(2026-11-30 실제):
+```
+config/search-service,lan — 필드 추가, 확인: same
+config/chunking-service,lan — 필드 추가, 확인: same
+config/embedding-service,lan — 필드 추가, 확인: same
+config/rag-query-service,lan — 필드 추가, 확인: same
+끝 — 네 서비스 pmart.elasticsearch.password + search-service 투영 계정
+```
+- "필드 추가" 는 PATCH 했다는 뜻 — 기존 값이 바뀐 것은 아니다. `diff` 가 나오면 멈춘다(그 경로를 다시 확인).
+- 세션 확인: `config/search-service,lan` 판 5, 두 필드 모두 파일과 같음.
+
+### 6-2. 공유 사본 `pmart/shared/lan/infra` (백업·seed 지도와 같게 — 서비스는 안 읽음)
+```bash
+H=$(mktemp); printf 'header = "X-Vault-Token: %s"
+' "$(tr -d '
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" > $H; python -I -c 'import json,sys; print(json.dumps({"data":{"es-search-search-projection-password":open(sys.argv[1]).read().strip()}}))' deploy/lan/.secrets/es-search-search-projection-password | curl -s -K $H --cacert deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -o /dev/null -w "%{http_code}
+" -X PATCH -H 'Content-Type: application/merge-patch+json' --data-binary @- https://192.168.0.34:8200/v1/pmart/data/shared/lan/infra; rm -f $H
+```
+- 하는 일: 그 한 필드만 PATCH(merge-patch — 나머지 21개 필드 그대로). 토큰은 임시 파일(끝나면 지움), 비밀번호는 표준입력으로만.
+- 받는 결과: 숫자 하나 — `200` 이면 성공. `403` 토큰 권한, `000` Vault 에 닿지 않음(sealed·네트워크).
+- 처음에 여러 줄로 나눠 붙였을 때는 적용되지 않았다(판 13 그대로) — **한 줄로** 붙여 넣는다.
+- 세션 확인: 판 13 → **14**, ES 필드 9 → 10, 값이 파일과 같음.
+- seed 지도 `deploy/vault/seed-map-lan.conf` 에도 같은 줄이 있다(다시 seed 할 때 같이 들어간다).
+
+### 6-3. 그다음 (세션이 실행)
+- `bash deploy/lan/elastic/es-security.sh` → pc3 ES 에 역할 `pmart_search_projection`·계정 `pmart-search-projection` 생성, 초기화 계정에 `order-search*` 권한. `--check` 9계정 모두 200.
+- search-service 배포(투영 스위치 꺼짐). 스냅샷 갱신은 아직 — Vault 가 바뀌었으니 필요하면 `vault-remote.sh` 스냅샷 후 **새 링크를 저장**한다(2026-11-30 지적).
