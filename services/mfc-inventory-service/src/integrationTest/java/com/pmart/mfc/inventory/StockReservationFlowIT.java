@@ -60,6 +60,7 @@ class StockReservationFlowIT extends PostgresKafkaContainerSupport {
   @Autowired KafkaTemplate<String, String> kafka;
   @Autowired com.pmart.mfc.inventory.application.BlockedResecurer blockedResecurer;
   @Autowired com.pmart.mfc.inventory.application.SnapshotPublisher snapshots;
+  @Autowired com.pmart.mfc.inventory.application.AvailabilityPublisher availabilityPublisher;
   @Autowired com.pmart.mfc.inventory.application.UnshippableLotScan unshippableScan;
   @Autowired com.pmart.mfc.inventory.application.LotSaleHoldService lotSaleHolds;
   @Autowired com.pmart.mfc.inventory.application.HighTurnoverRanking highTurnoverRanking;
@@ -3580,6 +3581,72 @@ class StockReservationFlowIT extends PostgresKafkaContainerSupport {
                 Integer.class,
                 created.body().path("sessionId").asString()))
         .isZero();
+  }
+
+  /**
+   * IV-11(2026-11-30): 판매 가능 발행 — /internal/availability 와 같은 값, 바뀐 SKU 만 버전
+   * +1·SkuAvailabilityChanged, 값이 그대로면 사건 없음, 내보내기는 마지막으로 낸 값.
+   */
+  @Test
+  void availabilityPublisherEmitsOnlyChangedSkusWithTheSameValueAsTheQuery() {
+    String sku = newSku();
+    projection(sku, "AMBIENT");
+    handlingOn(sku);
+    stocked(sku, 10);
+    availabilityPublisher.publish(mfc);
+    java.util.function.Function<String, Integer> events =
+        k ->
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox_event WHERE type = 'SkuAvailabilityChanged' AND"
+                    + " aggregateid = ?",
+                Integer.class,
+                k);
+    String key = mfc + ":" + sku;
+    assertThat(events.apply(key)).isEqualTo(1);
+    JsonNode p =
+        mapper
+            .readTree(
+                jdbc.queryForObject(
+                    "SELECT payload::text FROM outbox_event WHERE type = 'SkuAvailabilityChanged'"
+                        + " AND aggregateid = ? AND topic = 'mfc.inventory.v1'",
+                    String.class,
+                    key))
+            .path("payload");
+    JsonNode q = availability(sku);
+    assertThat(p.path("availableQty").asInt()).isEqualTo(10).isEqualTo(q.path("available").asInt());
+    assertThat(p.path("shippableAvailableQty").isNull())
+        .isEqualTo(q.path("shippableAvailable").isNull());
+    if (!q.path("shippableAvailable").isNull()) {
+      assertThat(p.path("shippableAvailableQty").asInt())
+          .isEqualTo(q.path("shippableAvailable").asInt());
+    }
+    assertThat(p.path("handlingEnabled").asBoolean()).isTrue();
+    assertThat(p.path("version").asInt()).isEqualTo(1);
+    // 그대로면 사건 없음
+    availabilityPublisher.publish(mfc);
+    assertThat(events.apply(key)).isEqualTo(1);
+    // 예약 4 → A 6, 버전 2
+    confirmedReservation("ORD-AVP", sku, 4);
+    availabilityPublisher.publish(mfc);
+    assertThat(events.apply(key)).isEqualTo(2);
+    Res ex =
+        get(
+            ORCH,
+            "/internal/availability-exports?mfcId="
+                + mfc
+                + "&after="
+                + sku.substring(0, sku.length() - 1)
+                + "&size=500");
+    assertThat(ex.status()).isEqualTo(200);
+    JsonNode row = null;
+    for (JsonNode it : ex.body().path("items")) {
+      if (sku.equals(it.path("sku").asString())) {
+        row = it;
+      }
+    }
+    assertThat(row).as(ex.body().toString()).isNotNull();
+    assertThat(row.path("availableQty").asInt()).isEqualTo(6);
+    assertThat(row.path("version").asInt()).isEqualTo(2);
   }
 
   /** InventorySnapshotPublished(남은 일 17): 센터 × SKU H·Q·E·R·A, 센터마다 버전 +1, 같은 트랜잭션 outbox. */

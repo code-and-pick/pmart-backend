@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: mfc-inventory-service
-  version: 0.52.0
+  version: 0.53.0
   description: |
+    0.53.0(2026-11-30, IV-11 — 상품 검색 ES First, 사용자 "PC 3한테 요청하지말고 너가 바로 해"·"추천대로"): 사건 `SkuAvailabilityChanged`(센터×SKU 판매 가능 수량 — 30초마다 계산해 바뀐 것만)와 내보내기 `GET /internal/availability-exports?mfcId=&after=&size=`(마지막으로 낸 값, 백필용).
     MFC 재고 수량의 **단일 쓰기 주체**. (docs/architecture/service-map.md §5, ADR-0002)
     정본: Balance(센터·위치·SKU·LOT·품질상태·업무상태·수량·버전), LedgerEntry, ReservationPart, MoveAllocation(물량 M·공간 V), commitId 원장.
     비정본: 작업·포장·인계 fence(mfc-fulfillment), 수령 사실(mfc-inbound), 품질 판정(mfc-quality), 위치 마스터(mfc-location), 취소 판단(order-orchestration).
@@ -1146,6 +1147,44 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Availability' }
         '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /internal/availability-exports:
+    get:
+      tags: [queries]
+      summary: '[search→inventory] 판매 가능 수량 내보내기 — 마지막으로 발행한 값(IV-11 백필)'
+      description: |
+        `SkuAvailabilityChanged` 로 마지막으로 낸 센터×SKU 값(같은 버전). SKU 오름차순 키 커서(`after` 다음부터), 쪽 크기 기본 100·최대 500.
+        발행기가 아직 한 번도 돌지 않은 센터는 빈 목록. 값을 다시 계산하지 않는다(이벤트와 같은 값을 준다).
+      x-added-in: '2026-11-30'
+      operationId: exportAvailability
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: after, in: query, required: false, schema: { type: string } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, items]
+                properties:
+                  mfcId: { type: string }
+                  nextCursor: { type: [string, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, availableQty, handlingEnabled, version, changedAt]
+                      properties:
+                        sku: { type: string }
+                        productId: { type: [string, 'null'] }
+                        availableQty: { type: integer }
+                        shippableAvailableQty: { type: [integer, 'null'] }
+                        handlingEnabled: { type: boolean }
+                        version: { type: integer }
+                        changedAt: { type: string, format: date-time }
 
   /internal/lot-availability:
     get:

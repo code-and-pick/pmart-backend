@@ -37,10 +37,40 @@ public class QueriesController implements QueriesApi {
   public QueriesController(
       StockQueryService queries,
       CorrectionService corrections,
-      com.pmart.mfc.inventory.application.StockLedgerService ledger) {
+      com.pmart.mfc.inventory.application.StockLedgerService ledger,
+      com.pmart.mfc.inventory.application.AvailabilityPublisher availabilityPublisher) {
+    this.availabilityPublisher = availabilityPublisher;
     this.queries = queries;
     this.corrections = corrections;
     this.ledger = ledger;
+  }
+
+  private final com.pmart.mfc.inventory.application.AvailabilityPublisher availabilityPublisher;
+
+  /** 판매 가능 수량 내보내기(IV-11, 0.53.0) — 마지막으로 발행한 값 그대로, SKU 키 커서. */
+  @Override
+  public ResponseEntity<com.pmart.mfc.inventory.api.generated.model.ExportAvailability200Response>
+      exportAvailability(
+          String mfcId, @org.jspecify.annotations.Nullable String after, Integer size) {
+    int n = size == null ? 100 : size;
+    var rows = availabilityPublisher.export(mfcId, after, n);
+    var out =
+        new com.pmart.mfc.inventory.api.generated.model.ExportAvailability200Response()
+            .mfcId(mfcId)
+            .nextCursor(rows.size() < n ? null : rows.get(rows.size() - 1).sku());
+    for (var r : rows) {
+      out.addItemsItem(
+          new com.pmart.mfc.inventory.api.generated.model.ExportAvailability200ResponseItemsInner()
+              .sku(r.sku())
+              .productId(r.productId())
+              .availableQty(r.availableQty())
+              .shippableAvailableQty(r.shippableAvailableQty())
+              .handlingEnabled(r.handlingEnabled())
+              .version(Math.toIntExact(r.version()))
+              .changedAt(
+                  java.time.OffsetDateTime.ofInstant(r.changedAt(), java.time.ZoneOffset.UTC)));
+    }
+    return ResponseEntity.ok(out);
   }
 
   /** 센터 재고 목록(MB-1, 0.26.0) — 0.33.0 시뮬레이터 R-15 위치 앞부분·구역·온도대 거르기, asOf. */
