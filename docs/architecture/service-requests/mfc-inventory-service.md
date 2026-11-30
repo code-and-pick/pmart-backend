@@ -149,5 +149,5 @@
   1. **이벤트** — 센터×SKU 의 고객 판매 가능 수량(`/internal/availability` 와 **같은 계산**, 기준일 = 오늘)이 바뀔 때 발행. 칸(제안): `mfcId`·`sku`·`productId`·`availableQty`·취급 설정 기록 유무(IV-10 과 같은 뜻)·센터×SKU 버전(단조 증가)·`changedAt`. 이름·토픽은 소유 서비스가 정한다(예 `SkuAvailabilityChanged`, mfc.inventory.v1). 같은 값이면 내지 않아도 된다. 소비기한 경과로 출하 가능이 바뀌는 것(시간만 흘러 바뀜)도 알릴 방법이 필요하다(주기 재발행 등 — 소유 서비스 판단).
   2. **내보내기**(백필) — `GET /internal/availability-exports?mfcId=&after=<sku>&size=` 키 커서, 한 쪽 = 한 읽기 시점, 칸은 이벤트와 같고 버전 포함.
 - **넣지 않는 것**: LOT·위치·예약 상세(고객 카드에 필요 없음). LOW("N개 남음") 판정·임계값은 지금처럼 product-content 규칙(`pmart.content.low-stock-threshold`)을 검색이 같은 설정으로 쓴다 — 수량만 있으면 된다.
-- **사용자 결정**: 2026-11-30 "추천으로 해줘" — MFC 영역(PC 3)에 요청. 발행 빈도(값이 바뀔 때마다 / 상태가 바뀔 때만)·시간 경과 처리 방식은 PC 3 제안 → 사용자 확인.
-- **상태**: 요청.
+- **사용자 결정**: 2026-11-30 "추천으로 해줘" — 처음엔 MFC 영역(PC 3)에 요청 → 같은 날 **"PC 3한테 요청하지말고 너가 바로 해" — PC 1 이 직접 구현**(MFC 영역 코드지만 사용자 지시). 발행 빈도·시간 경과 처리는 사용자 확인.
+- **상태**: **구현(PC 1, 2026-11-30, 배포 전)** — mfc-inventory 0.53.0 `AvailabilityPublisher`(설정 `pmart.inventory.availability-publish-interval`, 없으면 끔 — LAN 30초 결정, 사용자 "추천대로"): 센터별 전 SKU 를 `StockQueryService.availability` 로 계산해 `sku_availability_publication`(V35)과 다를 때만 버전 +1·`SkuAvailabilityChanged`(outbox, mfc.inventory.v1, 키 mfcId:sku). 내보내기 `GET /internal/availability-exports?mfcId=&after=&size=`. 시험 `StockReservationFlowIT.availabilityPublisherEmitsOnlyChangedSkusWithTheSameValueAsTheQuery`(조회 API 와 같은 값·그대로면 사건 없음·예약 뒤 버전 2·내보내기).

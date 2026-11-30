@@ -93,6 +93,7 @@
 | `TransferAckStatus` | cdc-inventory | mfc-inventory, replenishment | receiptId, ackState(ACKED/PENDING/CONFLICT) | TIN 확인 처리 결과 | ② |
 | `QuantityPostingResult` | cdc-inventory | cdc-inbound, cdc-outbound, cdc-quality | requestId, commitId, postingType, appliedQty, result | 수량 반영 요청 결과 | ② |
 | `InventorySnapshotPublished` | cdc-inventory / mfc-inventory | replenishment(예정), demand-planning(예정), BI | centerId, asOf, version, lines[{sku, lot, onHand/H, reserved/R, held/Q, available/A, safety}] | 주기/사건 스냅샷. mfc-inventory 는 2026-11-08 부터 주기 발행(SKU 단위·LOT 없음, 500줄씩 part/partCount, 설정 없으면 안 함) | ② |
+| `SkuAvailabilityChanged` | mfc-inventory(2026-11-30 IV-11) | search(상품 검색 판매 가능 사본, 예정) | mfcId, sku, productId, availableQty(A), shippableAvailableQty(오늘 출하 가능 — 고객 카드 값, null=판정 불가), handlingEnabled, version(센터×SKU) | 30초마다 `/internal/availability` 와 같은 계산 → 지난 값과 다를 때만(토픽 mfc.inventory.v1, 키 mfcId:sku). 백필 `GET /internal/availability-exports` | ② |
 | `LotBlocked` / `LotReleased` | cdc-inventory | cdc-outbound, replenishment, mfc-quality(리콜 참조), order(영향 참조) | sku, lot, scope, reason, blockedQty | quality 요청 반영 | ② |
 | `InventoryAdjustmentPosted` | cdc-inventory / mfc-inventory | approval, audit, replenishment | centerId, adjId, approvalRef, lines[], executedQty | 승인 범위 내 ADJ 집행 | ② |
 | `PutawayTaskStateChanged` | cdc-inbound | backoffice-bff | taskId, state, qty(C/U/K) | 적치 상태 전이 | ② |

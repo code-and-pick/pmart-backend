@@ -14,7 +14,7 @@ PC 1 이 아닌 PC(사람·Claude)가 **지금 해야 할 일**만 모은 목록
 > **2026-11-15 모든 PC — 로그인 코드는 PC 1 만**(`pc-split.md` §1-3): auth-service·employee-auth-service·common-security·게이트웨이 인증·Keycloak, 클라이언트 `web/core` 로그인·세션, 앱의 `features/auth`·`features/session`, `pmart_core` 토큰은 고치지 않는다 — 필요하면 요청. 이 경로를 바꾼 PR 은 PC 1 이 돌려보낸다. **예외: 라이더 로그인(rider-auth-service·rider_app 로그인)은 PC 5 그대로**.
 
 ## PC 3 — mfc 영역 (GitHub YOO196)
-- [ ] **IV-11 센터×SKU 판매 가능 수량 이벤트 + 내보내기**(2026-11-30 PC 1 — 사용자 결정 상품 검색 ES First (가), 요청서 `docs/architecture/service-requests/mfc-inventory-service.md` IV-11) — `/internal/availability` 와 같은 계산, 빈도·시간 경과 처리는 PC 3 제안
+- [x] ~~IV-11~~ — 2026-11-30 사용자 "PC 3한테 요청하지말고 너가 바로 해": **PC 1 이 직접**(mfc-inventory 코드를 PC 1 이 고친다 — PC 3 은 할 것 없음, 병합 뒤 알림)
 - [ ] **IV-10 가용 응답에 취급 설정 기록 유무 칸**(2026-11-29 PC 1 — 사용자 "취급 off 는 품절로 보이게", 요청서 `docs/architecture/service-requests/mfc-inventory-service.md` IV-10): `/internal/availability` 에 `handlingRecorded`(추가 칸만). 낮음 — 센터 운영자가 상품을 끄기 시작하기 전.
 - [x] (2026-11-26 PC 3 — mfc-inventory 0.51.0, 브랜치 `mfc/lot-reservation`, 회신은 요청서 IV-9 상태) **IV-9 마감세일 — LOT 지정 예약·LOT 가용 조회**(2026-11-26 PC 1 — ADR-0090, 요청서 `docs/architecture/service-requests/mfc-inventory-service.md` IV-9): 예약 `lotConstraint.lotId` 지원(그 LOT 에서만, 모자라면 422), pick-plan·location-allocations 가 그 LOT 칸만, `GET /internal/lot-availability`(소비기한 적격 그대로), 센터 관리자용 LOT 목록. 끝나면 PC 1 이 promotion·pricing·order 마감 오퍼.
 - [ ] **IV-8 CDC 이관 수령 확정 뒤 `MfcReceiptPosted` 발행**(2026-11-25 cdc 세션 — 요청서 `docs/architecture/service-requests/mfc-inventory-service.md` IV-8): TRF 입고(입고 예정 수령·검수 → TIN) 뒤 계약 그대로 발행(receiptId 한 번·출발 LOT·정상/격리/미판정). CDC 운송 중 재고 대사가 이것을 기다린다. 수량 승인 정정은 `ReceiptCorrectionPosted`.
