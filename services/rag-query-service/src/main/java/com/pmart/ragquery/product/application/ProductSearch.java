@@ -304,7 +304,7 @@ public class ProductSearch {
       // 판정은 관련도 순 상위로 — 다른 정렬(가격·인기…)이면 관련도 순 상위 topK 를 따로 작게 읽는다(표시 정렬과 판정 신호를 나눔, 지시서 §6.1)
       JsonNode probe = sort == Sort.RELEVANCE && size >= judgeTopK ? keyword : relevanceProbe(req);
       ProductSearchJudge.Verdict v =
-          ProductSearchJudge.judge(query, names(probe), judgeTopK, judgeMinRatio);
+          ProductSearchJudge.judge(query, names(probe), judgeTopK, judgeMinRatio, synonyms());
       if (v.sufficient()) {
         exit = "ES:" + v.reason() + ":" + v.matched() + "/" + v.considered();
         res = keyword;
@@ -337,6 +337,45 @@ public class ProductSearch {
     List<String> applied = new ArrayList<>();
     filters.forEach((k, vs) -> vs.forEach(v -> applied.add(k + "." + v)));
     return new Result(out, total, next, sort, List.copyOf(applied), exit);
+  }
+
+  /**
+   * 동의어 규칙 사본(5분) — search-service 가 승인으로 바꾸는 search-synonym-rules 의 state 문서. 못 읽으면 빈 것(동의어 없이
+   * 판정).
+   */
+  private volatile @Nullable Map<String, List<String>> synonymCache;
+
+  private volatile long synonymLoadedAt;
+
+  Map<String, List<String>> synonyms() {
+    long now = clock.millis();
+    Map<String, List<String>> c = synonymCache;
+    if (c != null && now - synonymLoadedAt < 300_000) {
+      return c;
+    }
+    try {
+      List<List<String>> groups = new ArrayList<>();
+      index
+          .get(SearchIndex.SYNONYM_RULES, "state")
+          .ifPresent(
+              d ->
+                  d.path("rules")
+                      .forEach(
+                          r -> {
+                            List<String> terms = new ArrayList<>();
+                            r.path("terms").forEach(t -> terms.add(t.asString()));
+                            if (terms.size() > 1) {
+                              groups.add(terms);
+                            }
+                          }));
+      c = ProductSearchJudge.index(groups);
+    } catch (RuntimeException e) {
+      log.warn("동의어 규칙을 못 읽음 — 동의어 없이 판정: {}", e.getClass().getSimpleName());
+      c = c == null ? Map.of() : c;
+    }
+    synonymCache = c;
+    synonymLoadedAt = now;
+    return c;
   }
 
   private boolean semanticReady() {
@@ -899,6 +938,17 @@ public class ProductSearch {
               Map.of("match", Map.of("name", Map.of("query", q, "boost", 3))),
               Map.of("match", Map.of("name.edge", Map.of("query", q, "boost", 2))),
               Map.of("match_phrase", Map.of("name", Map.of("query", q, "slop", 1, "boost", 2)))));
+      // 알레르기 질의(2026-12-01 — 사용자 "성분 종류에서 제일 앞에 오는게 많은 함량"): 그 성분이 앞 원재료일수록 위로. 순서에만 쓰고
+      // 찾는 조건·판정은 표시 칸(allergens) 그대로. 원재료 칸은 products-v12 부터(전 색인에는 칸이 없어 점수에 영향 없음)
+      String allergenWord = LabelRules.allergenWordOf(q);
+      if (allergenWord != null) {
+        List<Object> should = new ArrayList<>((List<?>) bool.get("should"));
+        should.add(
+            Map.of("match", Map.of("ingredientFirst", Map.of("query", allergenWord, "boost", 6))));
+        should.add(
+            Map.of("match", Map.of("ingredientTop3", Map.of("query", allergenWord, "boost", 3))));
+        bool.put("should", should);
+      }
     }
     bool.put("filter", filter);
     bool.put("must_not", List.of(Map.of("term", Map.of("saleState", SearchRules.SALE_STOPPED))));

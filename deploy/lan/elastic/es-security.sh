@@ -71,7 +71,8 @@ role pmart_es_init '{"cluster":["manage_search_synonyms"],"indices":[
   {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*","order-search*"],"privileges":["create_index","manage","view_index_metadata"]}]}'
 # 주문 검색 투영(읽고 → 적용 → 낙관적 잠금으로 쓰기라 read 도 필요). 고객 주문 문서라 ops-read 에는 주지 않는다
 # 2026-11-30 상품 검색 ES First 단계 2(사용자 "추천대로"): 판매 가능 사본 sku-availability·카테고리 사본 search-categories 쓰기(옛 트리 판 지우기 = delete_by_query → read·write)
-role pmart_search_projection '{"indices":[{"names":["order-search*","sku-availability*","search-categories*"],"privileges":["read","write","view_index_metadata"]}]}'
+# 2026-12-01: 사본 색인 옛 판 지우기 전 새로 고침(_refresh) — maintenance(사본 두 개만)
+role pmart_search_projection '{"indices":[{"names":["order-search*","sku-availability*","search-categories*"],"privileges":["read","write","view_index_metadata"]},{"names":["sku-availability*","search-categories*"],"privileges":["maintenance"]}]}'
 role pmart_ops_read '{"cluster":["monitor"],"indices":[
   {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata","monitor"]}]}'
 

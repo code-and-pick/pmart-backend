@@ -35,6 +35,19 @@ public final class ProductSearchJudge {
   private ProductSearchJudge() {}
 
   public static Verdict judge(String query, List<String> topNames, int topK, double minRatio) {
+    return judge(query, topNames, topK, minRatio, java.util.Map.of());
+  }
+
+  /**
+   * @param synonyms 낱말 → 같은 묶음의 다른 낱말(검색 동의어 규칙 — 2026-12-01 사용자 계란 "(가-2)"). 검색어 낱말이 상품명에 없어도 같은
+   *     묶음의 낱말이 있으면 맞음("달걀" ↔ 이름 "계란"). 비교는 공백·대소문자 무시
+   */
+  public static Verdict judge(
+      String query,
+      List<String> topNames,
+      int topK,
+      double minRatio,
+      java.util.Map<String, List<String>> synonyms) {
     List<String> words =
         Arrays.stream(query.toLowerCase(Locale.ROOT).trim().split("\\s+"))
             .filter(w -> !w.isEmpty())
@@ -45,7 +58,7 @@ public final class ProductSearchJudge {
     int considered = Math.min(Math.max(1, topK), topNames.size());
     int matched = 0;
     for (int i = 0; i < considered; i++) {
-      if (matches(topNames.get(i), words)) {
+      if (matches(topNames.get(i), words, synonyms)) {
         matched++;
       } else if (i == 0) {
         return new Verdict(false, Reason.TOP1_PARTIAL, 0, considered);
@@ -58,12 +71,48 @@ public final class ProductSearchJudge {
   }
 
   static boolean matches(String name, List<String> words) {
-    String compact = name.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+    return matches(name, words, java.util.Map.of());
+  }
+
+  static boolean matches(
+      String name, List<String> words, java.util.Map<String, List<String>> synonyms) {
+    String compact = compact(name);
     for (String w : words) {
-      if (!compact.contains(w)) {
+      if (compact.contains(w)) {
+        continue;
+      }
+      boolean viaSynonym = false;
+      for (String alt : synonyms.getOrDefault(w, List.of())) {
+        if (compact.contains(compact(alt))) {
+          viaSynonym = true;
+          break;
+        }
+      }
+      if (!viaSynonym) {
         return false;
       }
     }
     return true;
+  }
+
+  private static String compact(String s) {
+    return s.toLowerCase(Locale.ROOT).replaceAll("\\s+", "");
+  }
+
+  /** 동의어 규칙(묶음 낱말 목록들) → 낱말(공백 뺀 소문자) → 같은 묶음의 다른 낱말. */
+  public static java.util.Map<String, List<String>> index(List<List<String>> groups) {
+    java.util.Map<String, List<String>> out = new java.util.HashMap<>();
+    for (List<String> g : groups) {
+      for (String t : g) {
+        List<String> others = new java.util.ArrayList<>(out.getOrDefault(compact(t), List.of()));
+        for (String o : g) {
+          if (!o.equals(t)) {
+            others.add(o);
+          }
+        }
+        out.put(compact(t), List.copyOf(others));
+      }
+    }
+    return out;
   }
 }

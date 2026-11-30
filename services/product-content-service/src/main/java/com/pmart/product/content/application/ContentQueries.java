@@ -479,6 +479,8 @@ public class ContentQueries {
     m.put("originType", origin.map(o -> o.type() == null ? null : o.type().name()).orElse(null));
     m.put("originText", origin.map(OriginRules.Origin::text).orElse(null));
     m.put("description", c.description());
+    // 원재료 순서(2026-12-01 — 상품 검색 알레르기 질의에서 앞 원재료일수록 위로). 줄이 없으면 빈 목록
+    m.put("ingredients", com.pmart.product.content.domain.IngredientRules.of(notices));
     return m;
   }
 

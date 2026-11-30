@@ -82,6 +82,18 @@ public final class LabelRules {
     return m.matches() ? ALLERGEN_WORDS.get(m.group(1)) : null;
   }
 
+  /**
+   * 알레르기를 묻는 검색어의 성분 낱말 그대로("땅콩 함유" → "땅콩", "계란 알레르기" → "계란") — 원재료 순서 칸(products-v12) 찾기용
+   * (2026-12-01). 알레르기 질의가 아니면 null.
+   */
+  public static @Nullable String allergenWordOf(@Nullable String query) {
+    if (query == null) {
+      return null;
+    }
+    Matcher m = ALLERGEN_QUERY.matcher(query.trim());
+    return m.matches() && ALLERGEN_WORDS.containsKey(m.group(1)) ? m.group(1) : null;
+  }
+
   /** 영양 필터 값 하나의 ES 조건. 모르는 값은 null(아무것도 맞지 않게 부르는 쪽이 처리). */
   public static @Nullable Map<String, Object> nutritionClause(String option, Thresholds t) {
     return switch (option) {

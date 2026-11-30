@@ -55,4 +55,27 @@ class ProductSearchJudgeTest {
   void noResultsIsNotEnough() {
     assertThat(judge("혼술 안주").reason()).isEqualTo(ProductSearchJudge.Reason.NO_RESULTS);
   }
+
+  @Test
+  void synonymInNameCountsAsMatch() {
+    var syn =
+        ProductSearchJudge.index(
+            List.of(List.of("계란", "달걀", "대란", "특란", "왕란"), List.of("그릭요거트", "그릭요구르트")));
+    // "달걀"로 찾았는데 상품명은 "계란"·"대란" — 같은 묶음이면 맞음
+    assertThat(
+            ProductSearchJudge.judge("달걀", List.of("국산 계란 10구", "무항생제 대란 30구"), 5, 0.6, syn)
+                .sufficient())
+        .isTrue();
+    assertThat(
+            ProductSearchJudge.judge(
+                    "무항생제 계란", List.of("양지뜨레 무항생제 대란 30구", "무항생제 특란 10구"), 5, 0.6, syn)
+                .reason())
+        .isEqualTo(ProductSearchJudge.Reason.NAME_MATCH);
+    assertThat(
+            ProductSearchJudge.judge("그릭요구르트", List.of("그릭데이 그릭요거트 100g"), 5, 0.6, syn)
+                .sufficient())
+        .isTrue();
+    // 동의어가 없으면 예전과 같음
+    assertThat(ProductSearchJudge.judge("달걀", List.of("국산 계란 10구"), 5, 0.6).sufficient()).isFalse();
+  }
 }

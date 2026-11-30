@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: product-content-service
-  version: 0.11.1
+  version: 0.12.0
   description: |
+    0.12.0(2026-12-01 — 상품 검색 알레르기 질의 순서, 사용자 "성분 종류에서 제일 앞에 오는게 많은 함량"): `include=search` 의 `search.ingredients`(원재료 순서 목록) 추가.
     0.11.1(2026-11-29, 고객 앱 BR-114 SO-1~3 — 목록·상세의 품절이 장바구니와 다름): 옵션 `availability` 의 수량을 mfc-inventory **출하 가능 수량
       `shippableAvailable`**(예약할 수 있는 소비기한 적격 LOT 의 E − R, 오늘 기준)로 판정한다 — 장바구니·주문과 같다. null(판정 불가)은 UNKNOWN. API 모양은 그대로.
     0.11.0(2026-11-25, 고객 앱 로딩 S5·BR-101 R2): 옵션 `price` 에 지금 기간 할인 `discount {salePrice, ratePercent, name, endsAt}`(pricing `/prices` 의 discount
@@ -25,7 +26,7 @@ info:
     원문 text — 법정 알레르기 유발물질 이름으로)를 둔다. 초안 입력(`ContentDraftInput`, seed-v1 content 블록 같은 이름)으로 받고 DISPLAY 승인으로 게시,
     상세·카드에 그대로. **값이 없으면 "모름"이다 — 없음(무첨가·알레르기 없음)이 아니다.** 지어내지 않는다.
     0.5.0(2026-11-22, 검색 products-v8 — 사용자 "원산지는 필터와 검색, 설명은 낮은 비중 검색, 영양은 넣지 않음"): 카드 일괄 조회
-    `GET /product-contents?include=search` 면 카드마다 `search`(originType DOMESTIC·IMPORTED·null, originText, description)를 붙인다.
+    `GET /product-contents?include=search` 면 카드마다 `search`(originType DOMESTIC·IMPORTED·null, originText, description, ingredients — 0.12.0)를 붙인다.
     원산지는 게시 콘텐츠 notices 의 "원산지:" 줄을 읽어 나눈다 — 적힌 원산지가 모두 국내면 DOMESTIC, 하나라도 외국이면 IMPORTED,
     그 밖(줄 없음·원양산만·판독 못 함)은 null(지어내지 않는다). 검색 색인(Logstash)용 — 앱 카드에는 include 없이 지금과 같다. 영양은 싣지 않는다.
     0.4.0(2026-11-20, 백오피스 PCT-1 CD-1·CD-2 — PC 2 요청 #274, 사용자 "진행해라"): 직원 `GET /content-drafts`(초안 목록 — state 여럿·productId 거르기, 최근 바뀐 것 먼저, 커서),
@@ -812,6 +813,7 @@ components:
       properties:
         originType: { type: [string, 'null'], enum: [DOMESTIC, IMPORTED, null], description: '원산지가 모두 국내 DOMESTIC, 하나라도 외국 IMPORTED, 판단 못 하면 null' }
         originText: { type: [string, 'null'], description: '"원산지:" 줄의 값(앞머리 뺀 그대로)' }
+        ingredients: { type: array, items: { type: string }, x-added-in: '2026-12-01', description: '(0.12.0) "원재료명 및 함량:" 줄을 괄호 밖 쉼표로 나눈 원재료 — 표시 순서 그대로(앞일수록 많이 쓴 것), 괄호 안 하위 원재료는 항목에 그대로, 끝의 "등" 뺌, 최대 30개. 줄이 없으면 빈 목록. 알레르기 판정 정본은 allergens' }
         description: { type: [string, 'null'], description: 게시 콘텐츠 설명 }
     ProductContent:
       allOf:

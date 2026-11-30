@@ -81,7 +81,8 @@ public class SearchIndex {
   public static final Map<String, String> INDICES =
       Map.of(
           PRODUCTS,
-          "products-v11", // 2026-11-25 ADR-0088 의미 검색 aiTags·semanticVector / v10
+          "products-v12", // 2026-12-01 원재료 순서(ingredients·ingredientFirst·ingredientTop3 — 알레르기 질의
+          // 순서) / v11 2026-11-25 ADR-0088 의미 검색 aiTags·semanticVector / v10
           // 2026-11-23 사용자 사전에 그릭요구르트·스파클링(동의어가 안 잇던 2낱말) / v9 표시사항 값
           // nutrition·allergens / v8
           // 2026-11-22 원산지(originType·originText)·설명(description) + 동의어 낱말 사용자 사전 /

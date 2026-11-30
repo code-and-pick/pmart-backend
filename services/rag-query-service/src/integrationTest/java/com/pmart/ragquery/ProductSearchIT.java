@@ -156,7 +156,7 @@ class ProductSearchIT {
         .toBodilessEntity();
     for (String def :
         List.of(
-            "products-v11",
+            "products-v12",
             "sku-discounts-v1",
             "sku-availability-v1",
             "search-categories-v1",
@@ -213,6 +213,29 @@ class ProductSearchIT {
         {"mfcId":"MFC-1","sku":"E-00000005","productId":"P-4","availableQty":0,"shippableAvailableQty":0,
          "handlingEnabled":true,"version":1}
         """);
+    // 원재료 순서(products-v12): 둘 다 땅콩 함유, 땅콩이 첫 원재료인 땅콩버터가 막걸리(쌀이 첫 원재료)보다 위
+    doc(
+        "products",
+        "P-5",
+        """
+        {"productId":"P-5","name":"우도땅콩 막걸리 750ml","categoryIds":["t02"],"primaryCategoryId":"t02",
+         "categoryScope":["t02"],"representativeSku":"E-00000006","basePrice":9500,"priceVersion":1,
+         "saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":%d,"carriedMfcIds":[],
+         "allergens":{"contains":["땅콩"]},"ingredients":["정제수","쌀(국산)","땅콩(국산)"],
+         "ingredientFirst":"정제수","ingredientTop3":["정제수","쌀(국산)","땅콩(국산)"]}
+        """
+            .formatted(now - 4000));
+    doc(
+        "products",
+        "P-6",
+        """
+        {"productId":"P-6","name":"크런치 버터 462g","categoryIds":["t02"],"primaryCategoryId":"t02",
+         "categoryScope":["t02"],"representativeSku":"E-00000007","basePrice":9600,"priceVersion":1,
+         "saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":%d,"carriedMfcIds":[],
+         "allergens":{"contains":["땅콩"]},"ingredients":["땅콩(미국산) 90%%","설탕","정제소금"],
+         "ingredientFirst":"땅콩(미국산) 90%%","ingredientTop3":["땅콩(미국산) 90%%","설탕","정제소금"]}
+        """
+            .formatted(now - 5000));
     doc(
         "sku-discounts",
         "E-00000002",
@@ -325,7 +348,7 @@ class ProductSearchIT {
 
     // 센터 없이 가격 낮은 순, 판매 가능 칸은 비움
     JsonNode cheap = search("?sort=PRICE_ASC");
-    assertThat(ids(cheap)).containsExactly("P-3", "P-1", "P-2", "P-4");
+    assertThat(ids(cheap)).containsExactly("P-3", "P-1", "P-2", "P-4", "P-5", "P-6");
     assertThat(
             cheap.path("items").path(0).has("availability")
                 && !cheap.path("items").path(0).path("availability").isNull())
@@ -334,6 +357,10 @@ class ProductSearchIT {
     // 옵션 완전성: 대표 옵션이 사본에 없으면 남은 옵션이 품절이어도 "품절"이라 하지 않는다
     assertThat(item(search("?q=곤약젤리&mfcId=MFC-1"), "P-4").path("availability").asString())
         .isEqualTo("UNKNOWN");
+
+    // 알레르기 질의: 땅콩이 첫 원재료인 상품이 위(원재료 순서 — 이름에 땅콩이 없어도)
+    JsonNode peanut = search("?q=땅콩 함유&includeNotCarried=true");
+    assertThat(ids(peanut)).containsSubsequence("P-6", "P-5");
 
     // 할인 상품만
     assertThat(ids(search("?onSale=true"))).containsExactly("P-2");

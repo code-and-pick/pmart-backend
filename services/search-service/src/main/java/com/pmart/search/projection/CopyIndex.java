@@ -137,6 +137,9 @@ public class CopyIndex {
    */
   public long deleteBelow(String field, long below) {
     ensure();
+    // 방금 쓴(아직 새로 고침 전) 옛 판 문서도 지우기 검색에 보이게 먼저 새로 고친다(2026-12-01 — 다시 채우기 직후 사건이 오면 옛 노드가 남던 것,
+    // CategoryCopyIT). 투영 역할에 사본 색인 maintenance 권한(es-security.sh)
+    es.post().uri("/" + alias + "/_refresh").retrieve().toBodilessEntity();
     String body =
         es.post()
             .uri("/" + alias + "/_delete_by_query?refresh=true&conflicts=proceed")
