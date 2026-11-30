@@ -25,8 +25,12 @@ import tools.jackson.databind.node.ObjectNode;
  *       합.
  * </ul>
  *
- * <p>상태는 <b>이벤트 종류로</b> 정한다 — 주문 이벤트에 상태 필드가 없고, PARTIALLY_HANDED_OVER·IN_DELIVERY 로 바뀔 때는 주문 이벤트가
- * 없다(2026-11-30 확인 — 그 두 상태는 이 투영에 나타나지 않는다. 소유 서비스 이벤트 보강 또는 내보내기 백필이 필요).
+ * <p>상태: OrderStatusChanged(O-15, 2026-11-30 — 상태가 바뀔 때마다, PARTIALLY_HANDED_OVER·IN_DELIVERY 포함)의
+ * status 를 그대로 쓴다. 그 전의 사건(종류로 정한 상태)도 같은 버전 규칙이라 함께 와도 어긋나지 않는다(같은 버전이면 먼저 온 것 그대로 — 둘의 상태는 같다).
+ * 투영이 수량으로 상태를 다시 계산하지 않는다.
+ *
+ * <p>숨김: OrderHidden 이 오면 visibility = HIDDEN(고객 질문에서 제외, 운영 역할만 — 단계 C 설계 §2). 되돌리기가 없어 한 번 숨기면
+ * 계속.
  *
  * <p>접근 범위: access.customerId(주문 계정)·centerIds(MFC). 계정을 모르면(OrderConfirmed·OrderCancelled 를 아직 못
  * 받음 — 보존 7일보다 오래된 주문 등) visibility = PENDING_OWNER(검색되지 않음). 받는 사람·주소·전화·배송 메모·PG 거래번호는 이벤트에도 없고
@@ -43,7 +47,9 @@ public final class OrderSearchProjector {
           "OrderCompleted",
           "OrderCancelled",
           "OrderLineQuantityChanged",
-          "OrderExpired");
+          "OrderExpired",
+          "OrderStatusChanged",
+          "OrderHidden");
 
   static final int SCHEMA_VERSION = 1;
 
@@ -159,15 +165,27 @@ public final class OrderSearchProjector {
         copyText(p, doc, "reason", "expireReason");
         status(doc, "EXPIRED", v);
       }
+      case "OrderStatusChanged" -> {
+        String st = p.path("status").asString(null);
+        if (st != null && !st.isBlank()) {
+          status(doc, st, p.path("orderVersion").asLong(v));
+        }
+      }
+      case "OrderHidden" -> {
+        owner(doc, p.path("accountId").asString(null), null, mapper);
+        doc.put("visibility", "HIDDEN");
+      }
       default -> {
         return null;
       }
     }
     ObjectNode versions = obj(doc, "sourceVersions", mapper);
     versions.put("order", Math.max(versions.path("order").asLong(-1), v));
-    doc.put(
-        "visibility",
-        doc.path("access").path("customerId").isString() ? "VISIBLE" : "PENDING_OWNER");
+    if (!"HIDDEN".equals(doc.path("visibility").asString(""))) {
+      doc.put(
+          "visibility",
+          doc.path("access").path("customerId").isString() ? "VISIBLE" : "PENDING_OWNER");
+    }
     if (e.occurredAt() != null) {
       String at = e.occurredAt().toString();
       String was = doc.path("occurredAt").asString(null);

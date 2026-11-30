@@ -210,4 +210,66 @@ class OrderSearchProjectorTest {
     assertThat(OrderSearchProjector.apply(null, draftExpired, M, NOW)).isNull();
     assertThat(apply(null, ev("OrderDraftCreated", 1, Map.of()))).isNull();
   }
+
+  static EventEnvelope statusChanged(long v, String from, String to) {
+    return ev(
+        "OrderStatusChanged",
+        v,
+        Map.of(
+            "orderVersion", v,
+            "status", to,
+            "previousStatus", from,
+            "changedAt", "2026-11-30T06:00:00Z"));
+  }
+
+  @Test
+  void statusChangedCarriesStatesThatHadNoEventBefore() {
+    ObjectNode d = apply(null, confirmed(1));
+    d = apply(d, statusChanged(3, "PREPARING", "PARTIALLY_HANDED_OVER"));
+    assertThat(d.path("status").asString()).isEqualTo("PARTIALLY_HANDED_OVER");
+    d = apply(d, statusChanged(4, "PARTIALLY_HANDED_OVER", "IN_DELIVERY"));
+    assertThat(d.path("status").asString()).isEqualTo("IN_DELIVERY");
+    // 늦게 온 옛 변경(v3)은 되돌리지 않는다, 같은 버전의 기존 사건(준비 시작 v2)도
+    assertThat(apply(d, statusChanged(3, "PREPARING", "PARTIALLY_HANDED_OVER"))).isNull();
+    d = apply(d, ev("OrderPreparationStarted", 2, Map.of("startedAt", "2026-11-30T05:10:00Z")));
+    assertThat(d.path("status").asString()).isEqualTo("IN_DELIVERY");
+    assertThat(d.path("statusVersion").asLong()).isEqualTo(4);
+  }
+
+  @Test
+  void hiddenOrderStaysHiddenAfterLaterEvents() {
+    ObjectNode d = apply(null, confirmed(1));
+    d = apply(d, ev("OrderCompleted", 5, Map.of("completedAt", "2026-11-30T07:00:00Z")));
+    d =
+        apply(
+            d,
+            ev(
+                "OrderHidden",
+                5,
+                Map.of(
+                    "accountId", "CUS-1", "orderVersion", 5, "hiddenAt", "2026-11-30T08:00:00Z")));
+    assertThat(d.path("visibility").asString()).isEqualTo("HIDDEN");
+    assertThat(d.path("status").asString()).isEqualTo("COMPLETED");
+    // 반품 수량 변경 등 뒤에 오는 사건이 있어도 숨김은 그대로
+    Map<String, Object> q = new LinkedHashMap<>();
+    q.put("orderLineId", "L1");
+    q.put("returnedQty", 1);
+    q.put("version", 6);
+    d = apply(d, ev("OrderLineQuantityChanged", 6, q));
+    assertThat(d.path("visibility").asString()).isEqualTo("HIDDEN");
+  }
+
+  @Test
+  void hiddenBeforeOwnerIsKnownIsStillHidden() {
+    ObjectNode d =
+        apply(
+            null,
+            ev(
+                "OrderHidden",
+                9,
+                Map.of(
+                    "accountId", "CUS-9", "orderVersion", 9, "hiddenAt", "2026-11-30T08:00:00Z")));
+    assertThat(d.path("visibility").asString()).isEqualTo("HIDDEN");
+    assertThat(d.path("access").path("customerId").asString()).isEqualTo("CUS-9");
+  }
 }

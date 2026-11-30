@@ -283,7 +283,7 @@ public class OrderService {
                         rows.get(i).reshippedQty()));
               }
               String status = full ? "CANCELLED" : OrderRules.progressStatus(o.status(), progress);
-              orders.updateStatus(orderId, status, version);
+              changeStatus(orderId, o.status(), status, version, now);
               publishCancelled(o, in, full, version, now);
               if ("COMPLETED".equals(status) && !"COMPLETED".equals(o.status())) {
                 publishCompleted(orderId, version, now);
@@ -393,7 +393,7 @@ public class OrderService {
       return;
     }
     int version = o.version() + 1;
-    orders.updateStatus(orderId, "PREPARING", version);
+    changeStatus(orderId, o.status(), "PREPARING", version, clock.instant());
     Map<String, Object> payload = new LinkedHashMap<>();
     payload.put("orderId", orderId);
     payload.put("orderVersion", version);
@@ -530,7 +530,7 @@ public class OrderService {
       }
     }
     String status = OrderRules.progressStatus(o.status(), after);
-    orders.updateStatus(orderId, status, version);
+    changeStatus(orderId, o.status(), status, version, now);
     if (DELIVERY.equals(kind)) {
       if ("COMPLETED".equals(status) && !"COMPLETED".equals(o.status())) {
         publishCompleted(orderId, version, occurredAt);
@@ -802,6 +802,24 @@ public class OrderService {
     publishOrderEvent("OrderCancelled", o.orderId(), version, p);
   }
 
+  /**
+   * 주문 상태를 쓰고, 실제로 바뀌었으면 OrderStatusChanged 를 낸다(O-15, 2026-11-30 —
+   * PARTIALLY_HANDED_OVER·IN_DELIVERY 처럼 따로 사건이 없는 상태 변화도 알린다). 같은 상태면 버전만 쓴다. 같은 트랜잭션(outbox).
+   */
+  private void changeStatus(String orderId, String from, String to, int version, Instant at) {
+    orders.updateStatus(orderId, to, version);
+    if (from.equals(to)) {
+      return;
+    }
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("orderId", orderId);
+    p.put("orderVersion", version);
+    p.put("status", to);
+    p.put("previousStatus", from);
+    p.put("changedAt", at.toString());
+    publishOrderEvent("OrderStatusChanged", orderId, version, p);
+  }
+
   private void publishOrderEvent(
       String type, String orderId, int version, Map<String, Object> payload) {
     EventEnvelope e =
@@ -941,7 +959,15 @@ public class OrderService {
                     List.of());
               }
               if (orders.hiddenAt(orderId).isEmpty()) {
-                orders.hide(orderId, clock.instant());
+                Instant at = clock.instant();
+                orders.hide(orderId, at);
+                // O-15(2026-11-30): 검색 투영이 고객 질문에서 빼도록 알린다. 주문 버전은 올리지 않는다(목록 표시만의 변화)
+                Map<String, Object> hp = new LinkedHashMap<>();
+                hp.put("orderId", orderId);
+                hp.put("accountId", o.accountId());
+                hp.put("orderVersion", o.version());
+                hp.put("hiddenAt", at.toString());
+                publishOrderEvent("OrderHidden", orderId, o.version(), hp);
                 log.info("주문 {} 고객 목록에서 숨김", orderId);
               }
               return new CommandResponse(

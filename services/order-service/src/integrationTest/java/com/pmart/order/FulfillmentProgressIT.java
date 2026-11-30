@@ -368,6 +368,8 @@ class FulfillmentProgressIT extends PostgresKafkaContainerSupport {
     assertThat(qty(orderId + "-L1", "unfulfilled_qty")).isZero();
     assertThat(qty(orderId + "-L2", "handed_over_qty")).isEqualTo(2);
     assertThat(outbox(orderId, "OrderLineQuantityChanged")).isEqualTo(2);
+    // O-15: 따로 사건이 없던 IN_DELIVERY 도 상태 변경으로 알린다(같은 인계 두 번이어도 한 번)
+    assertThat(statusChanges(orderId)).containsExactly("PREPARING>IN_DELIVERY@2");
 
     // 전달 완료(두 번 와도 한 번) → COMPLETED, OrderCompleted 한 건
     for (int i = 0; i < 2; i++) {
@@ -386,6 +388,19 @@ class FulfillmentProgressIT extends PostgresKafkaContainerSupport {
                 orderId))
         .contains(deliveryId);
     assertThat(version(orderId)).isEqualTo(3); // 1 → 인계 2 → 전달 3
+    assertThat(statusChanges(orderId))
+        .containsExactly("PREPARING>IN_DELIVERY@2", "IN_DELIVERY>COMPLETED@3");
+  }
+
+  /** OrderStatusChanged 를 "이전>새@버전" 으로, 버전 순. */
+  private List<String> statusChanges(String orderId) {
+    return jdbc.queryForList(
+        "SELECT (payload::json -> 'payload' ->> 'previousStatus') || '>' || (payload::json -> 'payload'"
+            + " ->> 'status') || '@' || (payload::json -> 'payload' ->> 'orderVersion') FROM outbox_event"
+            + " WHERE type = 'OrderStatusChanged' AND aggregateid = ? ORDER BY (payload::json ->"
+            + " 'payload' ->> 'orderVersion')::int",
+        String.class,
+        orderId);
   }
 
   @Test

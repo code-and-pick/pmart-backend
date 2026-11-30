@@ -42,7 +42,8 @@ import tools.jackson.databind.ObjectMapper;
     properties = {
       "spring.main.banner-mode=off",
       "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://localhost:1/jwks",
-      "pmart.security.service-token.client-secret=history-test"
+      "pmart.security.service-token.client-secret=history-test",
+      "pmart.messaging.outbox.delete-after-insert=false"
     })
 @Import({TestJwtConfiguration.class, CustomerOrderHistoryIT.Centers.class})
 @org.wiremock.spring.EnableWireMock(
@@ -447,5 +448,30 @@ class CustomerOrderHistoryIT extends PostgresKafkaContainerSupport {
     JsonNode detail = ok(token, "/orders/" + done);
     assertThat(detail.path("status").asString()).isEqualTo("COMPLETED");
     assertThat(detail.path("version").asInt()).isEqualTo(3);
+
+    // O-15: 숨긴 주문마다 OrderHidden 한 건(같은 키 재생·다시 숨김은 더 내지 않음), 주문 버전 그대로
+    for (String id : List.of(done, cancelled)) {
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM outbox_event WHERE type = 'OrderHidden' AND aggregateid = ?",
+                  Integer.class,
+                  id))
+          .isEqualTo(1);
+    }
+    JsonNode ev =
+        mapper.readTree(
+            jdbc.queryForObject(
+                "SELECT payload::text FROM outbox_event WHERE type = 'OrderHidden' AND aggregateid = ?",
+                String.class,
+                done));
+    assertThat(ev.path("payload").path("accountId").asString()).isEqualTo(acc);
+    assertThat(ev.path("payload").path("orderVersion").asInt()).isEqualTo(3);
+    assertThat(ev.path("payload").path("hiddenAt").asString()).isNotBlank();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox_event WHERE type = 'OrderHidden' AND aggregateid = ?",
+                Integer.class,
+                live))
+        .isZero();
   }
 }

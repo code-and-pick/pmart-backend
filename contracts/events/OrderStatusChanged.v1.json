@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.pmart.local/events/OrderStatusChanged.v1.json",
+  "title": "OrderStatusChanged",
+  "description": "주문 상태가 바뀔 때마다(확정 이후 — 처음 상태 CONFIRMED 는 OrderConfirmed). 기존 사건(OrderPreparationStarted·OrderCompleted·OrderCancelled 등)과 함께 나오고, PARTIALLY_HANDED_OVER·IN_DELIVERY 처럼 따로 사건이 없는 상태 변화도 알린다. orderVersion(= 봉투 aggregateVersion)이 큰 것이 최신. 발행 order-service. 구독 search(주문 검색 투영, ADR-0103). 토픽 order.order.v1. 2026-11-30 O-15",
+  "allOf": [
+    {
+      "$ref": "_envelope.v1.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "OrderStatusChanged"
+        },
+        "aggregateType": {
+          "const": "Order"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "orderId",
+            "orderVersion",
+            "status",
+            "previousStatus",
+            "changedAt"
+          ],
+          "properties": {
+            "orderId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "orderVersion": {
+              "$ref": "_defs.v1.json#/$defs/Version"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "PREPARING",
+                "PARTIALLY_HANDED_OVER",
+                "IN_DELIVERY",
+                "PARTIALLY_DELIVERED",
+                "COMPLETED",
+                "CANCELLED",
+                "EXPIRED"
+              ]
+            },
+            "previousStatus": {
+              "type": "string",
+              "enum": [
+                "CONFIRMED",
+                "PREPARING",
+                "PARTIALLY_HANDED_OVER",
+                "IN_DELIVERY",
+                "PARTIALLY_DELIVERED",
+                "COMPLETED",
+                "CANCELLED",
+                "EXPIRED"
+              ]
+            },
+            "changedAt": {
+              "$ref": "_defs.v1.json#/$defs/DateTime"
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    }
+  ]
+}

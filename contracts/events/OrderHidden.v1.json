@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.pmart.local/events/OrderHidden.v1.json",
+  "title": "OrderHidden",
+  "description": "고객이 끝난 주문을 내 주문 목록에서 숨김(되돌리기 없음, 한 번만 — 이미 숨긴 주문은 다시 나오지 않는다). 주문 버전은 올리지 않는다(orderVersion = 숨긴 때의 주문 버전). 발행 order-service. 구독 search(주문 검색 투영 — 고객 질문에서 제외, ADR-0103). 토픽 order.order.v1. 2026-11-30 O-15",
+  "allOf": [
+    {
+      "$ref": "_envelope.v1.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "const": "OrderHidden"
+        },
+        "aggregateType": {
+          "const": "Order"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "orderId",
+            "accountId",
+            "hiddenAt"
+          ],
+          "properties": {
+            "orderId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "accountId": {
+              "$ref": "_defs.v1.json#/$defs/Ref"
+            },
+            "orderVersion": {
+              "$ref": "_defs.v1.json#/$defs/Version"
+            },
+            "hiddenAt": {
+              "$ref": "_defs.v1.json#/$defs/DateTime"
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    }
+  ]
+}
