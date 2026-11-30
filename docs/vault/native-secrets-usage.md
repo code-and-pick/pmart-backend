@@ -37,6 +37,13 @@ bash deploy/vault/native-secrets.sh pack deploy/lan/.secrets /c/development/pmar
 bash native-secrets.sh fetch D:/pmart-keys
 ```
 - 링크와 암호를 입력한다(숨김). `받음: 새로 N개 · 이미 같음 M개` 가 나오면 성공.
+- **링크·암호를 저장해 두기(2026-11-30, 사용자 "구글드라이브 링크, 묶음 암호도 같이")** — 그 PC 에서 한 번:
+  ```bash
+  bash native-secrets.sh save
+  ```
+  링크·암호를 숨김 입력으로 받아 **실제로 내려받아 풀어 본 뒤** 맞을 때만 `~/.pmart-vault/native-secrets-url`·`native-secrets-pass` 에 저장한다(한 줄씩, 본인만 읽기, 저장소 밖 — `PMART_NATIVE_URL_FILE`·`PMART_NATIVE_PASS_FILE` 로 바꿀 수 있다). 그 뒤 `fetch` 는 아무것도 묻지 않는다(없는 것만 묻는다).
+  - **두 파일이 다 있으면 그 PC 에 들어온 사람은 묶음을 풀 수 있다**(평문을 두는 것과 거의 같다 — 사용자가 받아들임). 끄려면 두 파일을 지운다.
+  - 드라이브에 새 버전을 올려도 링크가 같으면 그대로 된다. 암호를 바꿔 `pack` 하면 `save` 를 다시 한다.
 - 이미 있는데 **내용이 다른** 파일은 덮어쓰지 않고 이름을 알려 준다(지우고 다시 받으면 바뀐다).
 - 받은 폴더에는 **평문**이 남는다(지금 네이티브 `up.sh` 가 `SECRETS_DIR` 의 파일을 읽는 방식).
 
