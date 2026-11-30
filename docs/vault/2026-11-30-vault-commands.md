@@ -1,9 +1,8 @@
 # Vault 명령 모음 (2026-11-30 — 사용자가 직접 실행한 것)
 
-- 전부 **PC 1 의 별도 Git Bash 터미널**에서 실행했다(§5 만 PC 6). 시작 위치:
-```bash
-cd /c/development/pmart-project/pmart-backend
-```
+- 전부 **PC 1 의 별도 Git Bash 터미널**에서 실행했다(§5 만 PC 6).
+- **명령은 모두 전체 경로로 적는다 — 어느 폴더에서 실행해도 된다**(2026-11-30 저녁: `deploy/lan/...` 상대 경로 명령을 다른 폴더에서 붙여 넣어 실패 — 사용자 "니가 명령어 수정해주던가"). 긴 한 줄 대신 스크립트(§6-2).
+- 붙여 넣을 때는 **명령 줄만** — 앞 결과·`$` 기호까지 함께 넣으면 `command not found` 같은 줄이 섞인다.
 - 왜 사용자가 실행했나: 이 날 세션의 Vault 쓰기는 Claude Code 자동 권한 검사가 막았다(15:40 무렵) — 세션은 읽기(값 비교)만 했다. 오후 ES 보안 전환(14:29~14:38) 때의 Vault 쓰기는 세션이 했다(사용자 "루트 토큰 파일로 진행해" — 일지 참고).
 - 토큰: root 토큰 파일 `C:\development\pmart-project\.pmart-vaultault-root-token`(사본, 원본은 `deploy/lan/.secrets/vault-root-token`). 명령이 파일에서 읽어 화면에 안 남는다. 값·토큰은 문서·메시지에 남기지 않는다.
 - **한 줄 명령은 한 줄로 붙여 넣는다** — 줄이 나뉘면 적용되지 않는다(§2-2 에서 실제로 한 번 그랬다).
@@ -19,6 +18,9 @@ cd /c/development/pmart-project/pmart-backend
 | 15:58 | 스냅샷 링크 저장(15:54 스냅샷) | `vault-remote.sh snapshot-url-save` | 링크로 받은 파일 해시 같음 |
 | 17:0x | search-service DB 비밀번호 | 한 줄 PATCH | `200`(판 6) |
 | (PC 6) | native-secrets 링크·암호 저장 | `native-secrets.sh save` | 받은 파일이 묶음이 아님 — 확인 중 |
+| 17:53 | rag-query 주문·상품 계정 비밀번호 — 서비스 경로 | `es-security-vault.sh` | rag-query 판 3(두 필드) |
+| 19:08 | 같은 두 비밀번호 — 공유 infra 사본 | 한 줄 PATCH(두 번째, 전체 경로) | `200`(판 15) — 첫 번째는 상대 경로라 실패 |
+| 19:09 | 최종 스냅샷 | (세션이 만듦) `pmart-vault-20261130-190910.snap` | 드라이브 올림 대기 |
 
 ## 2. 검색 ES 주문 투영 계정 비밀번호 넣기 (15:39~15:41 — 성공)
 
@@ -31,8 +33,8 @@ cd /c/development/pmart-project/pmart-backend
 ### 2-1. 서비스 경로 `config/<앱>,lan` (config-server 가 읽음)
 ```bash
 VAULT_TOKEN="$(tr -d '
-' < /c/development/pmart-project/.pmart-vault/vault-root-token)" bash deploy/lan/elastic/es-security-vault.sh
-#   또는 그냥 bash deploy/lan/elastic/es-security-vault.sh → 토큰 숨김 입력
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-security-vault.sh
+#   또는 그냥 bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-security-vault.sh → 토큰 숨김 입력
 ```
 - 하는 일: 네 서비스(search·chunking·embedding·rag-query)의 `pmart.elasticsearch.password` 를 다시 넣고(같은 값 — 바뀌지 않음), **search-service 에는 `pmart.search.projection.elasticsearch.password` 를 더한다**(PATCH — 다른 필드는 그대로). 끝에 Vault 값이 파일과 같은지 비교한다(값은 안 나온다).
 - 받는 결과(2026-11-30 실제):
@@ -50,7 +52,7 @@ config/rag-query-service,lan — 필드 추가, 확인: same
 ```bash
 H=$(mktemp); printf 'header = "X-Vault-Token: %s"
 ' "$(tr -d '
-' < /c/development/pmart-project/.pmart-vault/vault-root-token)" > $H; python -I -c 'import json,sys; print(json.dumps({"data":{"es-search-search-projection-password":open(sys.argv[1]).read().strip()}}))' deploy/lan/.secrets/es-search-search-projection-password | curl -s -K $H --cacert deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -o /dev/null -w "%{http_code}
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" > $H; python -I -c 'import json,sys; print(json.dumps({"data":{"es-search-search-projection-password":open(sys.argv[1]).read().strip()}}))' /c/development/pmart-project/pmart-backend/deploy/lan/.secrets/es-search-search-projection-password | curl -s -K $H --cacert /c/development/pmart-project/pmart-backend/deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -o /dev/null -w "%{http_code}
 " -X PATCH -H 'Content-Type: application/merge-patch+json' --data-binary @- https://192.168.0.34:8200/v1/pmart/data/shared/lan/infra; rm -f $H
 ```
 - 하는 일: 그 한 필드만 PATCH(merge-patch — 나머지 21개 필드 그대로). 토큰은 임시 파일(끝나면 지움), 비밀번호는 표준입력으로만.
@@ -72,7 +74,7 @@ H=$(mktemp); printf 'header = "X-Vault-Token: %s"
 2. 사용자: 드라이브에 올린다. **기존 파일에 "버전 관리 → 새 버전 업로드" 하면 링크가 안 바뀌어 3번이 필요 없다.** 새 파일이면 공유 "링크가 있는 모든 사용자 — 뷰어", **파일 링크**(`drive.google.com/file/d/…`).
 3. 사용자(새 파일일 때):
 ```bash
-bash deploy/vault/vault-remote.sh snapshot-url-save
+bash /c/development/pmart-project/pmart-backend/deploy/vault/vault-remote.sh snapshot-url-save
 ```
 - 받는 결과: `저장: deploy/lan/.secrets/vault-snapshot-url (…bytes)` — 링크는 화면에 안 보인다.
 - 세션 확인: 저장된 링크로 받은 파일의 SHA-256 이 새 스냅샷과 같은지. 15:58 — `8d0860ff7fbdf4f7…`(658,812 B) 같음. `.pmart-vault/vault-snapshot-url` 사본도 새로(이전은 `.bak-20261130-1600`).
@@ -86,7 +88,7 @@ bash deploy/vault/vault-remote.sh snapshot-url-save
 cd /c/development/pmart-project/pmart-backend
 H=$(mktemp); printf 'header = "X-Vault-Token: %s"
 ' "$(tr -d '
-' < /c/development/pmart-project/.pmart-vault/vault-root-token)" > $H; python -I -c 'import json,sys; print(json.dumps({"data":{"spring.datasource.password":open(sys.argv[1]).read().strip()}}))' deploy/lan/.secrets/db-password | curl -s -K $H --cacert deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -o /dev/null -w "%{http_code}
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" > $H; python -I -c 'import json,sys; print(json.dumps({"data":{"spring.datasource.password":open(sys.argv[1]).read().strip()}}))' /c/development/pmart-project/pmart-backend/deploy/lan/.secrets/db-password | curl -s -K $H --cacert /c/development/pmart-project/pmart-backend/deploy/lan/tls/pmart-lan-root-ca.crt --ssl-revoke-best-effort -o /dev/null -w "%{http_code}
 " -X PATCH -H 'Content-Type: application/merge-patch+json' --data-binary @- "https://192.168.0.34:8200/v1/config/data/search-service,lan"; rm -f $H
 ```
 - 받는 결과: 숫자 하나 — `200` 이면 성공(한 줄로 붙여 넣는다). 세션이 값 비교로 확인한다(값은 안 나온다).
@@ -104,7 +106,35 @@ PMART_NATIVE_URL_FILE=D:/development/pmart-project/.pmart-vault/native-secrets-u
 ```
 다른 PC(집 등) — 저장소 main 의 스크립트, 환경 변수 없이:
 ```bash
-bash deploy/vault/native-secrets.sh save
+bash /c/development/pmart-project/pmart-backend/deploy/vault/native-secrets.sh save
 ```
 - 받은 결과(PC 6 보고): "받은 것이 묶음 파일이 아니다" + `line 83: ignored null byte` — 받은 파일이 .enc 가 아닌 바이너리. 링크가 스냅샷(.snap)을 가리키는 것으로 추정(확인 전).
 - 확인법(값 없이 형식만): 받은 파일 앞 4바이트 `head -c 4 파일 | od -An -tx1` → `53 61 6c 74` 묶음 / `1f 8b` 스냅샷(gzip) / `50 4b` zip. 드라이브의 `.enc` 파일 자체의 링크로 다시 `save`.
+
+## 6. rag-query 주문·상품 전용 ES 계정 비밀번호 (17:53·19:08 — 성공)
+
+**왜**: rag-query 의 주문 읽기를 전용 계정 `pmart-rag-orders`(order-search* 읽기만)로 떼고, 상품 검색 전용 `pmart-rag-product`(상품 ES First 단계 3 부터)를 함께 만든다 — 사용자 "주문읽기도 떼어내줘"(Vault 입력·스냅샷을 한 번에). 비밀번호 파일 `deploy/lan/.secrets/es-search-rag-orders-password`·`es-search-rag-product-password` 는 세션이 만들었다(값 출력 없음).
+
+### 6-1. 서비스 경로 `config/rag-query-service,lan`
+```bash
+VAULT_TOKEN="$(tr -d '
+
+' < /c/development/pmart-project/.pmart-vault/vault-root-token)" bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-security-vault.sh
+```
+- 네 서비스 + search-service 투영 + rag-query 주문(`pmart.rag-query.orders.elasticsearch.password`)·상품(`pmart.rag-query.products.elasticsearch.password`). 끝에 경로마다 `확인: same`.
+- **주의(실제 사고)**: 이 입력이 새 rag-query 배포보다 먼저 끝나 있었는데 설정에 계정 이름이 없어, 새 rag-query 가 "비밀번호만 있는 계정"을 거부하고 약 5분 기동 못 함(18:56~19:00 KST) → 설정 저장소 `6b716db`(username `pmart-rag-orders`) 로 복구. 계정 이름 설정을 먼저 넣고 배포한다.
+
+### 6-2. 공유 infra 사본 — 스크립트(2026-11-30 저녁 새로)
+```bash
+bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-search-infra-copy.sh --check   # 비교만
+bash /c/development/pmart-project/pmart-backend/deploy/lan/elastic/es-search-infra-copy.sh           # 맞추기
+```
+- `deploy/lan/.secrets/es-search-*-password` 전부를 `pmart/shared/lan/infra` 에 **파일 그대로(끝 줄바꿈 포함 — seed 지도 raw)** 맞춘다. 토큰은 `.pmart-vault/vault-root-token` 에서 읽는다(없으면 숨김 입력). 값은 화면에 안 나온다.
+- 받는 결과: 필드마다 `same`/`diff`/`missing` → (맞추기) `PATCH 200` → `확인: 모두 같음`.
+- 2026-11-30 확인(--check): 기존 9개 same, **한 줄 명령으로 넣은 투영·주문·상품 3개는 끝 줄바꿈이 빠져 diff**(값은 같음) — 맞추기를 한 번 돌리면 형식이 같아진다. 그 뒤 스냅샷을 다시.
+
+### 6-3. 그다음 (세션이 실행)
+- pc3 `es-security.sh` — 역할 `pmart_rag_orders`·`pmart_rag_product`, 계정 두 개(--check 11/11), 확인 뒤 `pmart_rag_query` 에서 order-search 읽기 뺌(`f0dece058`). `_has_privileges`: rag-query = 문서만, rag-orders = 주문만, rag-product = 상품만.
+- 확인: 상담원 주문 질문 ORDER·READY, 문서 질문 HYBRID — 주문 답은 새 계정으로만 나온다.
+- 스냅샷 `pmart-vault-20261130-190910.snap`(669,899 B, index 3105, SHA-256 `2b49065f257aabc2`) — 6-2 맞추기를 돌리면 다시 만든다.
+
