@@ -5,6 +5,7 @@
 작성: pmart-backend PC 1, 2026-12-01 — 사용자 "응 옮겨"(BR-115 ⑤: 옛 RAG 기능을 새 RAG 로)
 결정: ADR-0093(상담 도우미 — 바뀌지 않음), ADR-0105(rag-query 자기 DB — 도우미는 DB 안 씀)
 계약: `contracts/openapi/rag-query-service.yaml` **0.11.0** `GET /api/v1/rag-consult-guides`(태그 `consult`)
+상태: **끝**(2026-12-01) — 사용자 "상담 도우미 화면 경로 변경은 여기서해"로 PC1 백엔드 세션이 pmart-clients 84c7e298 에 직접 반영·LAN 백오피스 배포(version.txt 84c7e298). PC1 프론트에 알림.
 앞 요청: `2026-11-28-request-cs-consult-assistant.md`(옛 ai-assistant `GET /assistant/consult-guides`)
 
 ## 무엇이 바뀌나
