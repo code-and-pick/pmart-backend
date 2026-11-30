@@ -38,4 +38,8 @@
 4. 게이트웨이 전환(되돌리기 = 라우트 지우기), 폰·백오피스 확인.
 5. search-service 쪽 옛 조회 코드는 나중에 정리.
 
-예상: 2~4 단계 반나절(4~5시간), 그 뒤 그림자 비교·전환.
+예상: 2~4 단계 반나절(4~5시간), 그 뒤 그림자 비교·전환. (다시 잰 값 2~3시간 — 필터·인기·최근 검색어 코드는 상품 검색 때 이미 사본이 와 있었다)
+
+## 5. 진행 기록
+- 2026-12-01 단계 2 끝(사용자 "진행해줘"): rag-query 계약 0.12.0 — search-service 경로 6개(`/search/suggestions`·`/search/filters`·`/search/category-images`·`/search/zero-result-keywords`·`/me/recent-searches`·`/{keyword}`)를 같은 요청·응답으로(스키마는 search-service 계약을 가리킴). CategoryImages·ZeroResultKeywords 사본, 상품 검색 컨트롤러에 조회 4개(같은 SearchApi 라 한 컨트롤러), RecentSearchesController. 시험 단위 39·통합 17(ProductSearchIT movedSearchQueriesAnswerFromEs).
+- 조건 확인: ES 권한 **바꿀 것 없음**(pmart_rag_product 에 products* 읽기·search-log*·search-recent* 읽기·쓰기·삭제 이미 있음). 설정 값(recent·popular)도 rag-query lan 에 이미 같은 값 — 공개 경로 3개(suggestions·filters·category-images)만 rag-query lan permit-paths 에 더함(설정 저장소 커밋 전). 자동완성은 Ollama 를 부르지 않는다(CorrectedSearch.suggestions — ES 만). 다만 rag-query 는 가상 스레드 없이 Tomcat 기본 스레드를 같이 쓴다 — 답 생성(최대 75초)이 몰리면 자동완성도 기다릴 수 있어, 무거운 경로 동시 처리 상한(값은 사용자 확인 필요)을 전환 전에 정한다.
