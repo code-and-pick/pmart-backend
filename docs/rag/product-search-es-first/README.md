@@ -154,3 +154,8 @@
 - 게이트웨이 확인: "땅콩 함유" 땅콩버터가 1~3위(막걸리 1위 아님), "그릭요구르트" ES 종료(동의어 판정, 73ms), "떡뽁이" 교정 뒤 ES, "무항생제 계란" 아직 벡터(계란 동의어 승인 대기).
 - 계란 동의어: seed-md 요청·제출 → 승인 `AP-ab84d89c…` **대기** — seed-approver 에 SEARCH_SYNONYM 승인 권한(OPERATOR_ADMIN) 없음, claude-dev 로 승인하는 것은 자동 권한 검사가 막음(감독 우회).
 - 지시서 v2(20:51) §2.2 지적 — mfc-inventory 발행기 null 읽기 순서 버그 고침(코드·시험, **배포 전**).
+
+## 17. 나중에 할 일 (우선순위 낮음 — 사용자 2026-12-01 "상품경고 규칙이랑 코드정리는 나중에하자 / 나중에 할목록으로 기록해줘")
+- [ ] **상품 검색 경보 규칙** — rag-query 상품 검색 끝(`pmart.search.product.exit`·`request{exit}`)·판매 가능 사본 checkpoint 나이(`pmart.search.availability.checkpoint.age`)·DLT. `deploy/lan/monitoring/alert-rules*.yml` 에 결제 경보 작업(다른 세션, 커밋 전)이 있어 그게 들어간 뒤에.
+- [ ] **옛 search-service 상품 검색 코드 정리** — 게이트웨이 전환(2026-11-30) 뒤 search-service `/search/products` 구현·벡터 질의 경로는 안 쓰인다. 되돌리기 여지를 두고 12-08 무렵 이후.
+- [ ] (함께) 옛 색인 products-v11 지우기 — v12 로 며칠 문제 없으면.
