@@ -23,7 +23,7 @@
 | IV-11 | mfc-inventory 판매 가능 수량 이벤트·내보내기 | **LAN 반영**(2026-11-30 20:31 KST) |
 | 2 | search-service 판매 가능 사본·카테고리 사본 | **LAN 반영·대조 끝**(20:29~20:36 KST) — 같은 문서 §6-2 |
 | 3-0 | ADR-0104 초안(0088 개정·0103 확장) | **초안** — 사용자 승인 대기(`docs/adr/0104-product-search-es-first-in-rag-query.md`) |
-| 3-1 | search-service 가 먼저 사본 읽기(스위치 `pmart.search.copies.enabled`, 기본 꺼짐 — 판매 가능 = sku-availability, 카테고리·패널 = search-categories 한 번 조회) | 코드·시험 끝(단위 59·통합 27), LAN 켜기 전 — 임계값 `pmart.search.low-stock-threshold` 확인 대기 |
+| 3-1 | search-service 가 먼저 사본 읽기(스위치 `pmart.search.copies.enabled`, 기본 꺼짐 — 판매 가능 = sku-availability, 카테고리·패널 = search-categories 한 번 조회) | **LAN 켬**(21:02 KST, 백엔드 `f21be8d0a` 이미지 `f311d0acc248`, pmart-config `d4f629e` — 임계값 10 사용자 "응"). 평가셋 35문항 켜기 전후 비교: 카드 465장 결과 순서·수·가용·N개 남음·카테고리 **다름 0**, 중앙 205→196ms |
 | 3-2~ | rag-query 상품 분기(판정기·검색 기록)·그림자 비교·Vault 키·게이트웨이 전환 | 시작 전 |
 
 ## 3. 바뀐 것 — 코드
@@ -70,3 +70,10 @@
 2. **ADR 초안**: ADR-0088(상품 의미 검색 — 키워드+kNN 항상) 개정 + ADR-0103(질문 진입점) 범위 확장 = "상품 검색 rag-query 이전·ES First".
 3. **Vault**: rag-query 에 검색자 HMAC 키(`pmart.search.searcher-hash-key` 와 같은 값) — 그때 스냅샷, 그 전에 공유 infra 사본 형식 맞추기(`es-search-infra-copy.sh`)를 먼저 말하고 함께.
 4. 단계 3 에서 정할 것: 오래된 판매 가능 값의 기준(발행기 상태로), 노출 여부(`exposed`)가 필요한지, 판정기 값(평가셋으로).
+
+## 7. 3-1 LAN 켜기 기록 (2026-11-30 21:00 KST)
+- es-security: `pmart_search_service` 에 `search-categories*` 읽기.
+- pmart-config `d4f629e` `search-service-lan.yml`: `pmart.search.copies.enabled: true`, `pmart.search.low-stock-threshold: 10`(product-content 와 같은 값 — 사용자 확인). 끄려면 `copies.enabled: false` 로 바꾸고 재시작.
+- search-service 배포(pc2, 기동 11.0초, ERROR 0 — 시작 때 Eureka 하위 컨텍스트 경고 1줄은 다른 서비스에도 있는 기존 것).
+- 비교(세션 임시 `copies_compare.py` — 공개 검색 경로, MFC-BJG-01): 켜기 전(API 경로) 35/35 200·중앙 205ms·최대 396ms → 켠 뒤 35/35·중앙 196ms·최대 411ms. 카드 465장(결과+유사 상품) 결과 순서·수 다름 0, availability 다름 0, lowStockQty 다름 0, categoryPath 다름 0.
+- 업무 API 를 부르지 않는 것은 단위 시험(`CopyReadsTest` — product-content·패널 개별 조회 0회)으로 확인.
