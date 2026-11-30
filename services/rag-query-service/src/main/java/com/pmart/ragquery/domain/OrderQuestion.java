@@ -55,4 +55,13 @@ public final class OrderQuestion {
     boolean howWord = HOW_WORDS.stream().anyMatch(q::contains);
     return orderWord && stateWord && !howWord ? new Route(true, null) : Route.DOC;
   }
+
+  /**
+   * 주문을 이미 고른 질문(주문 건 문의, 2026-12-01): 주문 낱말 없이도 상태·때 낱말이 있고 방법·정책 낱말이 없으면 주문 질문("언제 와요?"). 직원·고객
+   * 같게.
+   */
+  public static boolean aboutPickedOrder(String question) {
+    String q = question == null ? "" : question;
+    return STATE_WORDS.stream().anyMatch(q::contains) && HOW_WORDS.stream().noneMatch(q::contains);
+  }
 }

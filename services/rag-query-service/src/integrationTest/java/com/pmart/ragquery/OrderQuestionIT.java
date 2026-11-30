@@ -385,6 +385,7 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     JsonNode items = json.readTree(r.getBody()).path("items");
     assertThat(items.size()).isEqualTo(2); // 숨긴 ORD-AH 빠짐, 다른 고객 ORD-B 없음
     assertThat(items.get(0).path("orderId").asString()).isEqualTo("ORD-A");
+    assertThat(items.get(0).path("orderNumber").asString()).isEqualTo("11111111");
     assertThat(items.get(0).path("status").asString()).isEqualTo("IN_DELIVERY");
     assertThat(items.get(0).path("statusLabel").asString()).isNotBlank().isNotEqualTo("확인 중");
     assertThat(items.get(0).path("arrivalWindow").path("start").asString()).isEqualTo("13:00");
@@ -524,7 +525,17 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
             .baseUrl("http://localhost:" + port + "/api/v1")
             .defaultStatusHandler(org.springframework.http.HttpStatusCode::isError, (q, r) -> {})
             .build();
-    String a = TestJwt.customer("CUS-A");
+    String a = TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of());
+    // 고객 질문은 기록하지 않는다(2026-12-01 — 고객앱은 대화 이력을 쓰지 않음)
+    JsonNode cust = ask(TestJwt.customer("CUS-A"), "주문 취소는 어떻게 하나요?");
+    assertThat(cust.path("answerId").isNull()).isTrue();
+    assertThat(cust.path("sessionId").isNull()).isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM rag_chat_session WHERE owner_subject = 'CUS-A'",
+                Integer.class))
+        .isZero();
+    assertThat(get0(api, "/rag-chat-sessions", TestJwt.customer("CUS-A"))).isEqualTo(403);
     java.util.function.BiFunction<String, String, org.springframework.http.ResponseEntity<String>>
         get =
             (path, token) ->
@@ -539,7 +550,7 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     String firstId = first.path("answerId").asString();
     assertThat(sid).startsWith("chs-");
     assertThat(firstId).startsWith("ans-");
-    JsonNode second = askIn(a, "어제 시킨 라면 언제 와요?", sid, List.of("주문 취소는 어떻게 하나요?"));
+    JsonNode second = askIn(a, "11111111 주문 상태", sid, List.of("주문 취소는 어떻게 하나요?"));
     assertThat(second.path("sessionId").asString()).isEqualTo(sid);
     assertThat(second.path("exit").asString()).isEqualTo("ORDER");
 
@@ -565,7 +576,6 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     JsonNode replay = json.readTree(get.apply("/rag-answers/" + firstId, a).getBody());
     assertThat(replay.path("citations").size()).isEqualTo(first.path("evidence").size());
     assertThat(replay.path("exit").asString()).isEqualTo(first.path("exit").asString());
-    assertThat(replay.path("answer").isNull()).isTrue(); // 고객은 근거 카드만
 
     JsonNode hist =
         json.readTree(get.apply("/rag-question-history?size=5", a).getBody()).path("items");
@@ -573,7 +583,7 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     assertThat(hist.get(0).path("askedAt").asString()).isNotBlank();
 
     // 남의 것: 다시 보기·대화·이어 묻기 404
-    String b = TestJwt.customer("CUS-B");
+    String b = TestJwt.operator("cs-2", List.of("CS_AGENT"), List.of());
     assertThat(get.apply("/rag-answers/" + firstId, b).getStatusCode().value()).isEqualTo(404);
     assertThat(get.apply("/rag-chat-sessions/" + sid, b).getStatusCode().value()).isEqualTo(404);
     Map<String, Object> steal = new java.util.HashMap<>();
@@ -619,5 +629,60 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
                 .value())
         .isEqualTo(204);
     assertThat(get.apply("/rag-answers/" + firstId, a).getStatusCode().value()).isEqualTo(404);
+  }
+
+  JsonNode askAbout(String token, String q, String orderId) {
+    Map<String, Object> body = new java.util.HashMap<>();
+    body.put("question", q);
+    body.put("orderId", orderId);
+    return RestClient.create()
+        .post()
+        .uri("http://localhost:" + port + "/api/v1/rag-searches")
+        .contentType(MediaType.APPLICATION_JSON)
+        .header("Idempotency-Key", UUID.randomUUID().toString())
+        .header("X-Source-System", "it")
+        .header("Authorization", "Bearer " + token)
+        .body(body)
+        .exchange(
+            (req, res) -> {
+              assertThat(res.getStatusCode().value()).isEqualTo(200);
+              return json.readTree(
+                  new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8));
+            });
+  }
+
+  /** 주문 건 문의(2026-12-01) — 고른 주문 하나로: 주문 질문은 ORDER, 정책 질문은 문서 + 그 주문, 남의·숨긴 주문은 오류 없이 NO_MATCH. */
+  @Test
+  void pickedOrderAnswersAboutThatOrderOnly() {
+    String a = TestJwt.customer("CUS-A");
+    JsonNode when = askAbout(a, "언제 와요?", "ORD-A2");
+    assertThat(when.path("exit").asString()).isEqualTo("ORDER");
+    assertThat(when.path("orders").path("status").asString()).isEqualTo("READY");
+    assertThat(when.path("orders").path("items").size()).isEqualTo(1);
+    assertThat(when.path("orders").path("items").get(0).path("orderId").asString())
+        .isEqualTo("ORD-A2");
+
+    JsonNode policy = askAbout(a, "주문 취소는 어떻게 하나요?", "ORD-A");
+    assertThat(policy.path("exit").asString()).isNotEqualTo("ORDER");
+    assertThat(policy.path("orders").path("status").asString()).isEqualTo("READY");
+    assertThat(policy.path("orders").path("items").get(0).path("orderId").asString())
+        .isEqualTo("ORD-A");
+
+    for (String notMine : List.of("ORD-B", "ORD-AH", "ORD-NOPE")) {
+      JsonNode r = askAbout(a, "언제 와요?", notMine);
+      assertThat(r.path("exit").asString()).as(notMine).isNotEqualTo("ORDER");
+      assertThat(r.path("orders").path("status").asString()).as(notMine).isEqualTo("NO_MATCH");
+      assertThat(r.path("orders").path("items").size()).as(notMine).isZero();
+    }
+  }
+
+  static int get0(RestClient api, String path, String token) {
+    return api.get()
+        .uri(path)
+        .header("Authorization", "Bearer " + token)
+        .retrieve()
+        .toEntity(String.class)
+        .getStatusCode()
+        .value();
   }
 }

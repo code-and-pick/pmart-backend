@@ -68,6 +68,7 @@ public class RecentOrdersController implements OrdersApi {
     OrderBrief b =
         new OrderBrief()
             .orderId(o.path("orderId").asString())
+            .orderNumber(o.path("orderNumber").asString(null))
             .status(status)
             .statusLabel(OrderAnswer.label(status))
             .itemCount(o.path("lines").isArray() ? o.path("lines").size() : null)

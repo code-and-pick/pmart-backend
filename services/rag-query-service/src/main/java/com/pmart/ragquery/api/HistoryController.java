@@ -31,10 +31,8 @@ public class HistoryController implements HistoryApi {
 
   static String owner() {
     PmartPrincipal p = PmartPrincipal.current().orElse(null);
-    if (p == null
-        || !(p.type() == PmartPrincipal.PrincipalType.OPERATOR
-            || p.type() == PmartPrincipal.PrincipalType.CUSTOMER)) {
-      throw new PmartException(ErrorCode.FORBIDDEN, "직원이나 회원 고객만 볼 수 있습니다.");
+    if (p == null || p.type() != PmartPrincipal.PrincipalType.OPERATOR) {
+      throw new PmartException(ErrorCode.FORBIDDEN, "직원만 볼 수 있습니다(고객 질문은 기록하지 않는다).");
     }
     return p.subject();
   }

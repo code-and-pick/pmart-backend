@@ -34,7 +34,8 @@ public class RagSearchController {
   public record UserSearchRequest(
       @Nullable String question,
       @Nullable String sessionId,
-      @Nullable List<String> previousQuestions) {}
+      @Nullable List<String> previousQuestions,
+      @Nullable String orderId) {}
 
   private final RagSearch search;
   private final ChatHistory history;
@@ -63,7 +64,8 @@ public class RagSearchController {
         req.sessionId() == null || req.sessionId().isBlank() ? null : req.sessionId().strip();
     if (previous.size() > 3
         || previous.stream().anyMatch(q -> q == null || q.length() > 500)
-        || (sessionId != null && sessionId.length() > 40)) {
+        || (sessionId != null && sessionId.length() > 40)
+        || (req.orderId() != null && req.orderId().length() > 64)) {
       throw new PmartException(
           ErrorCode.VALIDATION_FAILED.name(),
           HttpStatus.BAD_REQUEST,
@@ -77,12 +79,20 @@ public class RagSearchController {
     }
     boolean customer = "CUSTOMER".equals(scope);
     // 주문 질문의 범위도 토큰 주체로만(ADR-0103 E-1) — 요청 본문에는 범위 칸이 없다
+    RagSearch.Asker who = new RagSearch.Asker(customer, p.subject(), p.roles(), p.centerScope());
+    String docQuery = ChatHistory.followUpQuery(question, previous);
+    String orderId =
+        req.orderId() == null || req.orderId().isBlank() ? null : req.orderId().strip();
+    // 주문 건 문의(2026-12-01): 고른 주문이 있으면 그 주문 하나로 — 범위는 같은 토큰 주체 규칙
     RagSearch.Result r =
-        search.searchFor(
-            new RagSearch.Asker(customer, p.subject(), p.roles(), p.centerScope()),
-            question,
-            ChatHistory.followUpQuery(question, previous));
-    ChatHistory.Recorded rec = history.record(p.subject(), customer, sessionId, r);
+        orderId == null
+            ? search.searchFor(who, question, docQuery)
+            : search.searchForOrder(who, question, docQuery, orderId);
+    // 고객 질문은 기록하지 않는다(2026-12-01 사용자 "추천대로해줘" — 고객앱은 대화 이력·다시 보기를 쓰지 않는다)
+    ChatHistory.Recorded rec =
+        customer
+            ? new ChatHistory.Recorded(null, null)
+            : history.record(p.subject(), false, sessionId, r);
     ObjectNode out = (ObjectNode) json.valueToTree(r);
     out.put("answerId", rec.answerId());
     out.put("sessionId", rec.sessionId());

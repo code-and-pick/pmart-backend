@@ -209,6 +209,11 @@ public class RagSearch {
       }
       return search(scope, docQuery).withOrders(none);
     }
+    return orderAnswer(hits, cards, asOf, ms);
+  }
+
+  private static Result orderAnswer(
+      List<JsonNode> hits, List<OrderCard> cards, @Nullable String asOf, Map<String, Long> ms) {
     List<OrderAnswer.Item> items =
         hits.stream()
             .map(
@@ -230,6 +235,60 @@ public class RagSearch {
         ms,
         OrderAnswer.answer(items),
         new Orders(OrderStatus.READY, cards, asOf));
+  }
+
+  /**
+   * 고른 주문으로 묻기(BR-115 주문 건 문의, 2026-12-01 — 사용자 "주문건 문의도 너가 말한대로 해줘"). 범위는 지금처럼 토큰 주체 본인·숨기지 않은
+   * 주문만(OrderScope) + 그 orderId 하나.
+   *
+   * <ul>
+   *   <li>주문 질문("언제 와요?")이면 그 주문 하나로 주문 답(exit ORDER).
+   *   <li>정책·방법 질문("취소하려면?")이면 문서 답 + 그 주문의 지금 상태(orders READY).
+   *   <li>남의·숨긴·없는 주문은 오류 없이 문서 답 + orders NO_MATCH — 주문이 있는지 드러내지 않는다.
+   *   <li>주문 검색 장애·꺼짐은 orders UNAVAILABLE(주문 질문이면 ORDER, 아니면 문서 답과 함께).
+   * </ul>
+   */
+  public Result searchForOrder(Asker who, String question, String docQuery, String orderId) {
+    String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
+    boolean orderQuestion =
+        OrderQuestion.route(question, who.customer()).order()
+            || OrderQuestion.aboutPickedOrder(question);
+    Orders unavailable = new Orders(OrderStatus.UNAVAILABLE, List.of(), null);
+    if (!props.ordersEnabled() || orders == null) {
+      return search(scope, docQuery).withOrders(unavailable);
+    }
+    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
+    Orders none = new Orders(OrderStatus.NO_MATCH, List.of(), null);
+    if (filter.isEmpty()) {
+      return search(scope, docQuery).withOrders(none);
+    }
+    long t0 = System.nanoTime();
+    Map<String, Long> ms = new LinkedHashMap<>();
+    List<JsonNode> hits;
+    try {
+      List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
+      f.add(Map.of("term", Map.of("orderId", orderId)));
+      hits = orders.recent(props.orders().alias(), f, 1);
+    } catch (RuntimeException e) {
+      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+      log.warn("RAG 고른 주문 검색 실패 scope={} — {}", scope, e.getClass().getSimpleName());
+      if (orderQuestion) {
+        return new Result(
+            Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.UNAVAILABLE, unavailable);
+      }
+      return search(scope, docQuery).withOrders(unavailable);
+    }
+    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+    log.info("RAG 고른 주문 scope={} 주문질문={} 찾음={} ms={}", scope, orderQuestion, !hits.isEmpty(), ms);
+    if (hits.isEmpty()) {
+      return search(scope, docQuery).withOrders(none);
+    }
+    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
+    String asOf = hits.get(0).path("indexedAt").asString(null);
+    if (orderQuestion) {
+      return orderAnswer(hits, cards, asOf, ms);
+    }
+    return search(scope, docQuery).withOrders(new Orders(OrderStatus.READY, cards, asOf));
   }
 
   private static OrderCard card(JsonNode h) {
