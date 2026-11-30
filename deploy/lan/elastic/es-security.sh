@@ -51,8 +51,9 @@ if [ "${1:-}" = --check ]; then
 fi
 
 # 역할(보안 준비안 §4 — 2026-11-30 SecuredElasticsearchIT 로 확인: 읽기만으로는 _analyze 403, 시작 때 색인 확인은 view_index_metadata)
+# 2026-11-30 상품 검색 ES First(사용자 "진행해줘"): 사본 모드 — 카테고리 사본 search-categories 읽기(sku-availability 는 sku-* 로 이미)
 role pmart_search_service '{"cluster":["manage_search_synonyms"],"indices":[
-  {"names":["products*","sku-*"],"privileges":["read","view_index_metadata"]},
+  {"names":["products*","sku-*","search-categories*"],"privileges":["read","view_index_metadata"]},
   {"names":["products*"],"privileges":["write"]},
   {"names":["search-log*","search-recent*","search-terms*","search-synonym-rules*"],"privileges":["read","write","delete","view_index_metadata"]}]}'
 role pmart_logstash_search '{"cluster":["monitor"],"indices":[

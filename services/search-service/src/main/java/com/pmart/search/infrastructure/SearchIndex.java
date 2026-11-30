@@ -66,6 +66,12 @@ public class SearchIndex {
    */
   public static final String SYNONYM_RULES = "search-synonym-rules";
 
+  /** 판매 가능 사본(상품 검색 ES First 단계 2 — 쓰기는 투영, 여기는 읽기만). */
+  public static final String SKU_AVAILABILITY = "sku-availability";
+
+  /** 카테고리 트리·필터 패널 사본(단계 2 — 쓰기는 투영, 여기는 읽기만). */
+  public static final String SEARCH_CATEGORIES = "search-categories";
+
   /** 별칭 → 실제 색인(정의 파일 이름). 매핑을 바꾸면 새 버전 파일을 만들고 여기를 바꾼다. */
   public static final Map<String, String> INDICES =
       Map.of(
@@ -90,7 +96,11 @@ public class SearchIndex {
           SEARCH_TERMS,
           "search-terms-v1",
           SYNONYM_RULES,
-          "search-synonym-rules-v1");
+          "search-synonym-rules-v1",
+          SKU_AVAILABILITY,
+          "sku-availability-v1",
+          SEARCH_CATEGORIES,
+          "search-categories-v1");
 
   /** 오타 교정 낱말 사전(2026-11-20 ADR-0073) — 상품명 낱말·자모·상품 수. 이 서비스가 주기적으로 다시 만든다. */
   public static final String SEARCH_TERMS_ALIAS = "search-terms";

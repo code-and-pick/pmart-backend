@@ -46,6 +46,29 @@ public final class ListAvailability {
     return anyLow ? sum : null;
   }
 
+  /**
+   * 판매 가능 사본(sku-availability) 한 SKU → 옵션 하나 — product-content {@code ContentRules.availability} 와
+   * 같은 규칙(상품 검색 ES First 단계 3 준비, 2026-11-30). 수량은 출하 가능 몫(shippableAvailable — null 은 판정 불가). 임계값이
+   * 있으면 0 < A ≤ 임계값을 LOW·lowStockQty = A, 취급 OFF 는 carried=false·UNKNOWN.
+   */
+  public static Option option(
+      @Nullable Integer shippable, boolean handlingEnabled, @Nullable Integer lowStockThreshold) {
+    if (handlingEnabled
+        && shippable != null
+        && lowStockThreshold != null
+        && shippable > 0
+        && shippable <= lowStockThreshold) {
+      return new Option(true, "LOW", shippable);
+    }
+    if (!handlingEnabled) {
+      return new Option(false, UNKNOWN);
+    }
+    if (shippable == null) {
+      return new Option(true, UNKNOWN);
+    }
+    return new Option(true, shippable <= 0 ? SOLD_OUT : AVAILABLE);
+  }
+
   private ListAvailability() {}
 
   /**

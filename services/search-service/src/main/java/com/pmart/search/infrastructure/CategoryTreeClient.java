@@ -28,6 +28,10 @@ import tools.jackson.databind.ObjectMapper;
  * <p>2026-11-19(검색 성능 분석 1순위 ② — 사용자 "카테고리 들어갈 때도 느려"): 검색 요청이 다시 읽기를 기다리지 않는다. 만료된 사본은 그대로 쓰고 뒤에서
  * 한 번만 다시 읽는다(같은 키는 동시에 하나 — {@link #once}). 처음(사본이 아예 없을 때)만 기다리고, 그때도 동시 요청은 같은 읽기 하나를 기다린다. 사본
  * 없이 실패하면 빈 사본을 30초 둔다(결과마다 다시 부르지 않게). 필터 패널은 없는 것만 한꺼번에(병렬) 읽는다.
+ *
+ * <p>상품 검색 ES First(2026-11-30 — 사용자 "진행해줘"): {@code pmart.search.copies.enabled} 이면
+ * product-service API 대신 카테고리 사본 {@code search-categories}(CategoryChanged 로 채움)를 읽는다 — 트리를 읽을 때 모든
+ * 노드의 패널도 같은 조회로 채운다(노드마다 부르지 않음). 캐시·실패 처리는 그대로.
  */
 @Component
 public class CategoryTreeClient {
@@ -53,11 +57,25 @@ public class CategoryTreeClient {
   private final Map<String, Panel> panels = new ConcurrentHashMap<>();
   private final Map<String, CompletableFuture<Void>> loading = new ConcurrentHashMap<>();
   private final Executor background;
+  // 사본 모드일 때만(아니면 null — product-service API)
+  private volatile @org.jspecify.annotations.Nullable SearchIndex copy;
 
   @org.springframework.beans.factory.annotation.Autowired
   public CategoryTreeClient(
-      RestClient.Builder builder, SearchProperties props, ObjectMapper mapper, Clock clock) {
+      RestClient.Builder builder,
+      SearchProperties props,
+      ObjectMapper mapper,
+      Clock clock,
+      org.springframework.beans.factory.ObjectProvider<SearchIndex> index,
+      @org.springframework.beans.factory.annotation.Value("${pmart.search.copies.enabled:false}")
+          boolean copies) {
     this(builder, props, mapper, clock, Executors.newVirtualThreadPerTaskExecutor());
+    this.copy = copies ? index.getIfAvailable() : null;
+  }
+
+  /** 사본 모드(시험). */
+  void useCopy(@org.jspecify.annotations.Nullable SearchIndex index) {
+    this.copy = index;
   }
 
   CategoryTreeClient(
@@ -156,11 +174,55 @@ public class CategoryTreeClient {
     }
   }
 
-  /** 트리 읽기(시험이 바꿔 끼운다). */
+  /** 트리 읽기(시험이 바꿔 끼운다). 사본 모드는 ES 사본 — API 와 같은 모양으로 돌려주고 패널도 채운다. */
   String fetchTree() {
+    SearchIndex es = copy;
+    if (es != null) {
+      return treeFromCopy(es);
+    }
     return Downstream.call(
         "product-service category tree",
         () -> http.get().uri("/api/v1/categories/tree").retrieve().body(String.class));
+  }
+
+  private String treeFromCopy(SearchIndex es) {
+    Map<String, Object> request = new java.util.LinkedHashMap<>();
+    request.put("size", 5000);
+    request.put("query", Map.of("match_all", Map.of()));
+    Instant now = clock.instant();
+    List<Map<String, Object>> nodes = new java.util.ArrayList<>();
+    Map<String, List<FilterGroup>> fresh = new HashMap<>();
+    for (JsonNode h : es.search(SearchIndex.SEARCH_CATEGORIES, request).path("hits").path("hits")) {
+      JsonNode d = h.path("_source");
+      String id = d.path("categoryId").asString("");
+      if (id.isBlank()) {
+        continue;
+      }
+      Map<String, Object> n = new java.util.LinkedHashMap<>();
+      n.put("categoryId", id);
+      n.put("parentId", d.path("parentId").asString(null));
+      n.put("level", d.path("level").asString(null));
+      n.put("path", d.path("path").asString(""));
+      nodes.add(n);
+      fresh.put(id, groups(d.path("filterGroups")));
+    }
+    fresh.forEach((id, g) -> panels.put(id, new Panel(g, now)));
+    return mapper.writeValueAsString(Map.of("nodes", nodes));
+  }
+
+  private static List<FilterGroup> groups(JsonNode array) {
+    List<FilterGroup> out = new java.util.ArrayList<>();
+    for (JsonNode g : array) {
+      List<String> options = new java.util.ArrayList<>();
+      g.path("options").forEach(o -> options.add(o.asString()));
+      out.add(
+          new FilterGroup(
+              g.path("filterGroupId").asString(),
+              g.path("name").asString(g.path("filterGroupId").asString()),
+              !"TOGGLE".equals(g.path("selectionMode").asString()),
+              List.copyOf(options)));
+    }
+    return out;
   }
 
   /** 카테고리 필터 패널의 그룹 하나(이름·선택 방식·옵션 순서). */
@@ -266,6 +328,17 @@ public class CategoryTreeClient {
    */
   @org.jspecify.annotations.Nullable
   List<FilterGroup> filterGroups(String categoryId) {
+    SearchIndex es = copy;
+    if (es != null) {
+      try {
+        return es.get(SearchIndex.SEARCH_CATEGORIES, categoryId)
+            .map(d -> groups(d.path("filterGroups")))
+            .orElse(List.of());
+      } catch (RuntimeException e) {
+        log.warn("카테고리 사본 패널 조회 실패 — 이전 사본 또는 그룹 id 로 표시: {}", e.toString());
+        return null;
+      }
+    }
     try {
       String raw =
           Downstream.call(
