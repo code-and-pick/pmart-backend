@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.10.0
+  version: 0.11.0
   description: |
+    0.11.0(2026-12-01, BR-115 ⑤ 상담 도우미 — 사용자 "응 옮겨"): `GET /rag-consult-guides` — 옛 ai-assistant `/assistant/consult-guides`(ADR-0093)를 새 RAG 로. 상담 접수 화면 옆 칸: 문의 종류·회원 조회 여부·주문 상태로 본인 확인 절과 정책 근거(운영자 문서 rag-operator 키워드 검색만 — LLM·벡터 없음, 저장 안 함). 응답 모양이 옛것과 다르다: 근거는 `ConsultEvidence`(옛 Citation 의 스냅숏·권위 칸 없음), `indexSnapshotId` 없음.
     0.10.0(2026-12-01) 고객 질문은 기록하지 않는다(사용자 "추천대로해줘" — 고객앱은 대화 이력·다시 보기를 쓰지 않음): 고객 응답의 answerId·sessionId 는 null, history 경로는 직원만(고객 403).
     0.10.0(2026-12-01, 주문 건 문의 — PC1 프론트 요청, 사용자 "주문건 문의도 너가 말한대로 해줘"): `POST /rag-searches` 에 `orderId`(고른 주문). 주문 질문이면 그 주문 하나로 주문 답(exit ORDER), 정책·방법 질문이면 문서 답 + 그 주문의 지금 상태(orders READY), 남의·숨긴·없는 주문은 **오류 없이** 문서 답 + orders NO_MATCH(주문이 있는지 드러내지 않는다). `OrderBrief.orderNumber`(화면용 8자리).
     0.9.0(2026-12-01, BR-115 ①② — 사용자 "그냥 해라 그럼"): 채팅 이력·이어 묻기·답변 다시 보기·질문 기록. `POST /rag-searches` 에 `sessionId`·`previousQuestions`(앞 질문, 앱이 보낸다 — 서버는 질문 원문을 저장하지 않는다) 를 더하고 응답에 `answerId`·`sessionId`. 기록 = rag-query DB(ADR-0105), **본인 것만**, 마지막 질문에서 **14일** 지나면 지운다(사용자 결정). 주문 답은 주문 ID·그때 시각만 남긴다(주문 상태·도착 시간은 저장하지 않음 — 다시 보기는 주문 화면으로).
@@ -29,6 +30,7 @@ servers:
   - url: /api/v1
 tags:
   - { name: rag-searches, description: 질문 검색 }
+  - { name: consult, description: '(0.11.0) 상담 도우미(ADR-0093)' }
   - { name: history, description: '(0.9.0) 채팅 이력·질문 기록·답변 다시 보기(본인 것만, 14일). (0.10.0) 직원만 — 고객 질문은 기록하지 않는다' }
 paths:
   /rag-searches:
@@ -195,6 +197,36 @@ paths:
               schema: { $ref: '#/components/schemas/FaqItem' }
         '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
         '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /rag-consult-guides:
+    get:
+      tags: [consult]
+      summary: 상담 도우미 — 문의 종류·회원 조회 결과·주문 상태로 본인 확인 절과 정책 근거(LLM 없음, 저장 안 함)
+      description: |
+        0.11.0(2026-12-01, BR-115 ⑤, ADR-0093). 상담원(설정 `pmart.rag-query.consult-guide.roles` — 기본 CS_AGENT·OPERATOR_ADMIN)만.
+        개인정보·식별자(고객 ID·주문 번호·전화·주소)를 받지 않는다. 주문 상태는 화면이 이미 조회한 상태 이름뿐.
+        근거 = 설정 검색어(종류별·상태별)로 운영자 문서 색인 rag-operator 를 키워드 검색한 조각(검색어마다 앞 몇 개, 겹치면 하나). 검색 장애면 503 — 화면은 도우미 칸만 비우고 접수는 그대로.
+      x-added-in: '2026-12-01'
+      operationId: getRagConsultGuide
+      x-pmart-user-types: [OPERATOR]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+        - name: category
+          in: query
+          required: true
+          description: 상담 접수(case-service cs-intakes)와 같은 문의 종류
+          schema: { type: string, enum: [ORDER, DELIVERY, PAYMENT, REFUND, PRODUCT, ACCOUNT, OTHER] }
+        - { name: memberFound, in: query, required: false, description: 연락한 번호로 회원이 조회됐는지(화면 값 — 응답에 그대로), schema: { type: boolean } }
+        - { name: orderStatus, in: query, required: false, description: 화면이 보여 준 주문 상태 이름(order-service 값 그대로), schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConsultGuide' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
 
   /rag-chat-sessions:
     get:
@@ -379,6 +411,29 @@ paths:
 
 components:
   schemas:
+    ConsultGuide:
+      type: object
+      required: [category, policies]
+      properties:
+        category: { type: string }
+        memberFound: { type: [boolean, 'null'] }
+        orderStatus: { type: [string, 'null'] }
+        identity:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ConsultEvidence'
+          description: '본인 확인 절(운영자 문서 backoffice/05 제15조). 문의 종류·회원 조회에 맞는 줄은 화면이 고른다. 못 찾으면 null'
+        policies: { type: array, items: { $ref: '#/components/schemas/ConsultEvidence' }, description: 문의 종류·주문 상태에 맞는 정책 근거 }
+    ConsultEvidence:
+      type: object
+      required: [chunkId, documentId, sectionPath, excerpt]
+      properties:
+        chunkId: { type: string }
+        documentId: { type: string, description: 문서 경로(정본 GitHub) }
+        sectionPath: { type: string, description: 절 경로(제목 > 하위 제목) }
+        heading: { type: [string, 'null'] }
+        documentType: { type: [string, 'null'] }
+        excerpt: { type: string, description: 근거 조각 본문(자르지 않는다) }
     RagChatSessionSummary:
       type: object
       required: [sessionId, questionCount, createdAt, lastAskedAt]

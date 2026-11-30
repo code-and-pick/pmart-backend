@@ -299,6 +299,10 @@ spring:
               uri: ${pmart.gateway.upstream.rag-query-service}
               predicates:
                 - Path=/api/v1/rag-chat-sessions,/api/v1/rag-chat-sessions/**,/api/v1/rag-question-history,/api/v1/rag-answers/**
+            - id: rag-query-consult # 2026-12-01 BR-115 ⑤ 상담 도우미(ADR-0093 — 옛 /assistant/consult-guides). 상담원만 — 서비스가 역할로
+              uri: ${pmart.gateway.upstream.rag-query-service}
+              predicates:
+                - Path=/api/v1/rag-consult-guides
             - id: ai-assistant-service # 1차 RAG 앞당김(ADR-0036). 운영자만 — 서비스가 typ=OPERATOR 검사
               uri: ${pmart.gateway.upstream.ai-assistant-service}
               predicates:

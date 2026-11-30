@@ -359,6 +359,7 @@ GET /api/v1/quality-incidents/{incidentId} OPERATOR
 GET /api/v1/rag-answers/{answerId} OPERATOR
 GET /api/v1/rag-chat-sessions OPERATOR
 GET /api/v1/rag-chat-sessions/{sessionId} OPERATOR
+GET /api/v1/rag-consult-guides OPERATOR
 GET /api/v1/rag-faq-feedback OPERATOR
 GET /api/v1/rag-faqs CUSTOMER
 GET /api/v1/rag-faqs/{faqId} CUSTOMER

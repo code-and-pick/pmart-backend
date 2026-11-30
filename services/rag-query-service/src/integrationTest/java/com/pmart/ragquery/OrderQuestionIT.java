@@ -145,6 +145,22 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
           1,
           "배송 요청 사항에 짧게 적어 주시면 라이더가 전해 드려요.");
       faq(es, "customer/faq/21-point.md", "적립금", "적립금은 언제 쌓여요? [확정 정책]", 0, "배송 완료 뒤 7일이 지나면 쌓여요.");
+      op(
+          es,
+          "operator/backoffice/05-cs.md",
+          "제15조 본인 확인",
+          "상담 본인 확인 순서: 주문 확인 문의는 주문자 이름과 연락처 뒷자리로 본인 확인 질문을 한다.");
+      op(
+          es,
+          "operator/commerce/04-cancel.md",
+          "제3조 고객센터 대리 취소",
+          "고객센터 주문 취소 가능 시점: 상품준비 전에는 상담원이 대리 취소할 수 있다.");
+      op(es, "operator/commerce/04-cancel.md", "제4조 예약 시간 변경", "예약 시간 변경은 상품준비 전까지 된다.");
+      op(
+          es,
+          "operator/commerce/09-delivery.md",
+          "제2조 배송 중 지연",
+          "배송 중 지연 신고와 취소 불가: 배송 중에는 취소할 수 없고 지연 신고를 받는다.");
       es.post().uri("/_refresh").retrieve().toBodilessEntity();
     } catch (java.io.IOException e) {
       throw new IllegalStateException(e);
@@ -684,5 +700,76 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
         .toEntity(String.class)
         .getStatusCode()
         .value();
+  }
+
+  static void op(RestClient es, String docId, String heading, String content) {
+    Map<String, Object> d = new java.util.LinkedHashMap<>();
+    d.put("chunkId", "op-" + Integer.toHexString((docId + heading).hashCode()));
+    d.put("documentId", docId);
+    d.put("accessScope", "OPERATOR");
+    d.put("documentType", "POLICY");
+    d.put("title", docId);
+    d.put("heading", heading);
+    d.put("sectionPath", docId + " > " + heading);
+    d.put("ordinal", 0);
+    d.put("content", content);
+    d.put("status", "ACTIVE");
+    es.put()
+        .uri("/rag-operator/_doc/{id}", d.get("chunkId"))
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(d)
+        .retrieve()
+        .toBodilessEntity();
+  }
+
+  /** BR-115 ⑤ 상담 도우미 — 본인 확인 절 + 종류·상태별 근거(본문 포함, 겹침 없음), 상담원만, 잘못된 종류 400. */
+  @Test
+  void consultGuideShowsIdentityAndPolicies() {
+    RestClient api =
+        RestClient.builder()
+            .baseUrl("http://localhost:" + port + "/api/v1")
+            .defaultStatusHandler(org.springframework.http.HttpStatusCode::isError, (q, r) -> {})
+            .build();
+    java.util.function.BiFunction<String, String, org.springframework.http.ResponseEntity<String>>
+        get =
+            (path, token) ->
+                api.get()
+                    .uri(path)
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Source-System", "it")
+                    .retrieve()
+                    .toEntity(String.class);
+    String cs = TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of());
+    var r =
+        get.apply(
+            "/rag-consult-guides?category=ORDER&memberFound=true&orderStatus=IN_DELIVERY", cs);
+    assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
+    JsonNode g = json.readTree(r.getBody());
+    assertThat(g.path("category").asString()).isEqualTo("ORDER");
+    assertThat(g.path("memberFound").asBoolean()).isTrue();
+    assertThat(g.path("orderStatus").asString()).isEqualTo("IN_DELIVERY");
+    assertThat(g.path("identity").path("heading").asString()).isEqualTo("제15조 본인 확인");
+    assertThat(g.path("identity").path("excerpt").asString()).contains("본인 확인");
+    List<String> headings = new java.util.ArrayList<>();
+    for (JsonNode p : g.path("policies")) {
+      headings.add(p.path("heading").asString());
+      assertThat(p.path("excerpt").asString()).isNotBlank();
+    }
+    assertThat(headings).contains("제3조 고객센터 대리 취소", "제2조 배송 중 지연").doesNotContain("제15조 본인 확인");
+    assertThat(headings).doesNotHaveDuplicates();
+    assertThat(get.apply("/rag-consult-guides?category=NOPE", cs).getStatusCode().value())
+        .isEqualTo(400);
+    assertThat(
+            get.apply(
+                    "/rag-consult-guides?category=ORDER",
+                    TestJwt.operator("md-1", List.of("MD"), List.of()))
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
+    assertThat(
+            get.apply("/rag-consult-guides?category=ORDER", TestJwt.customer("CUS-A"))
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
   }
 }
