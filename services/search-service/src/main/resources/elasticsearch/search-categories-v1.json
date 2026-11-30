@@ -1,0 +1,30 @@
+{
+  "settings": { "number_of_shards": 1, "number_of_replicas": 0 },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "categoryId": { "type": "keyword" },
+      "parentId": { "type": "keyword" },
+      "level": { "type": "keyword" },
+      "section": { "type": "keyword" },
+      "name": { "type": "keyword" },
+      "path": { "type": "keyword" },
+      "pathNames": { "type": "keyword" },
+      "ancestorIds": { "type": "keyword" },
+      "sortOrder": { "type": "integer" },
+      "treeVersion": { "type": "long" },
+      "effectiveFrom": { "type": "date" },
+      "filterGroups": {
+        "type": "object",
+        "properties": {
+          "filterGroupId": { "type": "keyword" },
+          "name": { "type": "keyword" },
+          "selectionMode": { "type": "keyword" },
+          "common": { "type": "boolean" },
+          "options": { "type": "keyword" }
+        }
+      },
+      "indexedAt": { "type": "date" }
+    }
+  }
+}

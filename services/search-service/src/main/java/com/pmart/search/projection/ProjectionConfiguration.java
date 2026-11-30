@@ -73,6 +73,104 @@ class ProjectionConfiguration {
     return new OrderBackfill(exports, projection, runs, clock, props.pageSize(), props.pause());
   }
 
+  @Bean
+  CopyIndex skuAvailabilityIndex(
+      SearchProperties search,
+      ProjectionProperties props,
+      ElasticsearchAccess serviceAccess,
+      @Nullable SslBundles bundles,
+      ObjectMapper mapper,
+      @Value("${pmart.search.create-indices:true}") boolean createIndices) {
+    return new CopyIndex(
+        "sku-availability-v1",
+        search.elasticsearchUrl(),
+        props.availabilityAlias(),
+        props.access(serviceAccess),
+        bundles,
+        mapper,
+        createIndices);
+  }
+
+  @Bean
+  SkuAvailabilityProjection skuAvailabilityProjection(
+      @org.springframework.beans.factory.annotation.Qualifier("skuAvailabilityIndex")
+          CopyIndex index,
+      Clock clock) {
+    return new SkuAvailabilityProjection(index, clock);
+  }
+
+  @Bean
+  CopyIndex searchCategoriesIndex(
+      SearchProperties search,
+      ProjectionProperties props,
+      ElasticsearchAccess serviceAccess,
+      @Nullable SslBundles bundles,
+      ObjectMapper mapper,
+      @Value("${pmart.search.create-indices:true}") boolean createIndices) {
+    return new CopyIndex(
+        "search-categories-v1",
+        search.elasticsearchUrl(),
+        props.categoriesAlias(),
+        props.access(serviceAccess),
+        bundles,
+        mapper,
+        createIndices);
+  }
+
+  @Bean
+  CategoryCopy categoryCopy(
+      org.springframework.web.client.RestClient.Builder builder,
+      SearchProperties search,
+      ObjectMapper mapper,
+      @org.springframework.beans.factory.annotation.Qualifier("searchCategoriesIndex")
+          CopyIndex index,
+      Clock clock) {
+    return new CategoryCopy(builder, search.productBaseUrl(), mapper, index, clock);
+  }
+
+  /**
+   * commerce.product.v1 — 바인딩 categoryEvents-in-0(설정 저장소). CategoryChanged(TREE)만 쓰고 나머지 상품 사건은
+   * 넘긴다.
+   */
+  @Bean
+  @ConditionalOnProperty(name = "spring.cloud.stream.bindings.categoryEvents-in-0.destination")
+  Consumer<Message<byte[]>> categoryEvents(EventEnvelopeCodec codec, CategoryCopy copy) {
+    return message ->
+        copy.handle(codec.decode(new String(message.getPayload(), StandardCharsets.UTF_8)));
+  }
+
+  /** 판매 가능 백필(IV-11 내보내기) — 내부 관리 API 가 시작·멈춤·조회. */
+  @Bean
+  AvailabilityBackfill availabilityBackfill(
+      org.springframework.web.client.RestClient.Builder builder,
+      ProjectionProperties props,
+      ObjectMapper mapper,
+      SkuAvailabilityProjection projection,
+      BackfillRunStore runs,
+      Clock clock) {
+    return new AvailabilityBackfill(
+        builder,
+        props.inventoryBaseUrl(),
+        mapper,
+        projection,
+        runs,
+        clock,
+        props.pageSize(),
+        props.pause());
+  }
+
+  /**
+   * mfc.inventory.v1 — 바인딩 availabilityEvents-in-0(설정 저장소). SkuAvailabilityChanged 만 쓰고 나머지 재고 사건은
+   * 넘긴다.
+   */
+  @Bean
+  @ConditionalOnProperty(name = "spring.cloud.stream.bindings.availabilityEvents-in-0.destination")
+  Consumer<Message<byte[]>> availabilityEvents(
+      EventEnvelopeCodec codec, SkuAvailabilityProjection projection) {
+    return message ->
+        projection.handle(codec.decode(new String(message.getPayload(), StandardCharsets.UTF_8)));
+  }
+
   /** order.order.v1 — 바인딩 orderSearchEvents-in-0(설정 저장소). */
   @Bean
   @ConditionalOnProperty(name = "spring.cloud.stream.bindings.orderSearchEvents-in-0.destination")

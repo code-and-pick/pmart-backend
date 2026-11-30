@@ -28,10 +28,90 @@ public class InternalController implements InternalApi {
       IndexStatus indexStatus,
       ObjectMapper mapper,
       org.springframework.beans.factory.ObjectProvider<com.pmart.search.projection.OrderBackfill>
-          backfill) {
+          backfill,
+      org.springframework.beans.factory.ObjectProvider<
+              com.pmart.search.projection.AvailabilityBackfill>
+          availabilityBackfill,
+      org.springframework.beans.factory.ObjectProvider<com.pmart.search.projection.CategoryCopy>
+          categoryCopy) {
+    this.availabilityBackfill = availabilityBackfill;
+    this.categoryCopy = categoryCopy;
     this.indexStatus = indexStatus;
     this.mapper = mapper;
     this.backfill = backfill;
+  }
+
+  // 판매 가능 사본 백필(상품 검색 ES First 단계 2) — 투영이 꺼져 있으면 없다(404)
+  private final org.springframework.beans.factory.ObjectProvider<
+          com.pmart.search.projection.AvailabilityBackfill>
+      availabilityBackfill;
+
+  private com.pmart.search.projection.AvailabilityBackfill availabilityBackfill() {
+    var b = availabilityBackfill.getIfAvailable();
+    if (b == null) {
+      throw com.pmart.common.web.PmartException.notFound("PROJECTION_DISABLED", "검색 투영이 꺼져 있습니다.");
+    }
+    return b;
+  }
+
+  private final org.springframework.beans.factory.ObjectProvider<
+          com.pmart.search.projection.CategoryCopy>
+      categoryCopy;
+
+  /** 카테고리 사본 다시 채우기(단계 2) — 지금 발효 판. 투영이 꺼져 있으면 404. */
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.ReloadCategoryCopy200Response>
+      reloadCategoryCopy(String idempotencyKey, String xSourceSystem) {
+    var copy = categoryCopy.getIfAvailable();
+    if (copy == null) {
+      throw com.pmart.common.web.PmartException.notFound("PROJECTION_DISABLED", "검색 투영이 꺼져 있습니다.");
+    }
+    com.pmart.search.projection.CategoryCopy.Loaded l;
+    try {
+      l = copy.load(null);
+    } catch (org.springframework.web.client.RestClientException e) {
+      throw com.pmart.common.web.PmartException.dependencyUnavailable(
+          "product-service 카테고리 트리를 읽지 못했습니다.", e);
+    }
+    return ResponseEntity.ok(
+        new com.pmart.search.api.generated.model.ReloadCategoryCopy200Response()
+            .treeVersion(l.treeVersion())
+            .nodes(l.nodes())
+            .written(l.written())
+            .panels(l.panels())
+            .deleted(l.deleted()));
+  }
+
+  private static com.pmart.common.web.PmartException noRun() {
+    return com.pmart.common.web.PmartException.notFound("BACKFILL_NOT_FOUND", "백필 실행이 없습니다.");
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> startAvailabilityBackfill(
+      String idempotencyKey,
+      String xSourceSystem,
+      com.pmart.search.api.generated.model.StartAvailabilityBackfillRequest body) {
+    var ids =
+        body.getMfcIds().stream().map(String::trim).filter(x -> !x.isEmpty()).distinct().toList();
+    if (ids.isEmpty()) {
+      throw new com.pmart.common.web.PmartException(
+          com.pmart.common.web.ErrorCode.VALIDATION_FAILED, "mfcIds 가 비었습니다.");
+    }
+    return ResponseEntity.accepted().body(run(availabilityBackfill().start(ids, xSourceSystem)));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> getAvailabilityBackfill(
+      String runId) {
+    return ResponseEntity.ok(
+        run(availabilityBackfill().get(runId).orElseThrow(InternalController::noRun)));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> stopAvailabilityBackfill(
+      String idempotencyKey, String runId, String xSourceSystem) {
+    return ResponseEntity.accepted()
+        .body(run(availabilityBackfill().stop(runId).orElseThrow(InternalController::noRun)));
   }
 
   private com.pmart.search.projection.OrderBackfill backfill() {

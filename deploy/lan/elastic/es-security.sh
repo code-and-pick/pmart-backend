@@ -64,12 +64,13 @@ role pmart_rag_query '{"indices":[{"names":["rag-operator*","rag-customer*"],"pr
 # 2026-11-30 사용자 "주문읽기도 떼어내줘": 주문 읽기 전용(rag-query 주문 질문 — 범위 필터는 코드가 토큰으로). pmart_rag_query 에서는 order-search 읽기를 뺐다(옮긴 것 확인 뒤, 2026-11-30)
 role pmart_rag_orders '{"indices":[{"names":["order-search*"],"privileges":["read"]}]}'
 # 상품 검색 전용(ADR-0103 상품 ES First — 단계 3 부터 씀, 공개 검색이라 주문·문서 인덱스는 없음): 상품·가격·할인·취급·동의어·사전 읽기, 검색 기록 쓰기
-role pmart_rag_product '{"indices":[{"names":["products*","sku-*","search-synonym-rules*","search-terms*"],"privileges":["read","view_index_metadata"]},{"names":["search-log*","search-recent*"],"privileges":["read","write","delete","view_index_metadata"]}]}'
+role pmart_rag_product '{"indices":[{"names":["products*","sku-*","search-synonym-rules*","search-terms*","search-categories*"],"privileges":["read","view_index_metadata"]},{"names":["search-log*","search-recent*"],"privileges":["read","write","delete","view_index_metadata"]}]}'
 role pmart_es_monitor '{"cluster":["monitor"],"indices":[{"names":["*"],"privileges":["monitor"]}]}'
 role pmart_es_init '{"cluster":["manage_search_synonyms"],"indices":[
   {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*","order-search*"],"privileges":["create_index","manage","view_index_metadata"]}]}'
 # 주문 검색 투영(읽고 → 적용 → 낙관적 잠금으로 쓰기라 read 도 필요). 고객 주문 문서라 ops-read 에는 주지 않는다
-role pmart_search_projection '{"indices":[{"names":["order-search*"],"privileges":["read","write","view_index_metadata"]}]}'
+# 2026-11-30 상품 검색 ES First 단계 2(사용자 "추천대로"): 판매 가능 사본 sku-availability·카테고리 사본 search-categories 쓰기(옛 트리 판 지우기 = delete_by_query → read·write)
+role pmart_search_projection '{"indices":[{"names":["order-search*","sku-availability*","search-categories*"],"privileges":["read","write","view_index_metadata"]}]}'
 role pmart_ops_read '{"cluster":["monitor"],"indices":[
   {"names":["products*","sku-*","search-*","rag-operator*","rag-customer*"],"privileges":["read","view_index_metadata","monitor"]}]}'
 

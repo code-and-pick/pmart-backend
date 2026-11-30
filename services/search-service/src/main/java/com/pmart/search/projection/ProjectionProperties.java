@@ -18,7 +18,38 @@ public record ProjectionProperties(
     boolean enabled,
     @Nullable String orderAlias,
     @Nullable Es elasticsearch,
-    @Nullable Backfill backfill) {
+    @Nullable Backfill backfill,
+    @Nullable Availability availability,
+    @Nullable String categoriesAlias) {
+
+  /**
+   * 판매 가능 사본(IV-11, 상품 검색 ES First 단계 2).
+   *
+   * @param alias 색인 별칭(기본 sku-availability)
+   * @param inventoryBaseUrl mfc-inventory(내보내기 백필)
+   */
+  public record Availability(@Nullable String alias, @Nullable String inventoryBaseUrl) {}
+
+  /** 카테고리 사본 별칭(search-categories) — 설정 {@code pmart.search.projection.categories-alias}. */
+  public String categoriesAlias() {
+    return categoriesAlias == null || categoriesAlias.isBlank()
+        ? "search-categories"
+        : categoriesAlias;
+  }
+
+  public String availabilityAlias() {
+    return availability == null || availability.alias() == null || availability.alias().isBlank()
+        ? "sku-availability"
+        : availability.alias();
+  }
+
+  public String inventoryBaseUrl() {
+    return availability == null
+            || availability.inventoryBaseUrl() == null
+            || availability.inventoryBaseUrl().isBlank()
+        ? "http://mfc-inventory-service:8301"
+        : availability.inventoryBaseUrl();
+  }
 
   /**
    * 백필(ADR-0103 D-1). 쪽 크기·쉼은 사용자 결정(2026-11-30 — 100건·0.2초, 쪽 상한 500 은 order-service 계약).
