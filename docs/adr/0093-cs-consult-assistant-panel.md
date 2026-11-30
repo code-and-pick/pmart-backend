@@ -1,6 +1,7 @@
 # ADR-0093 상담 도우미 — 고객 연락 접수 화면 옆에서 본인 확인·정책 근거를 먼저 보여 준다
 
 - 상태: **승인** (2026-11-28) — 기본값(결정 4·6)은 사용자 확인 대상으로 남긴다
+- **옮김(2026-12-01, BR-115 ⑤ — 사용자 "응 옮겨")**: API 는 rag-query-service `GET /api/v1/rag-consult-guides`(계약 0.11.0). 결정은 그대로 — 단 근거는 옛 스냅숏·임베딩 검색 대신 운영자 문서 색인 rag-operator 의 키워드 검색, 응답 근거는 `ConsultEvidence`(옛 Citation 의 권위·스냅숏 칸 없음), 설정은 `pmart.rag-query.consult-guide`(옛 값 그대로), 지표 `pmart.rag.consult.guides`. 화면 요청 `docs/handoff/clients/backoffice/2026-12-01-request-rag-consult-guide.md`.
 - 근거: 사용자 2026-11-28 "백오피스 운영도우미에서 고객쪽 인입이 왔을때 해당 상담사를 돕는쪽이 필요한것같아. 기존 백오피스 화면처럼 질문과 대답하는 구조도 좋은데 클라이언트 작업도 먼가 달라져야할것같고" → 추천("채팅이 아니라 상담 접수 화면 옆 도우미 칸")에 "다 해줘". 같은 날 본인 확인·주문 확인 승인(운영자 RAG `backoffice/05` 제15조).
 - 바꾸지 않는 것: 운영 도우미 질문·답(ADR-0036·0084 채팅 세션), 상담 접수(case-service `cs-intakes`) — 접수는 명령이 아니고 도우미도 아무것도 실행하지 않는다.
 
