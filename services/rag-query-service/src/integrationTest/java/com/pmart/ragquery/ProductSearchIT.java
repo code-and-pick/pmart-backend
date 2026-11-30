@@ -35,6 +35,7 @@ import tools.jackson.databind.ObjectMapper;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "spring.main.banner-mode=off",
+      "pmart.messaging.domain=rag", // 시험 도우미(common-test)가 메시징을 끌어온다 — rag-query 운영에는 없음
       "pmart.rag-query.products.enabled=true",
       "pmart.search.create-indices=false",
       "pmart.search.low-stock-threshold=10",
@@ -61,7 +62,7 @@ import tools.jackson.databind.ObjectMapper;
     @org.wiremock.spring.ConfigureWireMock(name = "ollama", baseUrlProperties = "ollama.url"))
 @Import(TestJwtConfiguration.class)
 @Testcontainers
-class ProductSearchIT {
+class ProductSearchIT extends com.pmart.common.test.PostgresContainerSupport {
 
   @org.wiremock.spring.InjectWireMock("ollama")
   com.github.tomakehurst.wiremock.WireMockServer ollama;

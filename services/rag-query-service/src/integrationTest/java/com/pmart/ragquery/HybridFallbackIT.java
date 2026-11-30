@@ -48,13 +48,14 @@ import tools.jackson.databind.json.JsonMapper;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "spring.main.banner-mode=off",
+      "pmart.messaging.domain=rag", // 시험 도우미(common-test)가 메시징을 끌어온다 — rag-query 운영에는 없음
       "pmart.rag-query.embedding-url=${vec.url}",
       "pmart.rag-query.generation.enabled=true",
       "pmart.rag-query.generation.ollama-base-url=${vec.url}"
     })
 @EnableWireMock(@ConfigureWireMock(name = "vec", baseUrlProperties = "vec.url"))
 @Import(TestJwtConfiguration.class)
-class HybridFallbackIT {
+class HybridFallbackIT extends com.pmart.common.test.PostgresContainerSupport {
 
   static final GenericContainer<?> ES =
       new GenericContainer<>("docker.elastic.co/elasticsearch/elasticsearch:8.18.0")

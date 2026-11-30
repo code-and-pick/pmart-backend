@@ -15,8 +15,10 @@ dependencies {
     implementation(project(":libraries:common-security")) // 화면용 질문 API — 토큰 주체로 범위를 정한다(ADR-0099)
     implementation(project(":libraries:common-observability"))
     implementation(libs.bundles.service.observability)
+    implementation(libs.bundles.service.data) // 2026-12-01 BR-115 — FAQ 의견·채팅 이력·답변 다시 보기(rag_query DB)
 
-    "integrationTestImplementation"(project(":libraries:common-test")) // TestJwt
+    "integrationTestImplementation"(project(":libraries:common-test")) // TestJwt·PostgresContainerSupport
+    "integrationTestImplementation"(libs.spring.boot.starter.jdbc) // 시험에서 저장 확인
     "integrationTestImplementation"(libs.wiremock.spring.boot) // embedding-service 벡터 검색 흉내(ES 는 Testcontainers)
 }
 

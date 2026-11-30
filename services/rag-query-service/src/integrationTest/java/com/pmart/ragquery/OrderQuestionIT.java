@@ -41,12 +41,13 @@ import tools.jackson.databind.json.JsonMapper;
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
     properties = {
       "spring.main.banner-mode=off",
+      "pmart.messaging.domain=rag", // 시험 도우미(common-test)가 메시징을 끌어온다 — rag-query 운영에는 없음
       "pmart.rag-query.embedding-url=${vec.url}",
       "pmart.rag-query.orders.enabled=true"
     })
 @EnableWireMock(@ConfigureWireMock(name = "vec", baseUrlProperties = "vec.url"))
 @Import(TestJwtConfiguration.class)
-class OrderQuestionIT {
+class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
 
   static final GenericContainer<?> ES =
       new GenericContainer<>("docker.elastic.co/elasticsearch/elasticsearch:8.18.0")
@@ -128,10 +129,47 @@ class OrderQuestionIT {
           "VISIBLE",
           "우유",
           "2026-11-30T08:00:00Z");
+      // 고객 FAQ 조각(BR-115 ③) — 주문·취소와 겹치지 않는 주제(기존 문서 질문 시험에 영향 없게)
+      faq(
+          es,
+          "customer/faq/20-gift-wrap.md",
+          "선물 포장",
+          "선물 포장을 할 수 있나요? [확정 정책]",
+          0,
+          "**선물 포장은 지금 제공하지 않아요.** 받는 분 주소로 보내기만 할 수 있어요.");
+      faq(
+          es,
+          "customer/faq/20-gift-wrap.md",
+          "선물 포장",
+          "카드 문구를 넣을 수 있나요? [채택 설계]",
+          1,
+          "배송 요청 사항에 짧게 적어 주시면 라이더가 전해 드려요.");
+      faq(es, "customer/faq/21-point.md", "적립금", "적립금은 언제 쌓여요? [확정 정책]", 0, "배송 완료 뒤 7일이 지나면 쌓여요.");
       es.post().uri("/_refresh").retrieve().toBodilessEntity();
     } catch (java.io.IOException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  static void faq(
+      RestClient es, String docId, String title, String heading, int ordinal, String content) {
+    Map<String, Object> d = new java.util.LinkedHashMap<>();
+    d.put("chunkId", Integer.toHexString((docId + heading).hashCode()));
+    d.put("documentId", docId);
+    d.put("accessScope", "CUSTOMER");
+    d.put("documentType", "FAQ");
+    d.put("title", title);
+    d.put("heading", heading);
+    d.put("sectionPath", title + " > " + heading);
+    d.put("ordinal", ordinal);
+    d.put("content", content);
+    d.put("status", "ACTIVE");
+    es.put()
+        .uri("/rag-customer/_doc/{id}", d.get("chunkId"))
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(d)
+        .retrieve()
+        .toBodilessEntity();
   }
 
   static void alias(RestClient es, String index, String alias) {
@@ -275,5 +313,176 @@ class OrderQuestionIT {
     JsonNode policy = ask(TestJwt.customer("CUS-A"), "주문 취소는 어떻게 하나요?");
     assertThat(policy.path("exit").asString()).isNotEqualTo("ORDER");
     assertThat(policy.path("orders").isMissingNode() || policy.path("orders").isNull()).isTrue();
+  }
+
+  /** BR-115 ③ 고객 FAQ — 옛 customer-assistant 와 같은 모양(분류·태그 뗀 질문·안정된 faqId·검색·분류별 수), 고객만. */
+  @Test
+  void customerFaqListAndDetail() {
+    RestClient api =
+        RestClient.builder()
+            .baseUrl("http://localhost:" + port + "/api/v1")
+            .defaultStatusHandler(org.springframework.http.HttpStatusCode::isError, (q, r) -> {})
+            .build();
+    java.util.function.BiFunction<String, String, org.springframework.http.ResponseEntity<String>>
+        get =
+            (path, token) ->
+                api.get()
+                    .uri(path)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .toEntity(String.class);
+    String customer = TestJwt.customer("CUS-A");
+    var all = get.apply("/rag-faqs", customer);
+    assertThat(all.getStatusCode().value()).as(all.getBody()).isEqualTo(200);
+    JsonNode l = json.readTree(all.getBody());
+    assertThat(l.path("items").size()).isEqualTo(3);
+    JsonNode first = l.path("items").get(0);
+    assertThat(first.path("category").asString()).isEqualTo("gift-wrap");
+    assertThat(first.path("categoryTitle").asString()).isEqualTo("선물 포장");
+    assertThat(first.path("question").asString()).isEqualTo("선물 포장을 할 수 있나요?"); // 태그 뗌
+    assertThat(first.path("faqId").asString()).matches("gift-wrap-[0-9a-f]{10}");
+    assertThat(l.path("categories").toString()).contains("\"count\":2").contains("\"point\"");
+    // 검색(굵게 표시 빼고)·분류
+    assertThat(
+            json.readTree(get.apply("/rag-faqs?q=제공하지 않아요", customer).getBody())
+                .path("items")
+                .size())
+        .isEqualTo(1);
+    JsonNode point = json.readTree(get.apply("/rag-faqs?category=point", customer).getBody());
+    assertThat(point.path("items").size()).isEqualTo(1);
+    assertThat(point.path("categories").size()).isEqualTo(2); // 분류 목록은 거르기와 무관
+    // 한 항목·없는 항목·직원은 403
+    var one = get.apply("/rag-faqs/" + first.path("faqId").asString(), customer);
+    assertThat(json.readTree(one.getBody()).path("answer").asString())
+        .contains("선물 포장은 지금 제공하지 않아요");
+    assertThat(get.apply("/rag-faqs/gift-wrap-0000000000", customer).getStatusCode().value())
+        .isEqualTo(404);
+    assertThat(
+            get.apply("/rag-faqs", TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of()))
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
+  }
+
+  /** BR-115 ⑦ 고객 최근 주문 — 본인·숨긴 주문 제외·최근 확정 순·상태 문구·개수, 직원은 403. */
+  @Test
+  void customerRecentOrders() {
+    RestClient api =
+        RestClient.builder()
+            .baseUrl("http://localhost:" + port + "/api/v1")
+            .defaultStatusHandler(org.springframework.http.HttpStatusCode::isError, (q, r) -> {})
+            .build();
+    java.util.function.BiFunction<String, String, org.springframework.http.ResponseEntity<String>>
+        get =
+            (path, token) ->
+                api.get()
+                    .uri(path)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .toEntity(String.class);
+    var r = get.apply("/rag-recent-orders", TestJwt.customer("CUS-A"));
+    assertThat(r.getStatusCode().value()).as(r.getBody()).isEqualTo(200);
+    JsonNode items = json.readTree(r.getBody()).path("items");
+    assertThat(items.size()).isEqualTo(2); // 숨긴 ORD-AH 빠짐, 다른 고객 ORD-B 없음
+    assertThat(items.get(0).path("orderId").asString()).isEqualTo("ORD-A");
+    assertThat(items.get(0).path("status").asString()).isEqualTo("IN_DELIVERY");
+    assertThat(items.get(0).path("statusLabel").asString()).isNotBlank().isNotEqualTo("확인 중");
+    assertThat(items.get(0).path("arrivalWindow").path("start").asString()).isEqualTo("13:00");
+    assertThat(items.get(1).path("orderId").asString()).isEqualTo("ORD-A2");
+    assertThat(
+            json.readTree(
+                    get.apply("/rag-recent-orders?size=1", TestJwt.customer("CUS-A")).getBody())
+                .path("items")
+                .size())
+        .isEqualTo(1);
+    assertThat(
+            get.apply(
+                    "/rag-recent-orders", TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of()))
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
+  }
+
+  /** BR-115 ④ FAQ 답 의견 — 한 고객 한 FAQ 하나(마지막 값), myFeedback, 운영 집계(수정 필요 많은 순), 고객·직원 권한. */
+  @Test
+  void faqFeedbackLastValueWinsAndOperatorsSeeStats() {
+    RestClient api =
+        RestClient.builder()
+            .baseUrl("http://localhost:" + port + "/api/v1")
+            .defaultStatusHandler(org.springframework.http.HttpStatusCode::isError, (q, r) -> {})
+            .build();
+    String a = TestJwt.customer("CUS-FB-A");
+    String b = TestJwt.customer("CUS-FB-B");
+    String faqId =
+        json.readTree(
+                api.get()
+                    .uri("/rag-faqs?category=point")
+                    .header("Authorization", "Bearer " + a)
+                    .retrieve()
+                    .body(String.class))
+            .path("items")
+            .get(0)
+            .path("faqId")
+            .asString();
+    java.util.function.BiFunction<String, Boolean, org.springframework.http.ResponseEntity<String>>
+        send =
+            (token, helpful) ->
+                api.post()
+                    .uri("/rag-faqs/{id}/feedback", faqId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .header("Authorization", "Bearer " + token)
+                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                    .header("X-Source-System", "it")
+                    .body(Map.of("helpful", helpful))
+                    .retrieve()
+                    .toEntity(String.class);
+    assertThat(send.apply(a, true).getStatusCode().value()).isEqualTo(200);
+    assertThat(send.apply(a, false).getStatusCode().value()).isEqualTo(200); // 마지막 값으로
+    assertThat(send.apply(b, false).getStatusCode().value()).isEqualTo(200);
+    JsonNode mine =
+        json.readTree(
+            api.get()
+                .uri("/rag-faqs/{id}", faqId)
+                .header("Authorization", "Bearer " + a)
+                .retrieve()
+                .body(String.class));
+    assertThat(mine.path("myFeedback").asBoolean(true)).isFalse();
+    JsonNode stats =
+        json.readTree(
+            api.get()
+                .uri("/rag-faq-feedback")
+                .header(
+                    "Authorization",
+                    "Bearer " + TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of()))
+                .retrieve()
+                .body(String.class));
+    JsonNode row = stats.path("items").get(0);
+    assertThat(row.path("faqId").asString()).isEqualTo(faqId);
+    assertThat(row.path("notHelpfulCount").asInt()).isEqualTo(2);
+    assertThat(row.path("helpfulCount").asInt()).isZero();
+    assertThat(row.path("question").asString()).isEqualTo("적립금은 언제 쌓여요?");
+    // 없는 FAQ 404, 직원이 의견 403, 고객이 집계 403
+    assertThat(
+            api.post()
+                .uri("/rag-faqs/point-0000000000/feedback")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("Authorization", "Bearer " + a)
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("X-Source-System", "it")
+                .body(Map.of("helpful", true))
+                .retrieve()
+                .toEntity(String.class)
+                .getStatusCode()
+                .value())
+        .isEqualTo(404);
+    assertThat(
+            api.get()
+                .uri("/rag-faq-feedback")
+                .header("Authorization", "Bearer " + a)
+                .retrieve()
+                .toEntity(String.class)
+                .getStatusCode()
+                .value())
+        .isEqualTo(403);
   }
 }

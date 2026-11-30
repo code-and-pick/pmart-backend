@@ -1,9 +1,6 @@
-# rag-query-service 고유 설정(모든 프로필). 새 RAG 질문 검색 — ES 먼저(SearchConfidenceEvaluator) → 벡터(embedding-service)(ADR-0099). DB·Kafka 없음. ADR-0029
+# rag-query-service 고유 설정(모든 프로필). 새 RAG 질문 검색 — ES 먼저(SearchConfidenceEvaluator) → 벡터(embedding-service)(ADR-0099). Kafka 없음. ADR-0029
+# 2026-12-01 BR-115: 자기 DB rag_query_service(FAQ 의견 — 뒤에 채팅 이력·답변 다시 보기, ADR-0105). 접속은 프로필 설정(-lan·-local)
 # 기준값은 ES-First 2차 검증에서 dev+회귀로 고정한 값(docs/rag/verification/2026-11-28/es-first-v2/config.json) — 바꾸면 새 dev·final 질문군으로 다시 잰다
-spring:
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration # DB 없음
 server:
   port: 8517
 pmart:

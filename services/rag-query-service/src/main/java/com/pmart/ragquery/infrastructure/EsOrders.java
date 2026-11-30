@@ -81,6 +81,27 @@ public class EsOrders {
    * @param orderNumber 있으면 그 주문번호만, 없으면 최근 주문(질문 낱말이 상품명에 맞으면 앞으로)
    * @return 찾은 문서(_source) — ES 장애는 예외(0건으로 바꾸지 않는다)
    */
+  /** 최근 주문(BR-115 ⑦, 2026-12-01) — 범위 거르기만, 확정 시각 최근 순. ES 장애는 예외(빈 목록으로 바꾸지 않는다). */
+  public List<JsonNode> recent(String alias, List<Map<String, Object>> scope, int size) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("size", size);
+    body.put("_source", SOURCE);
+    body.put("query", Map.of("bool", Map.of("filter", scope)));
+    body.put("sort", List.of(Map.of("confirmedAt", Map.of("order", "desc", "missing", "_last"))));
+    String raw =
+        es.post()
+            .uri("/" + alias + "/_search")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(mapper.writeValueAsString(body))
+            .retrieve()
+            .body(String.class);
+    List<JsonNode> out = new ArrayList<>();
+    for (JsonNode h : mapper.readTree(raw).path("hits").path("hits")) {
+      out.add(h.path("_source"));
+    }
+    return out;
+  }
+
   public List<JsonNode> search(
       String alias,
       List<Map<String, Object>> scope,

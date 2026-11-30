@@ -144,6 +144,34 @@ public class EsRag {
     return s.path("sectionPath").asString("") + "\n" + s.path("content").asString("");
   }
 
+  /**
+   * 고객 FAQ 조각 전부(BR-115 ③, 2026-12-01) — rag-customer 의 documentType FAQ·status ACTIVE, 문서 ID → 절
+   * 순서. 조각 하나 = 질문 하나(heading = 질문, content = 답, title = 분류 이름).
+   */
+  public List<JsonNode> faqChunks() {
+    JsonNode r =
+        post(
+            "/rag-customer/_search",
+            Map.of(
+                "size",
+                1000,
+                "_source",
+                List.of("documentId", "title", "heading", "content", "ordinal"),
+                "query",
+                Map.of(
+                    "bool",
+                    Map.of(
+                        "filter",
+                        List.of(
+                            Map.of("term", Map.of("documentType", "FAQ")),
+                            Map.of("term", Map.of("status", "ACTIVE"))))),
+                "sort",
+                List.of(Map.of("documentId", "asc"), Map.of("ordinal", "asc"))));
+    List<JsonNode> out = new ArrayList<>();
+    r.path("hits").path("hits").forEach(h -> out.add(h.path("_source")));
+    return out;
+  }
+
   private JsonNode post(String uri, Object body) {
     return mapper.readTree(
         es.post()

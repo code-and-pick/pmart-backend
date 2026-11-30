@@ -355,6 +355,10 @@ GET /api/v1/quality-decisions/{qualityDecisionId} OPERATOR
 GET /api/v1/quality-evidence-photos/{evidenceRef} OPERATOR
 GET /api/v1/quality-incidents OPERATOR
 GET /api/v1/quality-incidents/{incidentId} OPERATOR
+GET /api/v1/rag-faq-feedback OPERATOR
+GET /api/v1/rag-faqs CUSTOMER
+GET /api/v1/rag-faqs/{faqId} CUSTOMER
+GET /api/v1/rag-recent-orders CUSTOMER
 GET /api/v1/recommendations OPERATOR
 GET /api/v1/redelivery-payments CUSTOMER
 GET /api/v1/replenishment-status OPERATOR
@@ -724,6 +728,7 @@ POST /api/v1/quality-decisions/{qualityDecisionId}/approvals OPERATOR
 POST /api/v1/quality-evidence-photos OPERATOR
 POST /api/v1/quality-incidents OPERATOR
 POST /api/v1/quality-incidents/{incidentId}/closures OPERATOR
+POST /api/v1/rag-faqs/{faqId}/feedback CUSTOMER
 POST /api/v1/rag-searches CUSTOMER,OPERATOR
 POST /api/v1/redelivery-payments/{redeliveryPaymentId}/declines CUSTOMER
 POST /api/v1/redelivery-payments/{redeliveryPaymentId}/payment-attempts CUSTOMER
