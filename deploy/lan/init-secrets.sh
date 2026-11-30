@@ -73,6 +73,12 @@ fi
 # 사내 메일(ADR-0056 결정 9) 기본 사서함 비밀번호: no-reply@pmart.com(Keycloak 발신 주소 — 로그인하지 않음), postmaster@pmart.com(관리 메일 받는 곳, Roundcube 로 읽음)
 [ -f .secrets/mail-noreply-password ] || { openssl rand -base64 24 | tr -d '\r\n/+=' > .secrets/mail-noreply-password; echo "created mail-noreply-password"; }
 [ -f .secrets/mail-postmaster-password ] || { openssl rand -base64 18 | tr -d '\r\n/+=' > .secrets/mail-postmaster-password; echo "created mail-postmaster-password"; }
+# 검색 ES 인증(2026-11-30 보안 준비안 §4·§5) — 계정마다 무작위 비밀번호(없을 때만). 켜는 것은 deploy/lan/es-security.conf(전환 때).
+#   elastic(기본 관리자 — elastic/es-security.sh 만 씀)·monitor·logstash·init 은 render 가 .env 로, search-service·chunking·embedding·rag-query 는
+#   Vault config/<서비스>,lan 의 pmart.elasticsearch.password, ops-read 는 PC 1 점검 스크립트
+for k in elastic monitor logstash init search-service chunking embedding rag-query ops-read; do
+  [ -f .secrets/es-search-$k-password ] || { openssl rand -hex 24 > .secrets/es-search-$k-password; echo "created es-search-$k-password"; }
+done
 # LAN 개발용 HTTPS 루트 CA(docs/architecture/lan-https-private-ca.md) — 개인키 .secrets/tls, 공개 인증서 tls/(커밋). 없을 때만
 ( cd ../.. && source deploy/lan/tls/tls.sh && tls_ensure_ca )
 echo "secrets: $(pwd)/.secrets"

@@ -13,26 +13,40 @@ ES="${PMART_ES_URL:-http://elasticsearch:9200}"
 KB="${PMART_KIBANA_URL:-http://kibana:5601}"
 KB_WAIT="${PMART_KIBANA_WAIT:-100}" # 3초 단위
 
-until curl -s -o /dev/null "$ES"; do sleep 3; done
+# 검색 ES 보안(2026-11-30 보안 준비안): PMART_ES_USER·PMART_ES_PASSWORD·PMART_ES_CA 가 있으면 ES 호출마다 쓴다(관리 계정 pmart-es-init).
+# 비밀번호는 curl 설정으로 표준입력에(명령줄·로그에 남기지 않음). 없으면 지금처럼 인증 없이 — 로그 ES·로컬
+es() {
+  if [ -n "${PMART_ES_USER:-}" ]; then
+    printf 'user = "%s:%s"\n' "$PMART_ES_USER" "$PMART_ES_PASSWORD" | curl -K - --cacert "$PMART_ES_CA" "$@"
+  else
+    curl "$@"
+  fi
+}
+# 있는지 확인한 응답이 401·403 이면 "있음"이 아니라 멈춘다(계정·권한이 틀렸는데 끝났다고 하지 않게)
+denied() { case "$1" in 401|403) echo "ES 확인 거절($1): $2 — 계정·권한 확인" >&2; exit 1 ;; esac; }
+
+until es -s -o /dev/null "$ES"; do sleep 3; done
 
 if [ "$PART" != logs ]; then
 # 상품 색인 검색 분석기가 가리키는 동의어 집합(2026-11-20 ADR-0073) — 색인보다 먼저, 없을 때만 빈 집합으로(규칙은 승인으로 search-service 가 넣는다)
-if [ "$(curl -s -o /dev/null -w '%{http_code}' "$ES/_synonyms/pmart-product-synonyms")" = 404 ]; then
-  curl -s -o /dev/null -w "synonyms set pmart-product-synonyms %{http_code}\n" -X PUT "$ES/_synonyms/pmart-product-synonyms" \
+code="$(es -s -o /dev/null -w '%{http_code}' "$ES/_synonyms/pmart-product-synonyms")"; denied "$code" "동의어 집합"
+if [ "$code" = 404 ]; then
+  es -s -o /dev/null -w "synonyms set pmart-product-synonyms %{http_code}\n" -X PUT "$ES/_synonyms/pmart-product-synonyms" \
     -H 'Content-Type: application/json' -d '{"synonyms_set":[]}'
 fi
 for f in /init/indices/*.json; do
   idx="$(basename "$f" .json)"
-  code="$(curl -s -o /dev/null -w '%{http_code}' -I "$ES/$idx")"
+  code="$(es -s -o /dev/null -w '%{http_code}' -I "$ES/$idx")"; denied "$code" "색인 $idx"
   if [ "$code" = 404 ]; then
-    curl -s -o /dev/null -w "index $idx %{http_code}\n" -X PUT "$ES/$idx" -H 'Content-Type: application/json' --data-binary @"$f"
+    es -s -o /dev/null -w "index $idx %{http_code}\n" -X PUT "$ES/$idx" -H 'Content-Type: application/json' --data-binary @"$f"
   else
     echo "index $idx exists"
   fi
   # 별칭(이름에서 -vN 을 뗀 것)이 아직 없을 때만 붙인다. 이전 버전을 가리키고 있으면 두고, 전환은 재색인 절차(REINDEX.md)가 한다
   alias="${idx%-v[0-9]*}"
-  if [ "$(curl -s -o /dev/null -w '%{http_code}' -I "$ES/_alias/$alias")" = 404 ]; then
-    curl -s -o /dev/null -w "alias $alias -> $idx %{http_code}\n" -X POST "$ES/_aliases" -H 'Content-Type: application/json' \
+  code="$(es -s -o /dev/null -w '%{http_code}' -I "$ES/_alias/$alias")"; denied "$code" "별칭 $alias"
+  if [ "$code" = 404 ]; then
+    es -s -o /dev/null -w "alias $alias -> $idx %{http_code}\n" -X POST "$ES/_aliases" -H 'Content-Type: application/json' \
       -d "{\"actions\":[{\"add\":{\"index\":\"$idx\",\"alias\":\"$alias\"}}]}"
   else
     echo "alias $alias exists"
@@ -42,7 +56,7 @@ fi
 
 if [ "$PART" = search ]; then echo "es-init done (search)"; exit 0; fi
 
-curl -s -o /dev/null -w "ilm policy %{http_code}\n" -X PUT "$ES/_ilm/policy/pmart-logs" \
+es -s -o /dev/null -w "ilm policy %{http_code}\n" -X PUT "$ES/_ilm/policy/pmart-logs" \
   -H 'Content-Type: application/json' -d '{
   "policy": { "phases": {
     "hot": { "actions": {} },
@@ -50,7 +64,7 @@ curl -s -o /dev/null -w "ilm policy %{http_code}\n" -X PUT "$ES/_ilm/policy/pmar
   } }
 }'
 
-curl -s -o /dev/null -w "index template %{http_code}\n" -X PUT "$ES/_index_template/pmart-logs" \
+es -s -o /dev/null -w "index template %{http_code}\n" -X PUT "$ES/_index_template/pmart-logs" \
   -H 'Content-Type: application/json' -d '{
   "index_patterns": ["pmart-logs-*"],
   "template": {

@@ -143,6 +143,13 @@ fi
 
 secret() { tr -d '\r\n' < "$SECRETS/$1"; } # Windows openssl 은 CRLF 로 쓴다
 
+# ---- 검색 ES 보안(인증·역할·HTTPS — docs/rag/planning/2026-11-30-es-search-auth-tls-plan.md) ----
+# deploy/lan/es-security.conf 에 적힌 ES 만 켠다(한 줄에 이름, # 주석). 파일이 없거나 비면 지금처럼 꺼짐 — 아래 바뀐 곳은 모두
+# es_secured 가 거짓이면 예전과 같은 글을 낸다. 켜는 것은 사용자 확인을 받은 전환 때(같은 문서 §7).
+# 파일이 없을 때도 성공으로 끝나게 if 로 쓴다 — set -e 에서 "[ -f ] && …" 의 실패가 렌더 전체를 조용히 멈춘다(2026-11-30 비교 시험에서 발견)
+ES_SECURED=" $(if [ -f "$LAN/es-security.conf" ]; then sed -e 's/#.*//' "$LAN/es-security.conf" | tr -s ' \t\r\n' ' '; fi) "
+es_secured() { [[ "$ES_SECURED" == *" $1 "* ]]; }
+
 # ---- Vault(ADR-0100): 서비스가 자기 비밀을 pc2 Vault 의 config/<앱>,lan 에서 직접 읽는다(Spring Cloud Vault, 서비스별 AppRole) ----
 # 켤 앱 = deploy/lan/vault-apps.conf(git 추적 — 한 줄에 앱 이름 또는 all, # 주석). 셸의 PMART_VAULT_APPS 가 있으면 그것이 이긴다(시험용).
 #   파일을 정본으로 두는 까닭: lan.sh deploy 는 매번 render 한다 — 켠 목록이 셸 변수뿐이면 다른 세션의 배포가 Vault 설정을 빼고,
@@ -510,6 +517,21 @@ EOF
         else
           auto_idx="+pmart-logs-*,+zipkin-*,+.*,-*"; es_cmd="" # zipkin-*: 추적 저장소(2026-11-06)
         fi
+        es_sec_env='      xpack.security.enabled: "false"'; es_sec_vol=""; es_hc="curl -s -o /dev/null http://127.0.0.1:9200/"
+        if es_secured "$c"; then
+          # 인증·역할 + HTTPS(이 PC 서버 인증서 — SAN 에 es-search, LAN 사설 CA). 단일 노드라 노드 사이(transport) TLS 는 없다.
+          # elastic 비밀번호는 보안을 처음 켤 때만 쓰인다(.security 색인이 없을 때). 상태 확인은 조회 계정·CA 로, 응답 코드까지(-f)
+          es_sec_env='      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.certificate: certs/pmart/cert.pem
+      xpack.security.http.ssl.key: certs/pmart/key.pem
+      xpack.security.http.ssl.certificate_authorities: certs/pmart/ca.crt
+      ELASTIC_PASSWORD: ${PMART_ES_ELASTIC_PASSWORD}
+      PMART_ES_MONITOR_PASSWORD: ${PMART_ES_MONITOR_PASSWORD}'
+          es_sec_vol="
+      - ./es-tls:/usr/share/elasticsearch/config/certs/pmart:ro # 이 PC 서버 인증서·키·루트 CA(LAN 사설 CA)"
+          es_hc="curl -sf -o /dev/null --cacert /usr/share/elasticsearch/config/certs/pmart/ca.crt -u pmart-es-monitor:\$\$PMART_ES_MONITOR_PASSWORD https://$c:9200/_cluster/health"
+        fi
         cat <<EOF
   $c:
     <<: *common
@@ -518,17 +540,17 @@ ${es_cmd:+$es_cmd
 }    environment:
       discovery.type: single-node
       cluster.name: pmart-${c#es-}
-      xpack.security.enabled: "false"
+${es_sec_env}
       action.auto_create_index: "$auto_idx"
       ES_JAVA_OPTS: -Xms768m -Xmx768m
     ports: ["9200:9200"]
     networks: { default: { ipv4_address: $ip_addr } }
     volumes:
       # 분리 전 ES 의 esdata 와 다른 이름 — 옛 볼륨은 롤백용으로 남는다
-      - es${c#es-}:/usr/share/elasticsearch/data
+      - es${c#es-}:/usr/share/elasticsearch/data${es_sec_vol}
     mem_limit: 1536m
     healthcheck:
-      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:9200/"]
+      test: ["CMD-SHELL", "${es_hc}"]
       interval: 5s
       timeout: 3s
       retries: 120
@@ -612,10 +634,16 @@ EOF
         echo "    <<: *common"
         echo "    image: docker.elastic.co/logstash/logstash:8.18.0"
         [ "$k" = logs ] && echo '    ports: ["5044:5044"]'
+        ls_es_url="http://es-$k:9200"; ls_sec_vol=""
+        if es_secured "es-$k"; then
+          ls_es_url="https://es-$k:9200"
+          ls_sec_vol="
+      - ./es-ca:/usr/share/logstash/config/pmart-ca:ro # LAN 루트 CA(검색 ES HTTPS 신뢰)"
+        fi
         cat <<EOF
     networks: { default: { ipv4_address: $ip_addr } }
     environment:
-      PMART_ES_URL: http://es-$k:9200
+      PMART_ES_URL: $ls_es_url
       LS_JAVA_OPTS: -Xms512m -Xmx512m
 EOF
         if [ "$k" = search ]; then
@@ -623,12 +651,16 @@ EOF
           echo "      PMART_CONTENT_BASE_URL: http://product-content-service:$(port_of product-content-service)"
           # 검색 색인 대상 색인·소비 그룹·DLT(elastic/search-index.env — 재색인 때만 바꾼다, elastic/REINDEX.md)
           grep -E '^PMART_SEARCH_[A-Z_]+=' "$LAN/elastic/search-index.env" | sed 's/^\([^=]*\)=\(.*\)$/      \1: "\2"/'
+          if es_secured es-search; then
+            echo "      PMART_ES_USER: pmart-logstash-search"
+            echo "      PMART_ES_PASSWORD: \${PMART_ES_LOGSTASH_PASSWORD}"
+          fi
         fi
         cat <<EOF
     volumes:
       - ./elastic/logstash/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
       - ./elastic/logstash/pipelines-$k.yml:/usr/share/logstash/config/pipelines.yml:ro
-      - ./elastic/logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./elastic/logstash/pipeline:/usr/share/logstash/pipeline:ro${ls_sec_vol}
       # 분리 전 logstash 의 lsdata 와 다른 이름(영구 큐·DLQ) — 옛 볼륨은 롤백용으로 남는다
       - ls$k:/usr/share/logstash/data
     mem_limit: 1536m
@@ -682,6 +714,7 @@ EOF
         # 한 번 돌고 끝난다. 배포 때마다 다시 돌아도 같은 결과. 같은 종류의 Logstash 는 이것 뒤에 뜬다(ADR-0038)
         #   search: 상품 검색 색인·별칭 / logs: 로그 ILM·색인 틀·Kibana 데이터 뷰
         k="${c#es-init-}"
+        init_es_url="http://es-$k:9200"; es_secured "es-$k" && init_es_url="https://es-$k:9200"
         cat <<EOF
   $c:
     image: curlimages/curl:8.14.1
@@ -691,10 +724,19 @@ EOF
     networks: { default: { ipv4_address: $ip_addr } }
     environment:
       PMART_ES_INIT: $k
-      PMART_ES_URL: http://es-$k:9200
+      PMART_ES_URL: $init_es_url
+EOF
+        if es_secured "es-$k"; then
+          # 색인·별칭·동의어 집합을 만드는 관리 계정(상시 서비스 계정과 분리 — 결정 E1). 역할·계정 자체는 PC 1 의 elastic/es-security.sh 가 만든다
+          echo "      PMART_ES_USER: pmart-es-init"
+          echo "      PMART_ES_PASSWORD: \${PMART_ES_INIT_PASSWORD}"
+          echo "      PMART_ES_CA: /init/ca/ca.crt"
+        fi
+        cat <<EOF
     volumes:
       - ./elastic/es-init.sh:/init/es-init.sh:ro
 EOF
+        if es_secured "es-$k"; then echo "      - ./es-ca:/init/ca:ro"; fi
         [ "$k" = search ] && echo "      - ./elastic/indices:/init/indices:ro"
         cat <<EOF
     depends_on:
@@ -721,11 +763,28 @@ EOF
       es-exporter-search|es-exporter-logs)
         # Elasticsearch 지표 → Prometheus(클러스터 상태·노드 JVM·디스크). 색인별 지표는 끔(시계열 수). ES 마다 하나(ADR-0038)
         k="${c#es-exporter-}"
-        cat <<EOF
+        if es_secured "es-$k"; then
+          # 조회 계정(클러스터·색인 monitor 만)·LAN 루트 CA. 계정은 환경 변수로(명령줄에 비밀번호를 두지 않음)
+          cat <<EOF
+  $c:
+    <<: *common
+    image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.10.0
+    command: ["--es.uri=https://es-$k:9200", "--es.ca=/certs/ca.crt", "--es.timeout=5s"]
+    environment:
+      ES_USERNAME: pmart-es-monitor
+      ES_PASSWORD: \${PMART_ES_MONITOR_PASSWORD}
+    volumes:
+      - ./es-ca:/certs:ro
+EOF
+        else
+          cat <<EOF
   $c:
     <<: *common
     image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.10.0
     command: ["--es.uri=http://es-$k:9200", "--es.timeout=5s"]
+EOF
+        fi
+        cat <<EOF
     ports: ["9114:9114"]
     networks: { default: { ipv4_address: $ip_addr } }
     mem_limit: 64m
@@ -1198,7 +1257,20 @@ EOF
     if [[ "$allc" == *" logstash-search "* ]]; then
       mkdir -p "$dir/elastic/logstash/pipeline"
       cp "$ELASTIC/logstash/logstash.yml" "$ELASTIC/logstash/pipelines-search.yml" "$dir/elastic/logstash/"
-      cp "$SEARCH_SVC/src/main/logstash/search-index.conf" "$dir/elastic/logstash/pipeline/"
+      if es_secured es-search; then
+        # elasticsearch 출력(hosts)마다 계정·CA 를 넣는다 — 파이프라인 정본(search-service)은 그대로(로컬·시험은 인증 없음)
+        awk '{ print }
+             /hosts => \["\$\{PMART_ES_URL\}"\]/ {
+               match($0, /^ */); ind = substr($0, 1, RLENGTH)
+               print ind "user => \"${PMART_ES_USER}\""
+               print ind "password => \"${PMART_ES_PASSWORD}\""
+               print ind "ssl_certificate_authorities => [\"/usr/share/logstash/config/pmart-ca/ca.crt\"]"
+               n++ }
+             END { if (n == 0) exit 3 }' "$SEARCH_SVC/src/main/logstash/search-index.conf" > "$dir/elastic/logstash/pipeline/search-index.conf" \
+          || { echo "search-index.conf 에 ES 출력(hosts)이 없음 — 계정을 넣지 못함" >&2; exit 1; }
+      else
+        cp "$SEARCH_SVC/src/main/logstash/search-index.conf" "$dir/elastic/logstash/pipeline/"
+      fi
     fi
     if [[ "$allc" == *" logstash-logs "* ]]; then
       mkdir -p "$dir/elastic/logstash/pipeline"
@@ -1359,6 +1431,20 @@ EOF
     cp "$LAN/tls/pmart-lan-root-ca.crt" "$dir/mail/tls/pmart-lan-root-ca.crt"
   fi
 
+  # 검색 ES HTTPS(보안 준비안): ES PC 는 서버 인증서·키·루트 CA, 붙는 컨테이너(Logstash·init·exporter)는 루트 CA 만. 키는 build/ 에만(git 제외)
+  if es_secured es-search; then
+    if [[ "$comps" == *" es-search "* ]]; then
+      [ -f "$SECRETS/tls/$pc.crt" ] || { echo "$pc: LAN HTTPS 인증서 없음 — deploy/lan/lan.sh tls-issue $pc 먼저" >&2; exit 1; }
+      MSYS2_ARG_CONV_EXCL='*' openssl x509 -in "$SECRETS/tls/$pc.crt" -noout -text | grep -q 'DNS:es-search' \
+        || { echo "$pc 인증서 SAN 에 es-search 없음 — tls/extra-sans.conf 확인 뒤 lan.sh tls-issue $pc" >&2; exit 1; }
+      mkdir -p "$dir/es-tls"
+      cp "$SECRETS/tls/$pc.crt" "$dir/es-tls/cert.pem"; cp "$SECRETS/tls/$pc.key" "$dir/es-tls/key.pem"; cp "$LAN/tls/pmart-lan-root-ca.crt" "$dir/es-tls/ca.crt"
+    fi
+    if [[ "$comps" =~ \ (logstash-search|es-init-search|es-exporter-search)\  ]]; then
+      mkdir -p "$dir/es-ca" && cp "$LAN/tls/pmart-lan-root-ca.crt" "$dir/es-ca/ca.crt"
+    fi
+  fi
+
   # 게이트웨이·백오피스 HTTPS(ADR-0057): 이 PC 서버 인증서·키 → build/<pc>/tls(키는 build/ 에만, git 제외)
   if [[ "$comps" == *" api-gateway "* || "$comps" == *" backoffice-web "* || "$comps" == *" hr-backoffice-web "* || "$comps" == *" mfc-backoffice-web "* || "$comps" == *" rider-backoffice-web "* || "$comps" == *" cdc-backoffice-web "* ]]; then
     [ -f "$SECRETS/tls/$pc.crt" ] || { echo "$pc: LAN HTTPS 인증서 없음 — deploy/lan/lan.sh tls-issue $pc 먼저" >&2; exit 1; }
@@ -1468,6 +1554,13 @@ EOF
     if [[ "$comps" == *" s3 "* ]]; then
       echo "PMART_S3_ACCESS_KEY=$(secret s3-access-key)"
       echo "PMART_S3_SECRET_KEY=$(secret s3-secret-key)"
+    fi
+    # 검색 ES 보안(보안 준비안 §5): 이 PC 에 있는 구성요소의 비밀만. Spring 서비스 비밀번호는 Vault(config-server)
+    if es_secured es-search; then
+      if [[ "$comps" == *" es-search "* ]]; then echo "PMART_ES_ELASTIC_PASSWORD=$(secret es-search-elastic-password)"; fi
+      if [[ "$comps" =~ \ (es-search|es-exporter-search)\  ]]; then echo "PMART_ES_MONITOR_PASSWORD=$(secret es-search-monitor-password)"; fi
+      if [[ "$comps" == *" logstash-search "* ]]; then echo "PMART_ES_LOGSTASH_PASSWORD=$(secret es-search-logstash-password)"; fi
+      if [[ "$comps" == *" es-init-search "* ]]; then echo "PMART_ES_INIT_PASSWORD=$(secret es-search-init-password)"; fi
     fi
     # Vault secret-id(ADR-0100) — 그 PC IP 에서만 쓸 수 있고 90일에 만료(배포마다 새로)
     printf '%s' "$VAULT_ENV_LINES"

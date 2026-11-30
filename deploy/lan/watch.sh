@@ -16,6 +16,18 @@ cd "$(dirname "$0")/../.."
 LAN=deploy/lan
 OUT=$LAN/build
 STATE="${PMART_WATCH_DIR:-$HOME/.pmart-lan-watch}"
+# 검색 ES 보안(2026-11-30 보안 준비안): deploy/lan/es-security.conf 에 적힌 ES 는 https·LAN 루트 CA·계정으로 본다(없으면 예전처럼 http).
+# 계정은 .secrets/es-search-<키>-password — curl 설정을 표준입력으로(명령줄에 비밀번호를 두지 않음)
+ES_SECURED=" $(if [ -f "$LAN/es-security.conf" ]; then sed -e 's/#.*//' "$LAN/es-security.conf" | tr -s ' \t\r\n' ' '; fi) "
+es_get() { # $1 ES 이름 $2 계정(pmart-es-monitor·pmart-ops-read) $3 비밀번호 키 $4 IP $5 경로, 나머지 curl 인자
+  local name="$1" user="$2" key="$3" ip="$4" path="$5"; shift 5
+  if [[ "$ES_SECURED" == *" $name "* ]]; then
+    printf 'user = "%s:%s"\n' "$user" "$(tr -d '\r\n' < "$LAN/.secrets/es-search-$key-password" 2>/dev/null)" \
+      | curl -K - --ssl-revoke-best-effort --cacert "$LAN/tls/pmart-lan-root-ca.crt" "$@" "https://$ip:9200$path"
+  else
+    curl "$@" "http://$ip:9200$path"
+  fi
+}
 FAIL_LIMIT="${PMART_WATCH_FAIL_LIMIT:-2}"
 COOLDOWN="${PMART_WATCH_COOLDOWN:-600}"
 DRY_RUN=false; [ "${1:-}" = "--dry-run" ] && DRY_RUN=true
@@ -50,7 +62,7 @@ check() {
     # 늘 실패해 10분마다 재시작했다(2026-11-15 발견). 사설 CA 로 HTTPS 200 을 본다
     backoffice-web|hr-backoffice-web|mfc-backoffice-web|rider-backoffice-web|cdc-backoffice-web)
       [ "$(curl -s -m 5 --ssl-revoke-best-effort --cacert "$LAN/tls/pmart-lan-root-ca.crt" -o /dev/null -w '%{http_code}'         "https://$ip$(case "$c" in hr-backoffice-web) echo :8444 ;; mfc-backoffice-web) echo :8445 ;; rider-backoffice-web) echo :8446 ;; cdc-backoffice-web) echo :8447 ;; esac)/")" = 200 ] ;;
-    es-search|es-logs) curl -sf -m 5 "http://$ip:9200/_cluster/health" | grep -qE '"status":"(green|yellow)"' ;; # 단일 노드라 yellow 도 정상(ADR-0031·0038)
+    es-search|es-logs) es_get "$c" pmart-es-monitor monitor "$ip" /_cluster/health -sf -m 5 | grep -qE '"status":"(green|yellow)"' ;; # 단일 노드라 yellow 도 정상(ADR-0031·0038)
     kibana)   [ "$(curl -s -m 5 -o /dev/null -w '%{http_code}' "http://$ip:5601/api/status")" = 200 ] ;;
     logstash-logs) timeout 3 bash -c "exec 3<>/dev/tcp/$ip/5044" 2>/dev/null ;;   # beats 포트는 HTTP 가 아니라(curl 은 항상 000) TCP 연결만 확인
     # 검색 Logstash 는 LAN 에 여는 포트가 없다(Kafka 를 읽고 ES 에 쓰기만) — 그 PC 에 SSH 로 들어가 API(9600)가 답하는지 본다
@@ -215,7 +227,7 @@ search_index_metrics() {
   tmp="$STATE/search_index"
   ssh -o BatchMode=yes -o ConnectTimeout=10 "$lhost" \
     "docker exec pmart-lan-logstash-search-1 curl -s -m 10 localhost:9600/_node/stats/pipelines/search-index" 2>/dev/null > "$tmp.logstash.json" || : > "$tmp.logstash.json"
-  curl -s -m 10 "http://$eip:9200/products/_search" -H 'Content-Type: application/json' \
+  es_get es-search pmart-ops-read ops-read "$eip" /products/_search -s -m 10 -H 'Content-Type: application/json' \
     -d '{"size":0,"aggs":{"last":{"max":{"field":"updatedAtMs"}}}}' > "$tmp.es.json" 2>/dev/null || : > "$tmp.es.json"
   py="$(command -v python || command -v python3 || command -v py)" || { log "검색 색인 지표: python 없음"; return 0; }
   "$py" -I "$LAN/elastic/search-index-metrics.py" "$tmp.logstash.json" "$tmp.es.json" > "$tmp.prom.new" 2>>"$LOG" \
