@@ -95,8 +95,12 @@ class ProjectionConfiguration {
   SkuAvailabilityProjection skuAvailabilityProjection(
       @org.springframework.beans.factory.annotation.Qualifier("skuAvailabilityIndex")
           CopyIndex index,
-      Clock clock) {
-    return new SkuAvailabilityProjection(index, clock);
+      Clock clock,
+      org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry>
+          meters) {
+    SkuAvailabilityProjection p = new SkuAvailabilityProjection(index, clock);
+    p.bindMeters(meters.getIfAvailable());
+    return p;
   }
 
   @Bean

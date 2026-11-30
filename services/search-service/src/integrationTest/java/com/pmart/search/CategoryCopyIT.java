@@ -166,6 +166,17 @@ class CategoryCopyIT extends PostgresKafkaContainerSupport {
     throw new AssertionError("기다림 초과: " + what);
   }
 
+  static boolean awaitQuietly(BooleanSupplier ok, int seconds) throws InterruptedException {
+    Instant until = Instant.now().plusSeconds(seconds);
+    while (Instant.now().isBefore(until)) {
+      if (ok.getAsBoolean()) {
+        return true;
+      }
+      Thread.sleep(300);
+    }
+    return false;
+  }
+
   static Map<String, Object> tree(int v) {
     return Map.of(
         "categoryId", "category-tree",
@@ -220,6 +231,10 @@ class CategoryCopyIT extends PostgresKafkaContainerSupport {
         9,
         Map.of("categoryId", "p01", "state", "EFFECTIVE", "version", 9, "scope", "NODE"));
     send("CategoryChanged", 2, tree(2));
+    // 소비 그룹 준비가 늦으면(부하 — 2026-11-30 두 서비스 시험 동시 실행 때 한 번) 첫 사건을 놓칠 수 있어 한 번 더 보낸다(멱등 — 같은 판)
+    if (!awaitQuietly(() -> !doc("p02").path("found").asBoolean(), 60)) {
+      send("CategoryChanged", 2, tree(2));
+    }
     await(() -> !doc("p02").path("found").asBoolean(), "판 2 가 p02 를 지움");
     assertThat(doc("p01").path("_source").path("treeVersion").asInt()).isEqualTo(2);
     assertThat(doc("p01").path("_version").asInt()).isEqualTo(2);

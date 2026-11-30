@@ -44,13 +44,17 @@ public class ProductSearchController implements SearchApi {
   private final SearchActivity activity;
   private final ProductAvailability availability;
   private final Clock clock;
+  private final io.micrometer.core.instrument.@Nullable MeterRegistry meters;
 
   public ProductSearchController(
       ProductSearch search,
       CorrectedSearch corrected,
       SearchActivity activity,
       ProductAvailability availability,
-      Clock clock) {
+      Clock clock,
+      org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry>
+          meters) {
+    this.meters = meters.getIfAvailable();
     this.search = search;
     this.corrected = corrected;
     this.activity = activity;
@@ -72,6 +76,7 @@ public class ProductSearchController implements SearchApi {
       Boolean onSale,
       Integer size,
       @Nullable String cursor) {
+    long started = System.nanoTime();
     ProductSearch.PriceRange price;
     try {
       price = new ProductSearch.PriceRange(minPrice, maxPrice);
@@ -110,6 +115,12 @@ public class ProductSearchController implements SearchApi {
                 .distinct()
                 .toList(),
             mfcId);
+    // 옵션 완전성(지시서 §7.2) — 대표 SKU 가 사본에 없으면 품절·N개 남음을 단정하지 않는다
+    Map<String, String> representative = new java.util.HashMap<>();
+    java.util.stream.Stream.concat(r.items().stream(), similar.stream())
+        .filter(h -> h.representativeSku() != null)
+        .forEach(h -> representative.put(h.productId(), h.representativeSku()));
+    detailed = availability.withCompleteness(detailed, representative);
     Map<String, ListAvailability.Result> detail = detailed.results();
     // asOf·freshness(지시서 §7.4): 센터를 준 검색은 판매 가능 사본의 확인 시각·최신성. 센터 없는 검색은 지금 시각 CURRENT 그대로
     // (상품·가격 사본의 최신성 신호는 아직 없음 — 미연결 항목으로 보고)
@@ -120,6 +131,16 @@ public class ProductSearchController implements SearchApi {
             : "UNAVAILABLE".equals(fr.state())
                 ? null
                 : OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
+    // 응답 시간(지시서 §10.4 — 단계별 p50/p95): pmart.search.product.request{exit}, 버킷은 설정
+    // management.metrics.distribution.slo
+    io.micrometer.core.instrument.MeterRegistry m = meters;
+    if (m != null) {
+      io.micrometer.core.instrument.Timer.builder("pmart.search.product.request")
+          .description("상품 검색 응답 시간(끝난 단계별)")
+          .tag("exit", r.exit().split(":")[0])
+          .register(m)
+          .record(System.nanoTime() - started, java.util.concurrent.TimeUnit.NANOSECONDS);
+    }
     // 끝난 단계(ES·VECTOR:<사유>·KEYWORD…) — 측정·확인용 헤더(본문 계약은 그대로, 검색어는 넣지 않음)
     return ResponseEntity.ok()
         .header("X-Pmart-Search-Exit", r.exit())

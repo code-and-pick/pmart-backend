@@ -196,6 +196,23 @@ class ProductSearchIT {
          "saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":%d,"carriedMfcIds":[]}
         """
             .formatted(now));
+    // 옵션 완전성: P-4 대표 SKU E-00000004 는 사본에 없고, 다른 옵션 E-00000005 만 품절로 있다
+    doc(
+        "products",
+        "P-4",
+        """
+        {"productId":"P-4","name":"곤약젤리 150g","categoryIds":["t02"],"primaryCategoryId":"t02",
+         "categoryScope":["t02"],"representativeSku":"E-00000004","basePrice":9000,"priceVersion":1,
+         "saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":%d,"carriedMfcIds":["MFC-1"]}
+        """
+            .formatted(now - 3000));
+    doc(
+        "sku-availability",
+        "MFC-1:E-00000005",
+        """
+        {"mfcId":"MFC-1","sku":"E-00000005","productId":"P-4","availableQty":0,"shippableAvailableQty":0,
+         "handlingEnabled":true,"version":1}
+        """);
     doc(
         "sku-discounts",
         "E-00000002",
@@ -308,11 +325,15 @@ class ProductSearchIT {
 
     // 센터 없이 가격 낮은 순, 판매 가능 칸은 비움
     JsonNode cheap = search("?sort=PRICE_ASC");
-    assertThat(ids(cheap)).containsExactly("P-3", "P-1", "P-2");
+    assertThat(ids(cheap)).containsExactly("P-3", "P-1", "P-2", "P-4");
     assertThat(
             cheap.path("items").path(0).has("availability")
                 && !cheap.path("items").path(0).path("availability").isNull())
         .isFalse();
+
+    // 옵션 완전성: 대표 옵션이 사본에 없으면 남은 옵션이 품절이어도 "품절"이라 하지 않는다
+    assertThat(item(search("?q=곤약젤리&mfcId=MFC-1"), "P-4").path("availability").asString())
+        .isEqualTo("UNKNOWN");
 
     // 할인 상품만
     assertThat(ids(search("?onSale=true"))).containsExactly("P-2");

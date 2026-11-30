@@ -29,6 +29,40 @@ public class SkuAvailabilityProjection {
     this.clock = clock;
   }
 
+  /** 센터 → 마지막으로 받은 확인 신호 시각(관측 — 지시서 §7.3·§10.4). 서비스가 다시 뜨면 다음 신호(30초)부터 채워진다. */
+  private final java.util.Map<String, java.time.Instant> lastCheckpoint =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  private io.micrometer.core.instrument.@org.jspecify.annotations.Nullable MeterRegistry meters;
+
+  /**
+   * 지표 {@code pmart.search.availability.checkpoint.age}{mfcId}(초) — 마지막 확인 신호가 얼마나 지났나. 조회 쪽 허용
+   * 지연(LAN 2분)을 넘으면 그 센터 판매 가능이 모두 UNKNOWN 이 되므로 경보 기준으로 쓴다.
+   */
+  void bindMeters(
+      io.micrometer.core.instrument.@org.jspecify.annotations.Nullable MeterRegistry m) {
+    this.meters = m;
+  }
+
+  private void registerGauge(String mfcId) {
+    io.micrometer.core.instrument.MeterRegistry m = meters;
+    if (m != null) {
+      io.micrometer.core.instrument.Gauge.builder(
+              "pmart.search.availability.checkpoint.age",
+              lastCheckpoint,
+              map -> {
+                java.time.Instant last = map.get(mfcId);
+                return last == null
+                    ? Double.NaN
+                    : java.time.Duration.between(last, clock.instant()).toMillis() / 1000.0;
+              })
+          .tag("mfcId", mfcId)
+          .baseUnit("seconds")
+          .description("센터 판매 가능 확인 신호(SkuAvailabilityCheckpoint)가 마지막으로 온 뒤 지난 시간")
+          .register(m);
+    }
+  }
+
   /** 사건 하나. 다른 종류(같은 토픽의 재고 사건)는 무시. */
   public boolean handle(EventEnvelope e) {
     if (CHECKPOINT.equals(e.eventType())) {
@@ -51,7 +85,13 @@ public class SkuAvailabilityProjection {
     if (mfcId.isBlank() || at.isBlank()) {
       return false;
     }
-    long version = java.time.Instant.parse(at).toEpochMilli();
+    java.time.Instant checkedAt = java.time.Instant.parse(at);
+    long version = checkedAt.toEpochMilli();
+    boolean first = !lastCheckpoint.containsKey(mfcId);
+    lastCheckpoint.merge(mfcId, checkedAt, (x, y) -> x.isAfter(y) ? x : y);
+    if (first) {
+      registerGauge(mfcId);
+    }
     Map<String, Object> doc = new LinkedHashMap<>();
     doc.put("mfcId", mfcId);
     doc.put("sku", CHECKPOINT_SKU);

@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: search-service
-  version: 0.16.0
+  version: 0.17.0
   description: |
+    0.17.0(2026-12-01, ADR-0104 — 지시서 §5.3 "같은 API 를 두 서비스가 각자 소유하지 않는다"): `GET /search/products` 는 2026-11-30 23:30 KST 부터 게이트웨이가 **rag-query-service** 로 보낸다(정본 = rag-query-service.yaml 0.6.0 — 같은 경로·요청·응답). 이 서비스의 구현은 되돌리기용으로만 남아 있다(옛 코드 정리 시점은 사용자 결정). 다른 /search/* 경로는 그대로 이 서비스.
     0.16.0(2026-11-30, 상품 검색 ES First 단계 2): 판매 가능 사본 백필 `POST /internal/search-backfills/availability`(본문 `mfcIds` — mfc-inventory IV-11 내보내기 → sku-availability)·`GET …/{runId}`·`POST …/{runId}/stop`. BackfillRun.source 에 AVAILABILITY. 카테고리 사본 다시 채우기 `POST /internal/search-backfills/categories`(지금 발효 판 — 트리·필터 패널 → search-categories).
     0.15.0(2026-11-30, ADR-0103 단계 D-1): 내부 주문 검색 백필 관리 `POST /internal/search-backfills/orders`(시작 — 이미 도는 것이 있으면 그것을 202 로)·`GET /internal/search-backfills/orders/{runId}`·`POST …/{runId}/stop`.
       order-service 내보내기(O-14, 쪽 100건·쪽 사이 0.2초 — 사용자 2026-11-30)를 지금 색인 order-search 에 버전 비교로 덮어 쓴다. 실행 기록은 search-service DB. 주문 검색 투영이 켜져 있을 때만 있다(없으면 404).
@@ -70,6 +71,7 @@ paths:
         결과의 판매 상태·가용·가격은 색인 시점 사본이며 asOf를 반환한다. 주소(mfcId)가 바뀌면 호출자는 재조회한다.
         연속 검색은 가장 최신 요청 결과만 반영한다(호출자 책임).
       operationId: searchProducts
+      x-pmart-moved-to: 'rag-query-service(2026-11-30, ADR-0104 — 게이트웨이 라우트 rag-query-product-search). 여기 구현은 되돌리기용'
       security: []
       parameters:
         - name: q

@@ -171,9 +171,12 @@ public class ProductAvailability {
                     Map.of("term", Map.of("mfcId", mfcId)),
                     Map.of("terms", Map.of("productId", productIds))))));
     Map<String, List<ListAvailability.Option>> out = new HashMap<>();
+    Map<String, java.util.Set<String>> seen = new HashMap<>();
     for (JsonNode h : es.search(SearchIndex.SKU_AVAILABILITY, request).path("hits").path("hits")) {
       JsonNode d = h.path("_source");
       JsonNode sh = d.path("shippableAvailableQty");
+      seen.computeIfAbsent(d.path("productId").asString(""), k -> new java.util.HashSet<>())
+          .add(d.path("sku").asString(""));
       out.computeIfAbsent(d.path("productId").asString(""), k -> new ArrayList<>())
           .add(
               ListAvailability.option(
@@ -181,6 +184,46 @@ public class ProductAvailability {
                   d.path("handlingEnabled").asBoolean(false),
                   lowStockThreshold));
     }
+    lastSeen.set(seen);
     return out;
+  }
+
+  /** 마지막 사본 조회에서 상품마다 본 SKU(옵션 완전성 — 같은 요청 스레드에서 detailed 바로 뒤에 읽는다). */
+  private final ThreadLocal<Map<String, java.util.Set<String>>> lastSeen =
+      ThreadLocal.withInitial(Map::of);
+
+  /**
+   * 옵션 집합 완전성(지시서 §7.2): 상품의 대표 SKU 가 사본에 없으면 옵션이 다 왔다고 볼 수 없다 — "모두 품절"(SOLD_OUT)을 단정하지 않고
+   * UNKNOWN, "N개 남음"은 일부 옵션의 합일 수 있어 비운다. 다른 옵션이 판매 가능이면 AVAILABLE 그대로(어느 하나라도 가능 → 가능).
+   *
+   * @param representative 상품 ID → 대표 SKU(색인 사본, 없으면 검사 안 함)
+   */
+  public Detailed withCompleteness(Detailed d, Map<String, String> representative) {
+    Map<String, ListAvailability.Result> r = d.results();
+    if (r == null || !copies) {
+      return d;
+    }
+    Map<String, java.util.Set<String>> seen = lastSeen.get();
+    lastSeen.remove();
+    Map<String, ListAvailability.Result> out = new HashMap<>(r);
+    representative.forEach(
+        (productId, sku) -> {
+          ListAvailability.Result cur = out.get(productId);
+          if (cur == null
+              || sku == null
+              || seen.getOrDefault(productId, java.util.Set.of()).contains(sku)) {
+            return;
+          }
+          if (ListAvailability.SOLD_OUT.equals(cur.state()) || cur.lowStockQty() != null) {
+            out.put(
+                productId,
+                new ListAvailability.Result(
+                    ListAvailability.SOLD_OUT.equals(cur.state())
+                        ? ListAvailability.UNKNOWN
+                        : cur.state(),
+                    null));
+          }
+        });
+    return new Detailed(out, d.freshness());
   }
 }

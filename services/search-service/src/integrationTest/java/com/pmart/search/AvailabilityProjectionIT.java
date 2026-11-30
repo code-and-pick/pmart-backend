@@ -89,6 +89,7 @@ class AvailabilityProjectionIT extends PostgresKafkaContainerSupport {
 
   @Autowired KafkaTemplate<String, String> kafka;
   @Autowired ObjectMapper mapper;
+  @Autowired io.micrometer.core.instrument.MeterRegistry meters;
   @org.springframework.boot.test.web.server.LocalServerPort int port;
 
   RestClient es() {
@@ -279,6 +280,10 @@ class AvailabilityProjectionIT extends PostgresKafkaContainerSupport {
             "mfcId", MFC, "checkedAt", "2026-11-30T12:00:00Z", "skuCount", 505, "changedCount", 0));
     Thread.sleep(2000);
     assertThat(doc("_checkpoint").path("changedAt").asString()).isEqualTo("2026-11-30T12:00:30Z");
+    // 관측: 센터별 마지막 확인 신호로부터 지난 초(옛 신호가 와도 줄지 않음)
+    var age = meters.find("pmart.search.availability.checkpoint.age").tag("mfcId", MFC).gauge();
+    assertThat(age).as("확인 신호 지표").isNotNull();
+    assertThat(age.value()).isGreaterThan(0);
 
     JsonNode again = runUntilDone();
     assertThat(again.path("state").asString()).isEqualTo("DONE");
