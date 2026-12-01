@@ -31,3 +31,10 @@
 - 정책 근거는 같은 응답 evidence(문서 조각 — 각자 판). 주문 사실과 정책의 기준 시각을 따로 보인다.
 - 배송 전 주문의 반품·교환 질문은 "받으신 뒤" 안내, 취소 질문은 "취소 신청에서 확정" 안내.
 - 시험: OrderPolicyTest 2, OrderQuestionIT pickedOrderAnswersAboutThatOrderOnly(취소·반품·주문 질문·남의 주문), hybrid-query 단위 61·통합 26.
+
+## §8.2 상품 비교(사용자 결정 "코드 비교표만")
+
+- 비교 질문(QuestionIntent PRODUCT_COMPARE — "차이·비교·뭐가 나아")이면 문서 검색은 그대로 하고 응답 `comparison`(hybrid-query 0.16.0)을 붙인다. **모델 문장 없음.**
+- 대상: 질문에서 낱말 뽑기(CompareTargets — 이랑·랑·하고·와·과·vs, "사과" 같은 이름 끝 '과'는 이음말로 보지 않음) → 상품 사본에서 이름에 그 낱말이 든 상품(판매 중지 제외, 여럿이면 가장 짧은 이름). 하나라도 불확실하면 NEED_TARGETS + 후보 이름(대상을 지어내지 않음).
+- 칸: 기본가(차이), 카테고리 경로, 영양 기준·열량·나트륨·당류·단백질·지방(기준 단위가 같을 때만 차이), 알레르기, 주요 원재료, 원산지, 별점, 리뷰 수. 모르는 칸은 null(확인 불가). 상품별 사본 반영 시각(updatedAt).
+- 시험: CompareTargetsTest, SemanticCategoryScopeIT productComparisonTableFromCopy(실제 ES — 차이 계산·모르는 칸·후보·하나뿐), hybrid-query 단위 62·통합 27.

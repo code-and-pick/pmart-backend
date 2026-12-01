@@ -211,6 +211,22 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     category("p05-c01", "p05", "SUB", "떡볶이", "분식·야식 > 떡볶이");
     product("R-1", "얼큰 국물 라면 5입", "p02-c01", List.of("p02", "p02-c01"));
     product("T-1", "매콤 국물 떡볶이", "p05-c01", List.of("p05", "p05-c01"));
+    // 상품 비교(§8.2) — 영양 기준이 같은 두 상품, 원산지는 하나만 있음
+    for (String[] c :
+        new String[][] {
+          {"C-1", "가나초코바 40g", "1500", "210", "\"originText\":\"국산\","},
+          {"C-2", "누가초코바 40g", "1300", "195", ""}
+        }) {
+      doc(
+          "products",
+          c[0],
+          """
+          {"productId":"%s","name":"%s","categoryIds":["p05-c01"],"primaryCategoryId":"p05-c01","categoryScope":["p05","p05-c01"],
+           "basePrice":%s,"priceVersion":1,"saleState":"ON_SALE","productVersion":1,"updatedAtMs":1764000000000,%s
+           "nutrition":{"basisUnit":"1개(40g)","energyKcal":%s,"sugarsG":20.5},"allergens":{"contains":["우유","대두"]}}
+          """
+              .formatted(c[0], c[1], c[2], c[4], c[3]));
+    }
   }
 
   @LocalServerPort int port;
@@ -250,5 +266,34 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     stubEmbed();
     assertThat(ids("저렴한 라면")).as(lastExit).contains("R-1");
     assertThat(lastExit).startsWith("ES:");
+  }
+
+  @Autowired com.pmart.hybridquery.application.ProductCompare compare;
+
+  /** 상품 비교표(지시서 1011 §8.2, 사용자 "코드 비교표만") — 확인된 칸만, 차이는 코드가, 모르는 칸은 null, 대상이 불확실하면 다시 묻는다. */
+  @Test
+  void productComparisonTableFromCopy() {
+    var c = compare.compare("가나초코바랑 누가초코바 차이가 뭐예요?");
+    assertThat(c.status()).isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.READY);
+    assertThat(c.products()).extracting(p -> p.productId()).containsExactly("C-1", "C-2");
+    var rows =
+        new java.util.HashMap<String, com.pmart.hybridquery.application.ProductCompare.Row>();
+    c.rows().forEach(r -> rows.put(r.field(), r));
+    assertThat(rows.get("basePrice").values()).containsExactly(1500L, 1300L);
+    assertThat(rows.get("basePrice").difference()).isEqualTo(200L);
+    assertThat(((Number) rows.get("nutrition.energyKcal").difference()).doubleValue())
+        .isEqualTo(15.0); // 같은 기준(1개 40g)
+    assertThat(rows.get("nutrition.sodiumMg").values()).containsExactly(null, null); // 모름 — 지어내지 않음
+    assertThat(rows.get("originText").values()).containsExactly("국산", null);
+    assertThat(rows.get("allergens").values()).containsExactly("우유, 대두", "우유, 대두");
+    assertThat(rows.get("category").values().get(0)).isEqualTo("분식·야식 > 떡볶이");
+
+    // 없는 상품·하나뿐 → 다시 묻는다(대상을 지어내지 않음)
+    var unknown = compare.compare("가나초코바랑 하마과자 차이");
+    assertThat(unknown.status())
+        .isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.NEED_TARGETS);
+    assertThat(unknown.candidates()).containsKey("하마과자");
+    assertThat(compare.compare("가나초코바 차이").status())
+        .isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.NEED_TARGETS);
   }
 }

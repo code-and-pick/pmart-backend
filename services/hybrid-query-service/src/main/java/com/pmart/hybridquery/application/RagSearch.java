@@ -86,7 +86,8 @@ public class RagSearch {
       Map<String, Long> millis,
       @Nullable String answer,
       @Nullable Orders orders,
-      com.pmart.hybridquery.domain.OrderPolicy.@Nullable Result orderPolicy) {
+      com.pmart.hybridquery.domain.OrderPolicy.@Nullable Result orderPolicy,
+      ProductCompare.@Nullable Comparison comparison) {
 
     public Result(
         Exit exit,
@@ -98,7 +99,16 @@ public class RagSearch {
         @Nullable String answer,
         @Nullable Orders orders) {
       this(
-          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, orders, null);
+          exit,
+          evidence,
+          decision,
+          vectorTop1Cosine,
+          embeddingCalls,
+          millis,
+          answer,
+          orders,
+          null,
+          null);
     }
 
     public Result(
@@ -109,7 +119,17 @@ public class RagSearch {
         int embeddingCalls,
         Map<String, Long> millis,
         @Nullable String answer) {
-      this(exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, null, null);
+      this(
+          exit,
+          evidence,
+          decision,
+          vectorTop1Cosine,
+          embeddingCalls,
+          millis,
+          answer,
+          null,
+          null,
+          null);
     }
 
     Result withOrders(@Nullable Orders o) {
@@ -122,13 +142,38 @@ public class RagSearch {
           millis,
           answer,
           o,
-          orderPolicy);
+          orderPolicy,
+          comparison);
     }
 
     /** 고른 주문 + 정책 질문의 사실 묶음(지시서 1011 §8.3). */
     Result withOrderPolicy(com.pmart.hybridquery.domain.OrderPolicy.@Nullable Result p) {
       return new Result(
-          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, orders, p);
+          exit,
+          evidence,
+          decision,
+          vectorTop1Cosine,
+          embeddingCalls,
+          millis,
+          answer,
+          orders,
+          p,
+          comparison);
+    }
+
+    /** 상품 비교표(지시서 1011 §8.2). */
+    Result withComparison(ProductCompare.@Nullable Comparison c) {
+      return new Result(
+          exit,
+          evidence,
+          decision,
+          vectorTop1Cosine,
+          embeddingCalls,
+          millis,
+          answer,
+          orders,
+          orderPolicy,
+          c);
     }
   }
 
@@ -138,6 +183,12 @@ public class RagSearch {
   private final SearchConfidenceEvaluator evaluator;
   private final OllamaAnswer generator;
   private final @Nullable EsOrders orders;
+  private @Nullable ProductCompare compare;
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  void setCompare(@Nullable ProductCompare compare) {
+    this.compare = compare;
+  }
 
   public RagSearch(
       EsRag es, VectorClient vectors, RagQueryProperties props, OllamaAnswer generator) {
@@ -180,6 +231,16 @@ public class RagSearch {
   /** 이어 묻기(BR-115 ①, 2026-12-01): 주문 질문 판별·주문 검색은 지금 질문(question)으로, 문서 검색은 앞 질문을 붙인 docQuery 로. */
   public Result searchFor(Asker who, String question, String docQuery) {
     String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
+    if (compare != null
+        && QuestionIntent.classify(
+                    question,
+                    who.customer(),
+                    false,
+                    java.time.LocalDate.now(QuestionIntent.SEOUL_ZONE))
+                .intent()
+            == QuestionIntent.Intent.PRODUCT_COMPARE) {
+      return search(scope, docQuery).withComparison(compare.compare(question));
+    }
     if (!props.ordersEnabled() || orders == null) {
       return search(scope, docQuery);
     }
