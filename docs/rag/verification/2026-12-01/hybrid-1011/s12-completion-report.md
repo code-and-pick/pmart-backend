@@ -27,7 +27,7 @@ search-service·claim-service·order-service 의 배포 판은 이미지 digest 
 | §4.1 D | 완료 | 화장지 2 상품 SALE_STOP(AP-e7f9b193·AP-aa2d1f63 사용자 승인) → 검색 "화장지" 0건, 나랑드사이다 INTENTIONALLY_NOT_SOLD 유지 |
 | §4.2 C-1~C-3·C-5 | 완료 | 아래 §3 |
 | §4.2 C-4 다중 옵션 | **일부** | 전체 SKU(`skuIds`)·대표 표시(`skus[].representative`)·옵션 완전성·쪽 넘김(MultiOptionAvailabilityIT 옵션 2,100) 완료. **옵션 조합 → SKU 관계(OPTION_COMBINATION)는 계약에 없음**, product-content 는 SKU·옵션 1개일 때만 연결. LAN 다중 SKU 상품 0개 — 운영 검증 대상 없음 |
-| §4.3 A 정렬 신호 | 완료(재확인 1건 남음) | 아래 §3. 12-02 04:40 집계 뒤 출처 시각 칸 재대조 |
+| §4.3 A 정렬 신호 | 완료(출처 시각 칸 1건 남음) | 아래 §3. 12-02 재대조: 값 불일치 0, 출처 시각 칸은 다시 내기 필요 |
 | §4.4 B 태그·벡터 | 완료(재측정 안 함) | 근거 대조(tag_audit) → 사람 결정 `tag-decisions.json`(결정 41 중 37 다시 만듦, 지운 말 남음 0), 실제 입력 해시·태그 배열(`d41cc70b6`). 재임베딩 뒤 태그↔벡터 정합성 전수 재측정은 **안 함** |
 | §5 백필 공통 | 완료 | 주문 99/99(BF-a259f5c1), 클레임 55 = 원천 55(claim_audit 불일치 0), 재실행 쓰기 0 |
 | §6 의도·조건 | 완료 | intent-cases.txt 70문항 전부, 가격·영양·취향 낱말 조건. 알레르기 빼기·맛은 사용자 결정으로 거르지 않음 |
@@ -44,6 +44,7 @@ search-service·claim-service·order-service 의 배포 판은 이미지 digest 
 - **상품·SKU·센터(audit-c3, 16:40 KST)**: 원천 상품 505(6쪽, 중복 0), ES 505(ES에만 0). SKU 505 = 상품 505(전부 단일 SKU, 다중 0). 대상 센터 = center-master ACTIVE MFC 5(BJG·BNG·CHC·MOKPO·SEJ), CDC01 제외(MFC 재고 대상 아님). 취급 2,525 = 발행 2,525 = ES 2,530(센터 체크포인트 5 포함), ES 잔존 0, 취급 행 없음 9(= 꺼짐, 사용자 결정). 가격 504(원천 미설정 1 = 나랑드사이다). 할인 활성 0 = 0, 비교 SKU 505.
 - **분류**: 문제 없는 상품 502, INTENTIONALLY_EXCLUDED 3 상품(필드 4 — 취급 3·기본가 1), SOURCE_DATA_GAP 2 상품(primaryCategoryId — 판매 중지된 화장지 2).
 - **정렬 신호(audit-a, 12:38 KST, 기준 집계 12-01 04:40)**: 상품 505·ES 505·리뷰 활성 612행(505 상품)·신호 504(신호 없음 정상 1). 층 2·3(storefront ↔ ES) 불일치 0. 층 1(원천 ↔ storefront) `ES_DOCUMENT_MISSING:sku_sales_line` 2(주문 내보내기 확정 줄 294 vs storefront 판매 줄 283). ES 출처 시각 칸 없음 504 → 12-02 04:40 집계부터 채워짐(재대조 대상).
+- **정렬 신호 재대조(12-02 05:07 KST, 기준 집계 12-02 04:40)**: 숫자 같음 — 상품 505·ES 505·리뷰 612·신호 504, 층 2·3 불일치 0, 층 1 `ES_DOCUMENT_MISSING:sku_sales_line` 2(294 vs 283) 그대로. **ES 출처 시각 칸 없음 504 그대로** — 위 "04:40 부터 채워짐"은 틀린 예상이었다. 04:40 집계(`RankingSignals`)는 값이 바뀐 상품만 사건을 내는데 storefront 로그가 "바뀐 상품 0" → 사건 0 → ES 칸이 안 채워짐. 채우려면 내부 `POST /internal/storefront/ranking-signal-republications`(전부 버전 올려 다시 냄, 505건) — LAN 운영 작업이라 사용자 승인 뒤.
 
 ## 4. 평가·시험
 
@@ -64,7 +65,7 @@ search-service·claim-service·order-service 의 배포 판은 이미지 digest 
 | 결제·배송 | 별도 색인 없음(사용자 결정) — 환불은 클레임 사본 | 없음 |
 
 ## 6. 남은 일
-1. 12-02 04:40 뒤 `ranking_audit.py` 재대조(출처 시각 칸).
+1. ES 출처 시각 칸 채우기 — 12-02 재대조에서 04:40 집계로는 안 채워짐 확인(§3). 순위 신호 다시 내기(승인 뒤) → `ranking_audit.py` 재대조.
 2. C-4 옵션 조합 계약 — product-content 옵션 모델과 함께(지금 운영 영향 없음).
 3. 검색 색인 소비 지연 경보·Grafana 패널 — 결제 경보 작업(미커밋) 뒤.
 4. 태그↔벡터 정합성 전수 재측정(재임베딩 뒤).
