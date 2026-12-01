@@ -61,6 +61,9 @@ import org.wiremock.spring.InjectWireMock;
         name = "upstream",
         baseUrlProperties = {
           "pmart.gateway.upstream.order-service",
+          // 2026-12-01 지시서 1011 §7: GET /api/v1/orders(목록)는 hybrid-query 로 — 같은 스텁으로 받는다(이 시험은 발급자
+          // 검사)
+          "pmart.gateway.upstream.hybrid-query-service",
           "pmart.gateway.upstream.delivery-execution-service"
         }))
 class IssuerTableGatewayTest {

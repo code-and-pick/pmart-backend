@@ -158,6 +158,12 @@ spring:
               uri: ${pmart.gateway.upstream.pricing-service}
               predicates:
                 - Path=/api/v1/prices/**,/api/v1/price-versions/**,/api/v1/price-version-applications/**,/api/v1/price-import-batches/**
+            - id: hybrid-query-order-list # 2026-12-01 지시서 1011 §7(사용자 "전환해줘") — 고객 주문 목록 조회만 검색 사본으로(정확한 경로 + GET). 주문 생성·상세·취소·숨기기는 아래 order-service 그대로. 되돌리기 = 이 경로를 지운다
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
+              predicates:
+                - Path=/api/v1/orders
+                - Method=GET
+              order: -100
             - id: order-service
               uri: ${pmart.gateway.upstream.order-service}
               predicates:
