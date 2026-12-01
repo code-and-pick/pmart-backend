@@ -1,0 +1,423 @@
+package com.pmart.hybridquery.application;
+
+import com.pmart.hybridquery.domain.OrderAnswer;
+import com.pmart.hybridquery.domain.OrderQuestion;
+import com.pmart.hybridquery.domain.OrderScope;
+import com.pmart.hybridquery.domain.SearchConfidenceEvaluator;
+import com.pmart.hybridquery.domain.SearchConfidenceEvaluator.Decision;
+import com.pmart.hybridquery.domain.SearchHit;
+import com.pmart.hybridquery.infrastructure.EsOrders;
+import com.pmart.hybridquery.infrastructure.EsRag;
+import com.pmart.hybridquery.infrastructure.OllamaAnswer;
+import com.pmart.hybridquery.infrastructure.VectorClient;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * 질문 검색 흐름(ADR-0099, ES-First 계획 §2-1):
+ *
+ * <ol>
+ *   <li>ES BM25(범위 색인) — 운영자면 POLICY 점수 ×policyBoost 로 다시 정렬(정렬에만).
+ *   <li>{@link SearchConfidenceEvaluator} 가 <b>원래 점수</b>로 판정 — 안전하면 <b>ES 에서 끝</b>(상위 cards 카드, 모델
+ *       호출 없음).
+ *   <li>아니면 embedding-service 벡터 검색 → BM25 와 RRF → 벡터 1위 코사인 &lt; noAnswerCosine 이면 <b>답변 불가</b>,
+ *       아니면 상위 cards 근거. ③ 생성이 켜져 있고 직원 범위이면 <b>여기(HYBRID)에서만</b> 근거로 답을 만든다(실패하면 근거만).
+ * </ol>
+ *
+ * 질문 원문은 로그에 남기지 않는다(경로·판정·건수·시간만).
+ */
+@Service
+public class RagSearch {
+
+  private static final Logger log = LoggerFactory.getLogger(RagSearch.class);
+
+  /** 끝난 곳. */
+  public enum Exit {
+    ES,
+    HYBRID,
+    NO_ANSWER,
+    /** 주문 질문을 주문 검색 색인에서 끝냈다(ADR-0103 E-1). */
+    ORDER
+  }
+
+  /** 묻는 사람(토큰 주체에서만 — 요청 본문의 범위는 받지 않는다). */
+  public record Asker(boolean customer, String subject, List<String> roles, List<String> centers) {}
+
+  /** 주문 질문 결과(단계 C 설계 §7 — UNAVAILABLE 은 0건으로 바꾸지 않는다). */
+  public enum OrderStatus {
+    READY,
+    NO_MATCH,
+    UNAVAILABLE
+  }
+
+  /** 화면에 보이는 주문 한 줄(민감정보 없음 — 색인에도 없다). */
+  public record OrderCard(
+      String orderId,
+      @Nullable String orderNumber,
+      String status,
+      String statusLabel,
+      @Nullable String productSummary,
+      @Nullable String arrivalStart,
+      @Nullable String arrivalEnd,
+      @Nullable Long totalAmount,
+      @Nullable String confirmedAt) {}
+
+  /**
+   * @param asOf 색인 반영 시각(찾은 문서 중 가장 늦은 indexedAt)
+   */
+  public record Orders(OrderStatus status, List<OrderCard> items, @Nullable String asOf) {}
+
+  /** 결과. */
+  public record Result(
+      Exit exit,
+      List<SearchHit> evidence,
+      Decision decision,
+      @Nullable Double vectorTop1Cosine,
+      int embeddingCalls,
+      Map<String, Long> millis,
+      @Nullable String answer,
+      @Nullable Orders orders) {
+
+    public Result(
+        Exit exit,
+        List<SearchHit> evidence,
+        Decision decision,
+        @Nullable Double vectorTop1Cosine,
+        int embeddingCalls,
+        Map<String, Long> millis,
+        @Nullable String answer) {
+      this(exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, null);
+    }
+
+    Result withOrders(@Nullable Orders o) {
+      return new Result(
+          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, o);
+    }
+  }
+
+  private final EsRag es;
+  private final VectorClient vectors;
+  private final RagQueryProperties props;
+  private final SearchConfidenceEvaluator evaluator;
+  private final OllamaAnswer generator;
+  private final @Nullable EsOrders orders;
+
+  public RagSearch(
+      EsRag es, VectorClient vectors, RagQueryProperties props, OllamaAnswer generator) {
+    this(es, vectors, props, generator, null);
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired
+  public RagSearch(
+      EsRag es,
+      VectorClient vectors,
+      RagQueryProperties props,
+      OllamaAnswer generator,
+      @Nullable EsOrders orders) {
+    this.orders = orders;
+    this.es = es;
+    this.vectors = vectors;
+    this.props = props;
+    this.generator = generator;
+    this.evaluator = new SearchConfidenceEvaluator(props.minCoverage(), props.minRelGap());
+  }
+
+  /** 돌려주는 카드에 본문을 붙인다(화면이 근거를 읽게). */
+  private List<SearchHit> withContents(String alias, List<SearchHit> cards) {
+    Map<String, String> text = es.contents(alias, cards.stream().map(SearchHit::chunkId).toList());
+    return cards.stream().map(h -> h.withContent(text.get(h.chunkId()))).toList();
+  }
+
+  /** 주문으로 끝낸 응답의 판정 칸(문서 판정이 아님). */
+  static final Decision NO_DECISION =
+      new Decision(false, "ORDER", new SearchConfidenceEvaluator.Features(0, 0, 0, 0, 0, 0, 0));
+
+  /**
+   * 화면용(토큰 주체) — 주문 질문이면 주문 검색 색인 먼저(ADR-0103 E-1), 아니면 문서 검색. 주문 질문 규칙은 {@link OrderQuestion}, 범위는
+   * {@link OrderScope}(토큰만). 번호 없이 물었는데 주문이 없으면 문서 검색으로 넘어간다(주문 결과 NO_MATCH 를 함께).
+   */
+  public Result searchFor(Asker who, String question) {
+    return searchFor(who, question, question);
+  }
+
+  /** 이어 묻기(BR-115 ①, 2026-12-01): 주문 질문 판별·주문 검색은 지금 질문(question)으로, 문서 검색은 앞 질문을 붙인 docQuery 로. */
+  public Result searchFor(Asker who, String question, String docQuery) {
+    String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
+    if (!props.ordersEnabled() || orders == null) {
+      return search(scope, docQuery);
+    }
+    OrderQuestion.Route route = OrderQuestion.route(question, who.customer());
+    if (!route.order()) {
+      return search(scope, docQuery);
+    }
+    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
+    if (filter.isEmpty()) {
+      log.info("RAG 주문 질문 범위 없음 → 문서 scope={}", scope);
+      return search(scope, docQuery);
+    }
+    long t0 = System.nanoTime();
+    Map<String, Long> ms = new LinkedHashMap<>();
+    List<JsonNode> hits;
+    try {
+      hits =
+          orders.search(
+              props.orders().alias(),
+              filter.get(),
+              route.orderNumber(),
+              question,
+              route.orderNumber() == null ? props.orders().size() : 1);
+    } catch (RuntimeException e) {
+      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+      log.warn("RAG 주문 검색 실패 scope={} — {}", scope, e.getClass().getSimpleName());
+      return new Result(
+          Exit.ORDER,
+          List.of(),
+          NO_DECISION,
+          null,
+          0,
+          ms,
+          OrderAnswer.UNAVAILABLE,
+          new Orders(OrderStatus.UNAVAILABLE, List.of(), null));
+    }
+    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
+    String asOf =
+        hits.stream()
+            .map(h -> h.path("indexedAt").asString(null))
+            .filter(java.util.Objects::nonNull)
+            .max(String::compareTo)
+            .orElse(null);
+    log.info(
+        "RAG 검색 끝=ORDER scope={} 번호={} 건수={} ms={}",
+        scope,
+        route.orderNumber() != null,
+        cards.size(),
+        ms);
+    if (cards.isEmpty()) {
+      Orders none = new Orders(OrderStatus.NO_MATCH, List.of(), null);
+      if (route.orderNumber() != null) {
+        return new Result(
+            Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.NO_MATCH, none);
+      }
+      return search(scope, docQuery).withOrders(none);
+    }
+    return orderAnswer(hits, cards, asOf, ms);
+  }
+
+  private static Result orderAnswer(
+      List<JsonNode> hits, List<OrderCard> cards, @Nullable String asOf, Map<String, Long> ms) {
+    List<OrderAnswer.Item> items =
+        hits.stream()
+            .map(
+                h ->
+                    new OrderAnswer.Item(
+                        h.path("orderNumber").asString(null),
+                        h.path("status").asString(""),
+                        h.path("lines").path(0).path("productName").asString(null),
+                        h.path("lines").size(),
+                        instant(h.path("arrivalWindow").path("start").asString(null)),
+                        instant(h.path("arrivalWindow").path("end").asString(null))))
+            .toList();
+    return new Result(
+        Exit.ORDER,
+        List.of(),
+        NO_DECISION,
+        null,
+        0,
+        ms,
+        OrderAnswer.answer(items),
+        new Orders(OrderStatus.READY, cards, asOf));
+  }
+
+  /**
+   * 고른 주문으로 묻기(BR-115 주문 건 문의, 2026-12-01 — 사용자 "주문건 문의도 너가 말한대로 해줘"). 범위는 지금처럼 토큰 주체 본인·숨기지 않은
+   * 주문만(OrderScope) + 그 orderId 하나.
+   *
+   * <ul>
+   *   <li>주문 질문("언제 와요?")이면 그 주문 하나로 주문 답(exit ORDER).
+   *   <li>정책·방법 질문("취소하려면?")이면 문서 답 + 그 주문의 지금 상태(orders READY).
+   *   <li>남의·숨긴·없는 주문은 오류 없이 문서 답 + orders NO_MATCH — 주문이 있는지 드러내지 않는다.
+   *   <li>주문 검색 장애·꺼짐은 orders UNAVAILABLE(주문 질문이면 ORDER, 아니면 문서 답과 함께).
+   * </ul>
+   */
+  public Result searchForOrder(Asker who, String question, String docQuery, String orderId) {
+    String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
+    boolean orderQuestion =
+        OrderQuestion.route(question, who.customer()).order()
+            || OrderQuestion.aboutPickedOrder(question);
+    Orders unavailable = new Orders(OrderStatus.UNAVAILABLE, List.of(), null);
+    if (!props.ordersEnabled() || orders == null) {
+      return search(scope, docQuery).withOrders(unavailable);
+    }
+    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
+    Orders none = new Orders(OrderStatus.NO_MATCH, List.of(), null);
+    if (filter.isEmpty()) {
+      return search(scope, docQuery).withOrders(none);
+    }
+    long t0 = System.nanoTime();
+    Map<String, Long> ms = new LinkedHashMap<>();
+    List<JsonNode> hits;
+    try {
+      List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
+      f.add(Map.of("term", Map.of("orderId", orderId)));
+      hits = orders.recent(props.orders().alias(), f, 1);
+    } catch (RuntimeException e) {
+      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+      log.warn("RAG 고른 주문 검색 실패 scope={} — {}", scope, e.getClass().getSimpleName());
+      if (orderQuestion) {
+        return new Result(
+            Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.UNAVAILABLE, unavailable);
+      }
+      return search(scope, docQuery).withOrders(unavailable);
+    }
+    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+    log.info("RAG 고른 주문 scope={} 주문질문={} 찾음={} ms={}", scope, orderQuestion, !hits.isEmpty(), ms);
+    if (hits.isEmpty()) {
+      return search(scope, docQuery).withOrders(none);
+    }
+    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
+    String asOf = hits.get(0).path("indexedAt").asString(null);
+    if (orderQuestion) {
+      return orderAnswer(hits, cards, asOf, ms);
+    }
+    return search(scope, docQuery).withOrders(new Orders(OrderStatus.READY, cards, asOf));
+  }
+
+  private static OrderCard card(JsonNode h) {
+    JsonNode lines = h.path("lines");
+    String first = lines.path(0).path("productName").asString(null);
+    String summary =
+        first == null ? null : lines.size() > 1 ? first + " 외 " + (lines.size() - 1) + "건" : first;
+    return new OrderCard(
+        h.path("orderId").asString(""),
+        h.path("orderNumber").asString(null),
+        h.path("status").asString(""),
+        OrderAnswer.label(h.path("status").asString("")),
+        summary,
+        h.path("arrivalWindow").path("start").asString(null),
+        h.path("arrivalWindow").path("end").asString(null),
+        h.path("totalAmount").isNumber() ? h.path("totalAmount").asLong() : null,
+        h.path("confirmedAt").asString(null));
+  }
+
+  private static java.time.@Nullable Instant instant(@Nullable String s) {
+    try {
+      return s == null ? null : java.time.Instant.parse(s);
+    } catch (java.time.format.DateTimeParseException e) {
+      return null;
+    }
+  }
+
+  /**
+   * @param scope OPERATOR 또는 CUSTOMER
+   */
+  public Result search(String scope, String question) {
+    String alias = "OPERATOR".equals(scope) ? "rag-operator" : "rag-customer";
+    Map<String, Long> ms = new LinkedHashMap<>();
+    long t0 = System.nanoTime();
+    List<SearchHit> raw = es.bm25(alias, question, props.candidates());
+    List<SearchHit> ranked = boost(raw, scope);
+    Decision d;
+    if (raw.isEmpty()) {
+      d = evaluator.decide(evaluator.features(raw, List.of(), List.of(), List.of(), List.of()));
+    } else {
+      SearchHit top = raw.get(0);
+      d =
+          evaluator.decide(
+              evaluator.features(
+                  raw,
+                  es.analyze(alias, question),
+                  es.analyze(alias, es.chunkText(alias, top.chunkId())),
+                  es.analyze(alias, top.sectionPath()),
+                  es.analyze(alias, top.heading())));
+    }
+    ms.put("es", (System.nanoTime() - t0) / 1_000_000);
+    if (d.acceptAtEs()) {
+      List<SearchHit> cards = top(ranked, props.cards());
+      String esAnswer = null;
+      // 직원만, 설정이 켜져 있으면 ES 에서 끝난 질문도 근거 카드로 답(생각 단계 끔 — 2026-11-30 사용자 "(다)")
+      if ("OPERATOR".equals(scope) && generator != null && generator.atEsExit()) {
+        long t2 = System.nanoTime();
+        List<String> passages = new ArrayList<>();
+        for (SearchHit h : cards) {
+          passages.add(h.sectionPath() + "\n" + es.chunkText(alias, h.chunkId()));
+        }
+        esAnswer = generator.answer(question, passages, false).orElse(null);
+        ms.put("generate", (System.nanoTime() - t2) / 1_000_000);
+      }
+      log.info("RAG 검색 끝=ES scope={} 판정={} 답={} ms={}", scope, d.reason(), esAnswer != null, ms);
+      return new Result(Exit.ES, withContents(alias, cards), d, null, 0, ms, esAnswer);
+    }
+    long t1 = System.nanoTime();
+    VectorClient.Result v = vectors.search(alias, question, 10);
+    ms.put("vector", (System.nanoTime() - t1) / 1_000_000);
+    ms.put("embed", v.embedMillis());
+    Double cos1 = v.hits().isEmpty() ? null : v.hits().get(0).raw();
+    if (cos1 == null || cos1 < props.noAnswerCosine()) {
+      log.info("RAG 검색 끝=답변불가 scope={} 판정={} cos1={} ms={}", scope, d.reason(), cos1, ms);
+      return new Result(Exit.NO_ANSWER, List.of(), d, cos1, 1, ms, null);
+    }
+    List<SearchHit> fused = rrf(top(ranked, 10), v.hits(), props.rrfK());
+    List<SearchHit> evidence = top(fused, props.cards());
+    String answer = null;
+    // 직원만 — 고객은 틀린 안내가 민원이 되므로 근거만(2026-11-29 측정: 고객 18건 중 2건 틀림)
+    if ("OPERATOR".equals(scope) && generator.enabled()) {
+      long t2 = System.nanoTime();
+      List<String> passages = new ArrayList<>();
+      for (SearchHit h : evidence) {
+        passages.add(h.sectionPath() + "\n" + es.chunkText(alias, h.chunkId()));
+      }
+      answer = generator.answer(question, passages).orElse(null);
+      ms.put("generate", (System.nanoTime() - t2) / 1_000_000);
+    }
+    log.info(
+        "RAG 검색 끝=HYBRID scope={} 판정={} cos1={} 답={} ms={}",
+        scope,
+        d.reason(),
+        cos1,
+        answer != null,
+        ms);
+    return new Result(Exit.HYBRID, withContents(alias, evidence), d, cos1, 1, ms, answer);
+  }
+
+  List<SearchHit> boost(List<SearchHit> raw, String scope) {
+    List<SearchHit> out = new ArrayList<>();
+    for (SearchHit h : raw) {
+      double f =
+          "OPERATOR".equals(scope) && "POLICY".equals(h.documentType()) ? props.policyBoost() : 1.0;
+      out.add(h.withScore(h.raw() * f));
+    }
+    out.sort(Comparator.comparingDouble(SearchHit::score).reversed());
+    return out;
+  }
+
+  /** RRF — 같은 chunkId 는 한 줄(먼저 본 목록의 정보). */
+  static List<SearchHit> rrf(List<SearchHit> a, List<SearchHit> b, int k) {
+    Map<String, Double> score = new LinkedHashMap<>();
+    Map<String, SearchHit> info = new LinkedHashMap<>();
+    for (List<SearchHit> list : List.of(a, b)) {
+      for (int i = 0; i < Math.min(10, list.size()); i++) {
+        SearchHit h = list.get(i);
+        score.merge(h.chunkId(), 1.0 / (k + i + 1), Double::sum);
+        info.putIfAbsent(h.chunkId(), h);
+      }
+    }
+    List<SearchHit> out = new ArrayList<>();
+    score.entrySet().stream()
+        .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+        .forEach(e -> out.add(info.get(e.getKey()).withScore(e.getValue())));
+    return out;
+  }
+
+  private static List<SearchHit> top(List<SearchHit> l, int n) {
+    return List.copyOf(l.subList(0, Math.min(n, l.size())));
+  }
+}

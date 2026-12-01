@@ -1,0 +1,57 @@
+# hybrid-query-service(2026-12-01 이름 바꿈, 전: rag-query-service) 고유 설정(모든 프로필). 새 RAG 질문 검색 — ES 먼저(SearchConfidenceEvaluator) → 벡터(embedding-service)(ADR-0099). Kafka 없음. ADR-0029
+# 2026-12-01 BR-115: 자기 DB hybrid_query_service(FAQ 의견 — 뒤에 채팅 이력·답변 다시 보기, ADR-0105). 접속은 프로필 설정(-lan·-local)
+# 기준값은 ES-First 2차 검증에서 dev+회귀로 고정한 값(docs/rag/verification/2026-11-28/es-first-v2/config.json) — 바꾸면 새 dev·final 질문군으로 다시 잰다
+server:
+  port: 8517
+pmart:
+  rag-query:
+    consult-guide: # 2026-12-01 BR-115 ⑤ 상담 도우미(ADR-0093) — 옛 ai-assistant pmart.assistant.consult-guide 값을 그대로 옮김(문서 구성이 바뀌면 여기만)
+      roles: [CS_AGENT, OPERATOR_ADMIN]
+      identity-query: 상담 본인 확인과 주문 확인 문의 종류별 본인 확인 질문
+      per-query: 2
+      max-policies: 6
+      categories:
+        ORDER: [고객센터 주문 취소 가능 시점과 대리 취소, 예약 시간 변경, 결제 후 주소와 연락처 변경]
+        DELIVERY: [배송 지연 신고 처리, 배송 완료인데 받지 못함 미수령 처리, 오배송 확인과 귀책별 처리]
+        PAYMENT: [결제 확인 중 상태 안내, 결제 금액 배달팁 봉투값 기준]
+        REFUND: [환불 금액 기준과 진행 단계, 결품 부분 취소 환불, 환불 완료 안내 기준]
+        PRODUCT: [받은 상품 누락 다른 상품 처리, 파손 품질 문제 처리, 반품 접수 기한과 회수비]
+        ACCOUNT: [회원 계정 문의 본인 확인, 탈퇴 중 주문 처리]
+        OTHER: [상담 접수 기록과 고객 동의 기록, 접수와 실행 완료 안내 기준]
+      order-statuses:
+        PAYMENT_PENDING: [결제 확인 중 상태 안내]
+        PAYMENT_UNKNOWN: [결제 확인 중 상태 안내]
+        CONFIRMED: [상품준비 전 고객센터 주문 취소]
+        PREPARING: [상품준비 뒤 취소 불가와 인계 뒤 반품]
+        PARTIALLY_HANDED_OVER: [인계 뒤 반품과 회수]
+        IN_DELIVERY: [배송 중 지연 신고와 취소 불가]
+        PARTIALLY_DELIVERED: [부분 배송 누락 처리]
+        COMPLETED: [반품 접수 기한과 회수비, 배송 완료인데 받지 못함 미수령 처리]
+        CANCELLED: [취소 완료 기준과 전액 환불]
+    history: # 2026-12-01 BR-115 ①② 채팅 이력·답변 다시 보기 — 사용자 결정("응 그렇게해줘"): 마지막 질문에서 14일, 질문 원문 저장 안 함
+      retention: P14D
+    elasticsearch-url: http://localhost:9200
+    embedding-url: http://localhost:8516
+    policy-boost: 1.5 # 운영자 검색 POLICY 문서 점수 곱(정렬에만)
+    candidates: 20
+    min-coverage: 0.7 # ES 종료: 핵심어 비율
+    min-rel-gap: 0.1 # ES 종료: 1·2위 상대 점수 차(원래 BM25 점수)
+    cards: 3 # ES 에서 끝낼 때 상위 3 카드
+    no-answer-cosine: 0.58 # 넘긴 질문: 벡터 1위 코사인이 이보다 낮으면 답변 불가
+    rrf-k: 60
+    timeout: 30s
+    orders: # 주문 질문(2026-11-30 ADR-0103 E-1) — 켜면 화면용 질문이 주문 질문이면 주문 검색 색인(order-search)에서 정해진 문장으로 답한다. 범위는 토큰으로만
+      enabled: false
+      alias: order-search
+      size: 3 # 고객이 번호 없이 물을 때 보여 줄 최근 주문 수
+    generation: # ③ 답 생성(2026-11-29) — 벡터까지 간 질문만. 옛 RAG 생성 설정과 같은 값
+      enabled: false
+      ollama-base-url: http://localhost:11434
+      model: qwen3:4b
+      max-concurrent: 4 # 2026-12-01 사용자 "올라마 추천대로 해줘" — 답 생성 동시 4개까지, 넘으면 기다리지 않고 근거만(자동완성·상품 검색이 같은 스레드를 기다리지 않게, ADR-0106)
+      temperature: 0.2
+      num-ctx: 8192
+      keep-alive: 24h
+      timeout: 25s
+      think: false # Qwen3 생각 단계(2026-11-30 스위치 — 켜면 느려짐, 측정 뒤 결정)
+      at-es-exit: false # ES 에서 끝난 직원 질문에도 답(생각 단계 끔) — 2026-11-30 스위치, LAN 은 -lan.yml

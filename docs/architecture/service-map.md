@@ -442,7 +442,7 @@
 - ES 청크(chunking-service 색인 rag-operator·rag-customer — 읽기만) → Ollama `qwen3-embedding:0.6b`(Spring AI, CPU) → 1024차원 벡터 → 자기 pgvector. ES-First 하이브리드 RAG 의 "ES → 임베딩 → pgvector".
 - **소유**: `chunk_vector`(범위·chunkId — ES 와 같은 ID, is_active)·`embedding_cache`(DB `embedding_service`, rag-pgvector PC 2). Kafka 없음.
 - **소유하지 않음**: ES 색인(chunking-service), 문서 원본(pmart-all-docs), 질문·답(다음 단계 새 서비스), 기존 RAG 두 서비스의 pgvector(ADR-0097).
-- **API**(계약 0.2.0): `POST /internal/embedding-jobs`(chunking-service → 이 서비스, 202 — 일 줄; 놓친 알림은 10분마다 ES 와 맞춰 보기), `POST /internal/vector-searches`(rag-query-service → 질문 임베딩·pgvector 검색, ADR-0099).
+- **API**(계약 0.2.0): `POST /internal/embedding-jobs`(chunking-service → 이 서비스, 202 — 일 줄; 놓친 알림은 10분마다 ES 와 맞춰 보기), `POST /internal/vector-searches`(hybrid-query-service(2026-12-01 이름 바꿈, 전 rag-query-service — ADR-0106) → 질문 임베딩·pgvector 검색, ADR-0099).
 - **의존(동기)**: es-search(읽기), Ollama(인프라).
 
 ### rag-query-service `[ADR-0099 — 2026-11-28 추가·1차 구현]`

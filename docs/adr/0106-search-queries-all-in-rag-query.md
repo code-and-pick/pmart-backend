@@ -24,7 +24,7 @@
 5. 옮기는 기능은 **LLM·임베딩·충분성 판정기를 쓰지 않는다** — 전용 컨트롤러가 ES 를 바로 읽는다.
 6. **자동완성은 무거운 경로와 떼어 놓는다**: 글자마다 불려 호출이 많으므로 Ollama(임베딩·답 생성)를 부르는 경로와 타임아웃·동시 처리 한도·캐시를 따로 둔다 — Ollama 가 느려져도 자동완성이 같이 느려지지 않게.
 7. rag-query 상품 검색 ES 계정에 필요한 권한을 더한다(`search-recent` 삭제, 필터·카테고리 이미지가 읽는 색인 읽기 — es-security).
-8. 서비스 이름(`query-service` 등)은 지금 바꾸지 않는다 — 계약·배포·게이트웨이를 모두 고쳐야 한다.
+8. ~~서비스 이름은 지금 바꾸지 않는다~~ → **2026-12-01 이름을 `hybrid-query-service` 로 바꿈**(사용자 "hybrid-query-service 이걸로 해줘"·"지금 바로") — 모듈·패키지 `com.pmart.hybridquery`·계약 파일·설정 파일·게이트웨이 업스트림·배치·Vault 경로 `config/hybrid-query-service,lan`·DB `hybrid_query_service`. 설정 키 `pmart.rag-query.*`·지표 `pmart.rag.*`·ES 계정 `pmart-rag-query`·`pmart-rag-product` 는 그대로(바꾸면 설정·권한·대시보드를 또 고쳐야 해서).
 
 ## 진행 방식
 - ADR-0104 와 같다: 코드 사본(패키지만 바꿈)·계약 경로 같게 → 시험 → LAN 배포(게이트웨이는 아직 search-service) → rag-query 직접 호출로 그림자 비교(같은 질의 → 같은 응답) → 게이트웨이 전환(되돌리기 = 라우트 지우기) → 폰·백오피스 확인.

@@ -72,8 +72,8 @@ spring:
               order: -100
               metadata:
                 pmart-keep-cookie-prefixes: __Secure-pmart_ea_
-            - id: rag-query-me # 2026-12-01 ADR-0106 전환(사용자 "전환해줘") — 최근 검색어 조회·삭제를 기록하는 rag-query 로. 되돌리기 = uri 를 search-service 로(id search-service-me)
-              uri: ${pmart.gateway.upstream.rag-query-service}
+            - id: hybrid-query-me # 2026-12-01 ADR-0106 전환(사용자 "전환해줘") — 최근 검색어 조회·삭제를 기록하는 rag-query 로. 되돌리기 = uri 를 search-service 로(id search-service-me)
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
               predicates:
                 - Path=/api/v1/me/recent-searches/**
               order: -100
@@ -142,8 +142,8 @@ spring:
             # 앞이어야 한다(첫 일치). 자동완성·필터·카테고리 이미지·최근 검색어는 search-service 그대로. 되돌리기 = 이 라우트를 지운다
             # 2026-12-01 ADR-0106 전환(사용자 "전환해줘", 그림자 비교 21/21 같음): 검색 조회 전부 — 자동완성·필터·카테고리 이미지·0건 검색어도.
             # 되돌리기 = 아래 Path 에서 그 경로를 지운다(search-service 라우트가 /search/** 로 받는다). 동의어 관리(/search/synonym-rules…)는 search-service 그대로
-            - id: rag-query-product-search
-              uri: ${pmart.gateway.upstream.rag-query-service}
+            - id: hybrid-query-product-search
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
               predicates:
                 - Path=/api/v1/search/products,/api/v1/search/suggestions,/api/v1/search/filters,/api/v1/search/category-images,/api/v1/search/zero-result-keywords
             - id: search-service
@@ -287,22 +287,22 @@ spring:
               uri: ${pmart.gateway.upstream.center-master-service}
               predicates:
                 - Path=/api/v1/centers/**,/api/v1/mfc-pickup-points
-            - id: rag-query-service # 새 RAG 질문 검색(ADR-0099). 토큰 필수 — 범위는 서비스가 토큰 주체로(직원·회원 고객)
-              uri: ${pmart.gateway.upstream.rag-query-service}
+            - id: hybrid-query-service # 새 RAG 질문 검색(ADR-0099). 토큰 필수 — 범위는 서비스가 토큰 주체로(직원·회원 고객)
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
               predicates:
                 - Path=/api/v1/rag-searches
               metadata:
                 response-timeout: 85000 # 2026-11-30 답 생성 생각 단계 켬 — 생성 제한 75s + 검색보다 길게(사용자 "가"). 전: 35000. ms
-            - id: rag-query-customer # 2026-12-01 BR-115 ③④⑦: 고객 FAQ·FAQ 의견·최근 주문(옛 customer-assistant 의 것). 토큰 필수 — 고객·운영 구분은 서비스가
-              uri: ${pmart.gateway.upstream.rag-query-service}
+            - id: hybrid-query-customer # 2026-12-01 BR-115 ③④⑦: 고객 FAQ·FAQ 의견·최근 주문(옛 customer-assistant 의 것). 토큰 필수 — 고객·운영 구분은 서비스가
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
               predicates:
                 - Path=/api/v1/rag-faqs,/api/v1/rag-faqs/**,/api/v1/rag-faq-feedback,/api/v1/rag-recent-orders
-            - id: rag-query-history # 2026-12-01 BR-115 ①②: 채팅 이력·질문 기록·답변 다시 보기(직원·회원 고객, 본인 것만 — 서비스가 토큰 주체로)
-              uri: ${pmart.gateway.upstream.rag-query-service}
+            - id: hybrid-query-history # 2026-12-01 BR-115 ①②: 채팅 이력·질문 기록·답변 다시 보기(직원·회원 고객, 본인 것만 — 서비스가 토큰 주체로)
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
               predicates:
                 - Path=/api/v1/rag-chat-sessions,/api/v1/rag-chat-sessions/**,/api/v1/rag-question-history,/api/v1/rag-answers/**
-            - id: rag-query-consult # 2026-12-01 BR-115 ⑤ 상담 도우미(ADR-0093 — 옛 /assistant/consult-guides). 상담원만 — 서비스가 역할로
-              uri: ${pmart.gateway.upstream.rag-query-service}
+            - id: hybrid-query-consult # 2026-12-01 BR-115 ⑤ 상담 도우미(ADR-0093 — 옛 /assistant/consult-guides). 상담원만 — 서비스가 역할로
+              uri: ${pmart.gateway.upstream.hybrid-query-service}
               predicates:
                 - Path=/api/v1/rag-consult-guides
             - id: ai-assistant-service # 1차 RAG 앞당김(ADR-0036). 운영자만 — 서비스가 typ=OPERATOR 검사
@@ -375,7 +375,7 @@ pmart:
       center-master-service: http://center-master-service:8507
       ai-assistant-service: http://ai-assistant-service:8508
       customer-assistant-service: http://customer-assistant-service:8509
-      rag-query-service: http://rag-query-service:8517
+      hybrid-query-service: http://hybrid-query-service:8517
     cors:
       # 자격 증명(쿠키) CORS 를 거는 경로(ADR-0059 — 웹 백오피스 refresh 쿠키가 심기고·실리고·지워지는 곳만). 출처는 프로필 파일 credentialed-origins
       credentialed-paths:
@@ -425,13 +425,13 @@ pmart:
       - method: GET
         path: /api/v1/serviceability-checks/* # delivery-serviceability-service
       - method: GET
-        path: /api/v1/search/products # rag-query-service(2026-11-30 ADR-0104 — 전: search-service)
+        path: /api/v1/search/products # hybrid-query-service(2026-11-30 ADR-0104 — 전: search-service)
       - method: GET
-        path: /api/v1/search/suggestions # rag-query-service(2026-12-01 ADR-0106 — 전: search-service)
+        path: /api/v1/search/suggestions # hybrid-query-service(2026-12-01 ADR-0106 — 전: search-service)
       - method: GET
-        path: /api/v1/search/filters # rag-query-service(2026-12-01 ADR-0106)
+        path: /api/v1/search/filters # hybrid-query-service(2026-12-01 ADR-0106)
       - method: GET
-        path: /api/v1/search/category-images # rag-query-service(2026-12-01 ADR-0106, 0.13.0 BR-89)
+        path: /api/v1/search/category-images # hybrid-query-service(2026-12-01 ADR-0106, 0.13.0 BR-89)
       - method: GET
         path: /api/v1/storefront/home # storefront-service
       - method: GET
