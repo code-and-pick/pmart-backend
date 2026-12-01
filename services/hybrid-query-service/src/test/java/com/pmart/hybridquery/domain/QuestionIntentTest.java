@@ -88,7 +88,12 @@ class QuestionIntentTest {
     assertThat(c("반품은 어떻게 하나요?").intent()).isEqualTo(Intent.POLICY_SEARCH); // 방법
     assertThat(c("주문한 거 취소됐어?").intent()).isEqualTo(Intent.ORDER_STATUS); // 취소는 주문 상태 그대로
     assertThat(QuestionIntent.classify("반품 어떻게 됐어?", false, false, TODAY).intent())
-        .as("직원은 클레임 진행 의도를 쓰지 않는다")
+        .as("직원은 주문번호 없이 클레임 진행 의도를 쓰지 않는다")
         .isNotEqualTo(Intent.CLAIM_STATUS);
+    var staff = QuestionIntent.classify("22222222 환불 진행 상황 알려줘", false, false, TODAY);
+    assertThat(staff.intent()).isEqualTo(Intent.CLAIM_STATUS);
+    assertThat(staff.orderNumber()).isEqualTo("22222222");
+    assertThat(QuestionIntent.classify("22222222 배송 어디쯤이야?", false, false, TODAY).intent())
+        .isEqualTo(Intent.ORDER_STATUS);
   }
 }

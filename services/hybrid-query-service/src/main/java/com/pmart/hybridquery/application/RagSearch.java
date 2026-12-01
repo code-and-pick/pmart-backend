@@ -279,7 +279,7 @@ public class RagSearch {
       return orderList(who, scope, intent.listQuery());
     }
     if (intent.intent() == QuestionIntent.Intent.CLAIM_STATUS) {
-      Result r = claimStatus(who, scope);
+      Result r = claimStatus(who, scope, intent.orderNumber());
       if (r != null) {
         return r;
       }
@@ -419,17 +419,22 @@ public class RagSearch {
    * com.pmart.hybridquery.domain.ClaimAnswer#scope} — 클레임을 보지 않는 주체면 null(문서 검색으로). 0건은 정상 빈 목록,
    * 장애는 UNAVAILABLE.
    */
-  private @Nullable Result claimStatus(Asker who, String scope) {
+  private @Nullable Result claimStatus(Asker who, String scope, @Nullable String orderNumber) {
     var filter =
         com.pmart.hybridquery.domain.ClaimAnswer.scope(who.customer(), who.subject(), who.roles());
-    if (filter.isEmpty() || orders == null) {
+    // 직원은 주문번호가 있을 때만(어느 고객 것인지 모른 채 섞인 최근 목록을 주지 않는다, 2026-12-01)
+    if (filter.isEmpty() || orders == null || (!who.customer() && orderNumber == null)) {
       return null;
+    }
+    List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
+    if (orderNumber != null) {
+      f.add(Map.of("term", Map.of("orderNumber", orderNumber)));
     }
     Map<String, Long> ms = new LinkedHashMap<>();
     long t0 = System.nanoTime();
     List<JsonNode> hits;
     try {
-      hits = orders.claims(filter.get(), 5);
+      hits = orders.claims(f, 5);
     } catch (RuntimeException e) {
       ms.put("claims", (System.nanoTime() - t0) / 1_000_000);
       log.warn("RAG 클레임 조회 실패 scope={} — {}", scope, e.getClass().getSimpleName());

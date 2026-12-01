@@ -1013,5 +1013,17 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     assertThat(picked.path("orderPolicy").path("claims"))
         .extracting(n -> n.path("claimId").asString())
         .containsExactly("CLM-A2");
+
+    // 상담원: 주문번호가 있으면 그 주문의 클레임(남의 고객 것도), 없으면 클레임 목록 없이 문서로
+    String cs = TestJwt.operator("cs-claim", List.of("CS_AGENT"), List.of());
+    JsonNode byNumber = ask(cs, "22222222 환불 진행 상황 알려줘");
+    assertThat(byNumber.path("claims").path("items"))
+        .extracting(n -> n.path("claimId").asString())
+        .containsExactly("CLM-B");
+    JsonNode noNumber = ask(cs, "환불 진행 상황 알려줘");
+    assertThat(noNumber.path("claims").isNull() || noNumber.path("claims").isMissingNode())
+        .isTrue();
+    // 고객이 남의 주문번호로 물어도 자기 것만(0건)
+    assertThat(ask(a, "22222222 환불 언제 돼요?").path("claims").path("items").size()).isZero();
   }
 }

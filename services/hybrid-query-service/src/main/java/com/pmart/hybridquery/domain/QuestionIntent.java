@@ -83,22 +83,24 @@ public final class QuestionIntent {
           OrderListQuery.ALL);
     }
     OrderQuestion.Route route = OrderQuestion.route(q, customer);
+    // 반품·교환·환불 진행 질문(방법·정책 낱말 없이 상태·때 낱말) — 클레임 사본으로. "주문 취소됐어?"는 주문 상태 그대로.
+    // "어떻게 됐어"는 방법이 아니라 진행을 묻는 말 — 그 구를 빼고 방법 낱말을 본다.
+    // 고객은 주문번호 없이도(자기 것), 직원(상담원)은 주문번호가 있을 때만 — 그 주문의 클레임(2026-12-01 사용자 "추천대로")
+    String withoutProgress = q.replace("어떻게 됐", "").replace("어떻게 되고", "");
+    boolean howForClaim = OrderQuestion.HOW_WORDS.stream().anyMatch(withoutProgress::contains);
+    boolean claimProgress =
+        !howForClaim
+            && CLAIM_WORDS.stream().anyMatch(q::contains)
+            && (OrderQuestion.STATE_WORDS.stream().anyMatch(q::contains)
+                || CLAIM_PROGRESS_WORDS.stream().anyMatch(q::contains));
+    if (claimProgress && (customer || route.orderNumber() != null)) {
+      return new Classified(Intent.CLAIM_STATUS, route.orderNumber(), OrderListQuery.ALL);
+    }
     if (route.orderNumber() != null) {
       return new Classified(
           how ? Intent.ORDER_WITH_POLICY : Intent.ORDER_STATUS,
           route.orderNumber(),
           OrderListQuery.ALL);
-    }
-    // 반품·교환·환불 진행 질문(방법·정책 낱말 없이 상태·때 낱말) — 클레임 사본으로. "주문 취소됐어?"는 주문 상태 그대로
-    // "어떻게 됐어"는 방법이 아니라 진행을 묻는 말 — 그 구를 빼고 방법 낱말을 본다
-    String withoutProgress = q.replace("어떻게 됐", "").replace("어떻게 되고", "");
-    boolean howForClaim = OrderQuestion.HOW_WORDS.stream().anyMatch(withoutProgress::contains);
-    if (customer
-        && !howForClaim
-        && CLAIM_WORDS.stream().anyMatch(q::contains)
-        && (OrderQuestion.STATE_WORDS.stream().anyMatch(q::contains)
-            || CLAIM_PROGRESS_WORDS.stream().anyMatch(q::contains))) {
-      return new Classified(Intent.CLAIM_STATUS, null, OrderListQuery.ALL);
     }
     if (COMPARE_WORDS.stream().anyMatch(q::contains)) {
       return new Classified(Intent.PRODUCT_COMPARE, null, OrderListQuery.ALL);

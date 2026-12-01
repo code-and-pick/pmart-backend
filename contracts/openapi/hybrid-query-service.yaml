@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.17.0
+  version: 0.17.1
   description: |
     0.12.0(2026-12-01, ADR-0106 — 사용자 "진행해줘"): 검색 조회 전부를 rag-query 로 — `GET /search/suggestions`(인기 검색어 popular 포함)·`/search/filters`·`/search/category-images`·`/search/zero-result-keywords`(MD·OPERATOR_ADMIN)·`/me/recent-searches`(조회·전체 삭제)·`/me/recent-searches/{keyword}`(삭제). search-service 와 같은 경로·요청·응답(스키마는 search-service 계약을 가리킨다). LLM·임베딩·판정기 없음 — ES 를 바로 읽는다.
     0.11.0(2026-12-01, BR-115 ⑤ 상담 도우미 — 사용자 "응 옮겨"): `GET /rag-consult-guides` — 옛 ai-assistant `/assistant/consult-guides`(ADR-0093)를 새 RAG 로. 상담 접수 화면 옆 칸: 문의 종류·회원 조회 여부·주문 상태로 본인 확인 절과 정책 근거(운영자 문서 rag-operator 키워드 검색만 — LLM·벡터 없음, 저장 안 함). 응답 모양이 옛것과 다르다: 근거는 `ConsultEvidence`(옛 Citation 의 스냅숏·권위 칸 없음), `indexSnapshotId` 없음.
@@ -786,7 +786,8 @@ components:
         claims:
           description: |
             (0.17.0, 2026-12-01 지시서 1011 클레임 연결) "반품 어떻게 됐어?" 같은 취소·반품·교환·환불 진행 질문일 때만(그 밖 null). 클레임 사본(claim-search)에서
-            회원 고객 본인·VISIBLE 만(주문과 아직 이어지지 않은 것·숨긴 주문의 것은 안 보임), 접수 최근 순 5건. 가능 여부는 단정하지 않는다. 0건은 READY·빈 목록.
+            회원 고객 본인·VISIBLE 만(주문과 아직 이어지지 않은 것·숨긴 주문의 것은 안 보임), 접수 최근 순 5건.
+            상담원(CS_AGENT·OPERATOR_ADMIN)은 질문에 주문번호(8자리)가 있을 때만 그 주문의 클레임(0.17.1 — 없으면 null, 문서 답). 고객이 주문번호를 붙이면 그 주문 중 자기 것만. 가능 여부는 단정하지 않는다. 0건은 READY·빈 목록.
           oneOf:
             - type: 'null'
             - type: object
