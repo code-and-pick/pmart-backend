@@ -60,7 +60,8 @@ def es_products():
     h = {"Authorization": "Basic " + base64.b64encode(f"pmart-ops-read:{pw}".encode()).decode(), "Content-Type": "application/json"}
     ctx = ssl.create_default_context(cafile=os.path.join(LAN, "tls", "pmart-lan-root-ca.crt"))
     out, after = {}, None
-    fields = ["productId", "ratingCount", "ratingAverage", "ratingScore", "salesWindow", "signalsVersion", "representativeSku", "saleState"]
+    fields = ["productId", "ratingCount", "ratingAverage", "ratingScore", "salesWindow", "signalsVersion", "representativeSku", "saleState",
+              "salesWindowDays", "signalsComputedAtMs"]
     while True:
         body = {"size": 500, "sort": [{"productId": "asc"}], "_source": fields, "query": {"match_all": {}}}
         if after:
@@ -179,13 +180,19 @@ def main():
         cut = t - timedelta(days=WINDOW_DAYS)
         return sum(v["qty"] for v in sales_by_line.values() if v["sku"] == sku and v["confirmedAt"] and v["confirmedAt"] >= cut)
 
-    status = {"withSignal": 0, "noSignalNormal": 0, "noSignalButInputs": 0}
+    status = {"withSignal": 0, "noSignalNormal": 0, "noSignalButInputs": 0, "signalOlderThanNow": 0,
+              "esProvenanceMissing": 0}
     for pid in products:
         c, s_ = rv.get(pid, (0, 0))
         sku = display.get(pid)
         want_now = (c, average(c, s_), score(c, s_), sales_at(sku, now) if sku else 0)
         want_run = (c, average(c, s_), score(c, s_), sales_at(sku, last_run) if sku else 0)
         sig = signals.get(pid)
+        # 신호 자신의 계산 시각(published_at = 사건 computedAt, 지시서 1011 §4.3-6) 기준 기대값 — 04:40 추정보다 정확
+        sig_at = ts(str(sig[7]).replace(" ", "T")) if sig is not None and sig[7] else None
+        if sig_at is not None and sig_at.tzinfo is None:
+            sig_at = sig_at.replace(tzinfo=timezone.utc)
+        want_sig = (c, average(c, s_), score(c, s_), sales_at(sku, sig_at) if sku else 0) if sig_at else None
         if sig is None:
             if c == 0 and want_now[3] == 0 and want_run[3] == 0:
                 status["noSignalNormal"] += 1  # 리뷰·판매 없음 — 신호를 내지 않는 게 정상(색인 기본값 = 없음)
@@ -195,8 +202,11 @@ def main():
             continue
         status["withSignal"] += 1
         got = (int(sig[1]), float(sig[2]) if sig[2] else None, float(sig[3]) if sig[3] else None, int(sig[4]))
-        if got != want_now and got != want_run:
-            f(2, "ES_VALUE_OR_VERSION_MISMATCH", pid, "signal", {"now": list(want_now), "lastRun": list(want_run)}, list(got))
+        if got != want_now and got != want_run and got != want_sig:
+            f(2, "ES_VALUE_OR_VERSION_MISMATCH", pid, "signal",
+              {"now": list(want_now), "lastRun": list(want_run), "atSignal": list(want_sig) if want_sig else None}, list(got))
+        elif got != want_now:
+            status["signalOlderThanNow"] += 1  # 계산 시점 기준으로는 맞음 — 다음 집계에서 바뀔 값(불일치 아님)
         if int(sig[5]) != WINDOW_DAYS:
             f(2, "ES_VALUE_OR_VERSION_MISMATCH", pid, "window_days", WINDOW_DAYS, int(sig[5]))
 
@@ -209,6 +219,14 @@ def main():
             dv = d.get(k)
             if (dv is None and v is not None) or (dv is not None and v is None) or (dv is not None and v is not None and abs(float(dv) - float(v)) > 1e-9):
                 f(3, "ES_FIELD_MISSING" if dv is None else "ES_VALUE_OR_VERSION_MISMATCH", pid, k, v, dv)
+        # 출처 시각·집계 기간(2026-12-01 Logstash 부터). 그 전 사건으로 쓴 문서엔 없다 — 불일치가 아니라 "판정 근거 없음"으로 센다
+        if d.get("signalsComputedAtMs") is None or d.get("salesWindowDays") is None:
+            status["esProvenanceMissing"] += 1
+        else:
+            if int(d["salesWindowDays"]) != int(sig[5]):
+                f(3, "ES_VALUE_OR_VERSION_MISMATCH", pid, "salesWindowDays", int(sig[5]), d["salesWindowDays"])
+            if sig_at is not None and abs(int(d["signalsComputedAtMs"]) - int(sig_at.timestamp() * 1000)) > 1000:
+                f(3, "ES_VALUE_OR_VERSION_MISMATCH", pid, "signalsComputedAtMs", sig_at.isoformat(), d["signalsComputedAtMs"])
     for pid, d in es.items():
         if pid not in signals and any(d.get(k) is not None for k in ("ratingCount", "ratingAverage", "ratingScore", "salesWindow")):
             f(3, "ES_UNEXPECTED_OR_STALE", pid, "signals", None, {k: d.get(k) for k in ("ratingCount", "salesWindow", "signalsVersion")})

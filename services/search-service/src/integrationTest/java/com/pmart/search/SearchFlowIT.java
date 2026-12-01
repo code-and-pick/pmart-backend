@@ -932,6 +932,17 @@ class SearchFlowIT extends com.pmart.common.test.PostgresContainerSupport {
     // 판매가 바뀌면(새 버전) 인기순이 바뀐다
     signals("PRD-R1", 2, 3, 5.0, 4.375, 50);
     await("?q=순위감자&sort=POPULAR", r -> ids(r).equals(List.of("PRD-R1", "PRD-R2", "PRD-R3")));
+    // 출처 시각·집계 기간(지시서 1011 §4.3-6) — 대조 도구가 다른 시점의 값을 불일치로 오판하지 않게 ES 에 남긴다
+    JsonNode raw =
+        mapper.readTree(
+            RestClient.create("http://" + ES.getHost() + ":" + ES.getMappedPort(9200))
+                .get()
+                .uri("/products/_doc/PRD-R1")
+                .retrieve()
+                .body(String.class));
+    assertThat(raw.path("_source").path("salesWindowDays").asInt()).isEqualTo(30);
+    assertThat(raw.path("_source").path("signalsComputedAtMs").asLong())
+        .isEqualTo(java.time.Instant.parse("2026-11-19T12:00:00Z").toEpochMilli());
   }
 
   @Autowired com.pmart.search.application.TermDictionary dictionary;

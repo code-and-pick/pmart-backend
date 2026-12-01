@@ -1,0 +1,18 @@
+[
+ {
+  "layer": 1,
+  "class": "ES_DOCUMENT_MISSING",
+  "key": "ORD-0e67de38-7acf-3e71-8a28-7aeadd986bb0-L1",
+  "field": "sku_sales_line",
+  "source": 2,
+  "target": null
+ },
+ {
+  "layer": 1,
+  "class": "ES_DOCUMENT_MISSING",
+  "key": "ORD-0e67de38-7acf-3e71-8a28-7aeadd986bb0-L2",
+  "field": "sku_sales_line",
+  "source": 5,
+  "target": null
+ }
+]

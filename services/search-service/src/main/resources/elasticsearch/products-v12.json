@@ -324,6 +324,13 @@
       },
       "skuIds": {
         "type": "keyword"
+      },
+      "salesWindowDays": {
+        "type": "integer"
+      },
+      "signalsComputedAtMs": {
+        "type": "date",
+        "format": "epoch_millis"
       }
     }
   }
