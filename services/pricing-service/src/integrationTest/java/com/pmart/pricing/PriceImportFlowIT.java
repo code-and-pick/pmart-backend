@@ -254,6 +254,13 @@ class PriceImportFlowIT extends PostgresKafkaContainerSupport {
   // ---------- 도우미 ----------
 
   static byte[] bundle() throws Exception {
+    return bundle(false);
+  }
+
+  /**
+   * @param mixed 다른 출처(pmart-reference) 행 pr-e 를 하나 더(seed-v2 처럼 출처가 섞인 묶음 — 2026-12-01)
+   */
+  static byte[] bundle(boolean mixed) throws Exception {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     try (ZipOutputStream zip = new ZipOutputStream(out)) {
       Map<String, Integer> prices = new LinkedHashMap<>();
@@ -261,14 +268,18 @@ class PriceImportFlowIT extends PostgresKafkaContainerSupport {
       prices.put("bm-b", 2500);
       prices.put("bm-c", 3000);
       prices.put("bm-d", 500);
+      if (mixed) {
+        prices.put("pr-e", 1200);
+      }
       for (var e : prices.entrySet()) {
+        String system = e.getKey().startsWith("pr-") ? "pmart-reference" : "bmart-capture";
         zip.putNextEntry(new ZipEntry("seed-v1/products/" + e.getKey() + "/product.json"));
         zip.write(
             """
             {"format":"seed-v1","product":{"seedProductId":"%s","internalName":"상품 %s"},
-             "price":{"basePrice":%d},"source":{"system":"bmart-capture"}}
+             "price":{"basePrice":%d},"source":{"system":"%s"}}
             """
-                .formatted(e.getKey(), e.getKey(), e.getValue())
+                .formatted(e.getKey(), e.getKey(), e.getValue(), system)
                 .getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
         zip.putNextEntry(new ZipEntry("seed-v1/products/" + e.getKey() + "/images/main.jpg"));
@@ -280,10 +291,14 @@ class PriceImportFlowIT extends PostgresKafkaContainerSupport {
   }
 
   Res upload(String token, String key) throws Exception {
+    return upload(token, key, bundle());
+  }
+
+  Res upload(String token, String key, byte[] zipBytes) throws Exception {
     LinkedMultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
     parts.add(
         "file",
-        new ByteArrayResource(bundle()) {
+        new ByteArrayResource(zipBytes) {
           @Override
           public String getFilename() {
             return "seed-v1.zip";
@@ -437,5 +452,38 @@ class PriceImportFlowIT extends PostgresKafkaContainerSupport {
             .buildJson();
     kafka.send("platform.approval.v1", approvalId, json).join();
     return approvalId;
+  }
+
+  /**
+   * 출처가 섞인 묶음(2026-12-01 — PC 6 seed-v2 504 중 18행 SKU_NOT_FOUND): 행마다 자기 출처로 SKU 를 찾는다. 다시
+   * 맞추기(refresh)도 행 출처 그대로. 예전에는 첫 행 출처(bmart-capture) 하나로 찾아 pr-e 가 SKU_NOT_FOUND 였다.
+   */
+  @Test
+  void mixedSourceBundleResolvesEachLineWithItsOwnSource() throws Exception {
+    product.stubFor(
+        WireMock.post(urlPathEqualTo("/api/v1/internal/source-link-lookups"))
+            .withRequestBody(WireMock.containing("pmart-reference"))
+            .atPriority(1)
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        """
+                        {"items":[{"sourceKey":"pr-e","productId":"P-E","skus":["%s"]}],"missing":[]}
+                        """
+                            .formatted(SKU_A))));
+    Res up = upload(MD, "k-mixed-" + UUID.randomUUID(), bundle(true));
+    assertThat(up.status()).isEqualTo(201);
+    JsonNode b = up.body();
+    assertThat(b.get("lineCount").asInt()).isEqualTo(5);
+    assertThat(line(b, "pr-e").get("sku").asString()).isEqualTo(SKU_A);
+    assertThat(line(b, "pr-e").get("status").asString()).isNotEqualTo("SKU_NOT_FOUND");
+    assertThat(line(b, "bm-a").get("sku").asString()).isEqualTo(SKU_A); // 같은 SKU 두 행 — 기존 규칙(중복)대로
+    assertThat(line(b, "bm-d").get("status").asString()).isEqualTo("SKU_NOT_FOUND");
+    String batchId = b.get("batchId").asString();
+    Res refreshed =
+        post("/price-import-batches/" + batchId + "/refreshes", "k-rf-m-" + batchId, null, null);
+    assertThat(refreshed.status()).isEqualTo(200);
+    assertThat(line(refreshed.body(), "pr-e").get("sku").asString()).isEqualTo(SKU_A);
   }
 }

@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,6 +46,32 @@ public class PriceImportStore {
       String status) {}
 
   private final JdbcTemplate jdbc;
+
+  /** 행마다 원천 키의 출처(2026-12-01 V4 — 묶음 안에 출처가 섞일 수 있다). */
+  public void saveLineSources(String batchId, Map<String, String> sourceBySeedId) {
+    sourceBySeedId.forEach(
+        (seedId, system) ->
+            jdbc.update(
+                "UPDATE price_import_line SET source_system = ? WHERE batch_id = ? AND seed_product_id = ?",
+                system,
+                batchId,
+                seedId));
+  }
+
+  /** 행 → 출처. 비어 있으면(V4 전 행) 넣지 않는다 — 부르는 쪽이 묶음 출처로. */
+  public Map<String, String> lineSources(String batchId) {
+    Map<String, String> out = new java.util.HashMap<>();
+    jdbc.query(
+        "SELECT seed_product_id, source_system FROM price_import_line WHERE batch_id = ?",
+        rs -> {
+          String s = rs.getString("source_system");
+          if (s != null) {
+            out.put(rs.getString("seed_product_id"), s);
+          }
+        },
+        batchId);
+    return out;
+  }
 
   public PriceImportStore(JdbcTemplate jdbc) {
     this.jdbc = jdbc;

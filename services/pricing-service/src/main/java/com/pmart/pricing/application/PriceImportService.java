@@ -92,9 +92,11 @@ public class PriceImportService {
     } catch (java.io.IOException e) {
       throw new java.io.UncheckedIOException(e);
     }
+    // 묶음 안에 출처가 섞일 수 있다(seed-v2) — 출처마다 따로 찾는다(예전: 첫 행 출처 하나로 → 다른 출처 행 SKU_NOT_FOUND)
     String system = seeds.getFirst().sourceSystem();
-    Map<String, Link> found =
-        links.lookup(system, seeds.stream().map(SeedPrice::seedProductId).toList());
+    Map<String, String> sourceBySeed = new java.util.LinkedHashMap<>();
+    seeds.forEach(s -> sourceBySeed.put(s.seedProductId(), s.sourceSystem()));
+    Map<String, Link> found = lookupBySource(sourceBySeed);
     Map<String, Long> current = currentPrices(found.values().stream().map(Link::sku).toList());
     Instant at = clock.instant();
     return idempotency
@@ -141,6 +143,7 @@ public class PriceImportService {
                         "READY"));
               }
               classify(lines).forEach(store::insertLine);
+              store.saveLineSources(batchId, sourceBySeed);
               return batchId;
             })
         .value();
@@ -352,11 +355,25 @@ public class PriceImportService {
 
   // ---------- 내부 ----------
 
+  /** 출처별로 원천 키를 찾아 합친다(묶음 안 원천 키는 겹치지 않는다 — 읽기가 같은 키를 한 번만 둔다). */
+  private Map<String, Link> lookupBySource(Map<String, String> sourceBySeed) {
+    Map<String, List<String>> bySystem = new java.util.LinkedHashMap<>();
+    sourceBySeed.forEach(
+        (seed, system) -> bySystem.computeIfAbsent(system, k -> new ArrayList<>()).add(seed));
+    Map<String, Link> found = new java.util.HashMap<>();
+    bySystem.forEach((system, ids) -> found.putAll(links.lookup(system, ids)));
+    return found;
+  }
+
   private record Resolution(Map<String, Link> links, Map<String, Long> current, Instant at) {}
 
   private Resolution resolve(BatchRow b, List<LineRow> lines) {
-    Map<String, Link> found =
-        links.lookup(b.sourceSystem(), lines.stream().map(LineRow::seedProductId).toList());
+    Map<String, String> saved = store.lineSources(b.batchId());
+    Map<String, String> sourceBySeed = new java.util.LinkedHashMap<>();
+    for (LineRow l : lines) {
+      sourceBySeed.put(l.seedProductId(), saved.getOrDefault(l.seedProductId(), b.sourceSystem()));
+    }
+    Map<String, Link> found = lookupBySource(sourceBySeed);
     return new Resolution(
         found, currentPrices(found.values().stream().map(Link::sku).toList()), clock.instant());
   }
