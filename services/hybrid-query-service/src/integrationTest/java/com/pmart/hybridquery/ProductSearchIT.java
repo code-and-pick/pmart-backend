@@ -548,4 +548,29 @@ class ProductSearchIT extends com.pmart.common.test.PostgresContainerSupport {
                 .value())
         .isEqualTo(403);
   }
+
+  /**
+   * 검색어 안의 가격 조건(지시서 1011 §6.2): "두부 2천원 이하"는 검색어 "두부" + 기본가 ≤ 2000. 파라미터가 있으면 파라미터가 이긴다. 가격만 있으면
+   * 검색어 없이 가격 범위.
+   */
+  @Test
+  void priceConditionInQueryBecomesPriceRange() {
+    JsonNode r = search("?q=두부 2천원 이하&mfcId=MFC-1");
+    assertThat(ids(r)).containsExactly("P-1"); // 1900원 — 2500원 부침 두부는 빠진다
+    assertThat(r.path("appliedPriceRange").path("source").asString()).isEqualTo("QUERY");
+    assertThat(r.path("appliedPriceRange").path("max").asLong()).isEqualTo(2000L);
+    assertThat(r.path("appliedPriceRange").path("min").isNull()).isTrue();
+    assertThat(r.path("appliedPriceRange").path("text").asString()).isEqualTo("2천원 이하");
+
+    JsonNode param = search("?q=두부&maxPrice=3000&mfcId=MFC-1");
+    assertThat(param.path("appliedPriceRange").path("source").asString()).isEqualTo("PARAM");
+    assertThat(ids(param)).containsExactlyInAnyOrder("P-1", "P-2");
+
+    JsonNode only = search("?q=2천원 이하&includeNotCarried=true&sort=PRICE_ASC");
+    assertThat(ids(only)).containsExactly("P-3", "P-1"); // 1500·1900
+
+    // 가격 조건이 없으면 null, 취향("저렴한")은 조건이 아니다
+    assertThat(search("?q=두부&mfcId=MFC-1").path("appliedPriceRange").isNull()).isTrue();
+    assertThat(search("?q=저렴한 두부&mfcId=MFC-1").path("appliedPriceRange").isNull()).isTrue();
+  }
 }

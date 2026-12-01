@@ -15,6 +15,7 @@ import com.pmart.hybridquery.product.application.ProductAvailability;
 import com.pmart.hybridquery.product.application.ProductSearch;
 import com.pmart.hybridquery.product.application.SearchActivity;
 import com.pmart.hybridquery.product.domain.ListAvailability;
+import com.pmart.hybridquery.product.domain.PriceCondition;
 import com.pmart.hybridquery.product.domain.SearchRules;
 import java.net.URI;
 import java.time.Clock;
@@ -90,6 +91,18 @@ public class ProductSearchController implements SearchApi {
       Integer size,
       @Nullable String cursor) {
     long started = System.nanoTime();
+    String typed = q; // 최근 검색어·검색 기록은 고객이 친 그대로
+    // 검색어 안의 가격 조건(지시서 1011 §6.2): 파라미터가 없을 때만 — 파라미터가 이긴다. 뗀 검색어로 찾는다
+    PriceCondition.Parsed parsed =
+        minPrice == null && maxPrice == null && cursor == null
+            ? PriceCondition.parse(q)
+            : new PriceCondition.Parsed(q, null, null, "");
+    boolean fromQuery = parsed.min() != null || parsed.max() != null;
+    if (fromQuery) {
+      q = parsed.query();
+      minPrice = parsed.min();
+      maxPrice = parsed.max();
+    }
     ProductSearch.PriceRange price;
     try {
       price = new ProductSearch.PriceRange(minPrice, maxPrice);
@@ -115,7 +128,7 @@ public class ProductSearchController implements SearchApi {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, "잘못된 커서입니다. 처음부터 다시 조회하세요.");
     }
     ProductSearch.Result r = o.result();
-    activity.searched(PmartPrincipal.current().orElse(null), q, cursor, o.originalTotal());
+    activity.searched(PmartPrincipal.current().orElse(null), typed, cursor, o.originalTotal());
     List<ProductSearch.Hit> similar =
         cursor == null && r.total() == 0 && SearchRules.normalizeQuery(q) != null
             ? search.similar(
@@ -169,6 +182,21 @@ public class ProductSearchController implements SearchApi {
                 .appliedSort(
                     SearchProducts200Response.AppliedSortEnum.fromValue(r.appliedSort().name()))
                 .correctedQuery(o.correctedQuery())
+                .appliedPriceRange(
+                    minPrice == null && maxPrice == null
+                        ? null
+                        : new com.pmart.hybridquery.api.generated.model
+                                .SearchProducts200ResponseAppliedPriceRange()
+                            .min(minPrice)
+                            .max(maxPrice)
+                            .source(
+                                fromQuery
+                                    ? com.pmart.hybridquery.api.generated.model
+                                        .SearchProducts200ResponseAppliedPriceRange.SourceEnum.QUERY
+                                    : com.pmart.hybridquery.api.generated.model
+                                        .SearchProducts200ResponseAppliedPriceRange.SourceEnum
+                                        .PARAM)
+                            .text(fromQuery ? parsed.text() : null))
                 .suggestedQuery(o.suggestedQuery())
                 .appliedFilters(r.appliedFilters())
                 .similarItems(

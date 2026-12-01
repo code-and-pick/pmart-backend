@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: search-service
-  version: 0.17.0
+  version: 0.18.0
   description: |
     0.17.0(2026-12-01, ADR-0104 — 지시서 §5.3 "같은 API 를 두 서비스가 각자 소유하지 않는다"): `GET /search/products` 는 2026-11-30 23:30 KST 부터 게이트웨이가 **rag-query-service** 로 보낸다(정본 = rag-query-service.yaml 0.6.0 — 같은 경로·요청·응답). 이 서비스의 구현은 되돌리기용으로만 남아 있다(옛 코드 정리 시점은 사용자 결정). 다른 /search/* 경로는 그대로 이 서비스.
     0.16.0(2026-11-30, 상품 검색 ES First 단계 2): 판매 가능 사본 백필 `POST /internal/search-backfills/availability`(본문 `mfcIds` — mfc-inventory IV-11 내보내기 → sku-availability)·`GET …/{runId}`·`POST …/{runId}/stop`. BackfillRun.source 에 AVAILABILITY. 카테고리 사본 다시 채우기 `POST /internal/search-backfills/categories`(지금 발효 판 — 트리·필터 패널 → search-categories).
@@ -631,6 +631,17 @@ components:
         correctedQuery: { type: [string, 'null'], description: '(0.4.0) 원래 검색어 결과가 0건이라 이 검색어로 고쳐 찾은 결과다 — 앱 "○○ 검색 결과예요 · 원래 검색어로 찾기(noCorrection=true)"' }
         suggestedQuery: { type: [string, 'null'], description: '(0.4.0) 결과가 적어 제안하는 검색어(결과는 원래 검색어 것) — 앱 "혹시 ○○를 찾으셨나요?"' }
         appliedFilters: { type: array, items: { type: string } }
+        appliedPriceRange:
+          type: [object, 'null']
+          description: |
+            (0.18.0, 지시서 1011 §6.2 — hybrid-query 가 채움) 실제로 건 가격 범위(기본가, minPrice·maxPrice 와 같은 뜻). source=QUERY 는 검색어 안의
+            가격 조건("3천 원 이하")을 바꿔 건 것 — 그 조각은 검색어에서 뗐다(text). 파라미터를 주면 파라미터가 이긴다(source=PARAM). 가격 조건이
+            없으면 null. "저렴한" 같은 취향은 조건이 아니다.
+          properties:
+            min: { type: [integer, 'null'], format: int64 }
+            max: { type: [integer, 'null'], format: int64 }
+            source: { type: string, enum: [PARAM, QUERY] }
+            text: { type: [string, 'null'], description: 'source=QUERY 일 때 검색어에서 뗀 조각' }
         similarItems:
           type: [array, 'null']
           items: { $ref: '#/components/schemas/SearchHit' }
