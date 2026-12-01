@@ -1,0 +1,17 @@
+{
+  "_comment": "상품 대조 도구(product_audit.py)가 읽는 사용자 결정 — 코드 상수 대신(지시서 1011 §4.1). state: PENDING_APPROVAL(승인 대기) / APPLIED(반영됨) / DECIDED(결정만, 원천 변경 없음). 상태가 바뀌면 이 파일을 고친다 — 도구는 실제 판매 상태도 다시 확인한다.",
+  "decisions": [
+    {"productId": "PRD-219ca4ec-e604-4d67-bad2-c035422d89bf", "sku": "E-00000504", "name": "나랑드사이다 제로 1.5L",
+     "kind": "INTENTIONALLY_NOT_SOLD", "state": "DECIDED",
+     "reason": "가격·취급 미설정 — 의도적으로 판매하지 않는 상품", "source": "사용자 2026-12-01 \"의도적으로 판매하지 않는 상품으로 기록\"",
+     "fields": ["basePrice", "carriedMfcIds", "basePrice(option)"]},
+    {"productId": "PRD-0737e3fa-2412-42d8-8289-95c132b7156d", "sku": "B-00000006", "name": "[시험] 3겹 화장지 30롤",
+     "kind": "SALE_STOP", "state": "APPLIED", "approvalId": "AP-e7f9b193-fbf6-4095-988e-16b1a549e927", "changeRequestId": "CR-4fd6964a-fe5d-437a-8e38-35f56558129d",
+     "reason": "대표 카테고리 t03-c01 이 발효 트리에 없음 — 판매 중지로 검색 대상 제외(카테고리 공백 자체는 원천에 남음)", "source": "사용자 2026-12-01 결정 (나), 승인·반영 2026-12-01",
+     "fields": ["carriedMfcIds"]},
+    {"productId": "PRD-ec6557bf-f8a5-4386-8a1f-87f35fe5fa87", "sku": "B-00000007", "name": "[시험] 3겹 화장지 6롤",
+     "kind": "SALE_STOP", "state": "APPLIED", "approvalId": "AP-aa2d1f63-8b10-4240-94ac-79c39150c2c7", "changeRequestId": "CR-9be2b5ac-6193-4af8-9470-1cfee8618ef9",
+     "reason": "대표 카테고리 t03-c01 이 발효 트리에 없음 — 판매 중지로 검색 대상 제외(카테고리 공백 자체는 원천에 남음)", "source": "사용자 2026-12-01 결정 (나), 승인·반영 2026-12-01",
+     "fields": ["carriedMfcIds"]}
+  ]
+}

@@ -40,14 +40,13 @@ PRODUCT = os.environ.get("PMART_PRODUCT", "http://192.168.0.34:8101/api/v1")
 ES = os.environ.get("PMART_SEARCH_ES", "https://192.168.0.222:9200")
 # 대상 센터는 center-master 정본(GET /centers)에서 — 상품 취급 대상 = 운영 중(ACTIVE) MFC. CDC 등은 제외 사유를 남긴다(2026-12-01 §3-2)
 # 의도적으로 판매하지 않는 상품(사용자 결정) — 가격·취급 공백을 SOURCE_DATA_GAP 대신 INTENTIONALLY_EXCLUDED 로(근거 필수)
-INTENTIONAL = {
-    "PRD-219ca4ec-e604-4d67-bad2-c035422d89bf": "사용자 2026-12-01 \"의도적으로 판매하지 않는 상품으로 기록\" — 나랑드사이다 제로 1.5L(E-00000504) 가격·취급 미설정",
-}
-# 판매 중지 승인 대기(사용자 결정 (나), 반영 전) — 카테고리 공백은 그대로 SOURCE_DATA_GAP 로 남기고 메모만
-PENDING_STOP = {
-    "PRD-0737e3fa-2412-42d8-8289-95c132b7156d": "사용자 2026-12-01 (나) 판매 중지 — PRODUCT 승인 AP-e7f9b193 대기",
-    "PRD-ec6557bf-f8a5-4386-8a1f-87f35fe5fa87": "사용자 2026-12-01 (나) 판매 중지 — PRODUCT 승인 AP-aa2d1f63 대기",
-}
+DECISIONS = {}
+
+
+def load_decisions():
+    """사용자 결정(의도적 미판매·판매 중지) — product_decisions.json(코드 상수 아님, 지시서 1011 §4.1)."""
+    with open(os.path.join(HERE, "product_decisions.json"), encoding="utf-8") as fo:
+        return {d["productId"]: d for d in json.load(fo)["decisions"]}
 EMBED_MODEL = os.environ.get("PMART_EMBED_MODEL", "qwen3-embedding:0.6b")  # search-service-lan.yml semantic.embedding-model
 TAG_MODEL = os.environ.get("PMART_TAG_MODEL", "qwen3:4b")  # semantic.tag-model
 PROMPT_VERSION = "p2"  # SemanticRules.PROMPT_VERSION
@@ -201,6 +200,8 @@ def main():
         raise SystemExit(__doc__)
     out_dir = sys.argv[1]
     os.makedirs(out_dir, exist_ok=True)
+    global DECISIONS
+    DECISIONS = load_decisions()
     token, _ = staff_auth.staff_token("seed-md")
     H = {"Authorization": "Bearer " + token}
     started = time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -295,6 +296,15 @@ def main():
     disc_hits, disc_total = es_paged("sku-discounts", [{"sku": "asc"}], {"range": {"unitDiscount": {"gt": 0}}}, size=1000)
     disc_capped = disc_total > 5000  # 옛 고정 size=5000 이 잘랐을 수 있는가(이제 비교에는 쓰지 않음 — 참고용)
     es_disc, disc_dup = active_discounts(disc_hits, int(time.time() * 1000))
+    # 전체 SKU 가격 — ES sku-prices 사본(끝까지)과 원천 pricing 을 SKU 마다(C-2)
+    price_hits, price_total = es_paged("sku-prices", [{"sku": "asc"}], size=1000)
+    es_price = {}
+    price_dup = set()
+    for h_ in price_hits:
+        sp = h_["_source"]
+        if sp.get("sku") in es_price:
+            price_dup.add(sp.get("sku"))
+        es_price[sp.get("sku")] = sp
     disc_findings = {}
     for sku_, cls_, a_, b_ in compare_discounts(discounts, es_disc, disc_dup, skus):
         disc_findings.setdefault(sku_, []).append((cls_, a_, b_))
@@ -363,6 +373,20 @@ def main():
                 eq("basePrice", p.get("basePrice"))
                 eq("priceVersion", p.get("priceVersion") or p.get("version"))
             # 할인(지금 걸린 것 — 할인가·할인율)
+            # 가격 — 전체 SKU 를 sku-prices 사본과(값·판), 대표 SKU 는 위에서 products 요약 칸도 봤다(C-2)
+            for x in allsku[pid]:
+                fld = "sku-prices" if x == sku else "sku-prices(option)"
+                src_p, es_p = prices.get(x), es_price.get(x)
+                if x in price_dup:
+                    f("VERIFICATION_UNAVAILABLE", fld, "ES 에 같은 SKU 가격 문서가 여럿", None)
+                elif src_p and not es_p:
+                    f("ES_DOCUMENT_MISSING", fld, src_p.get("basePrice"), None)
+                elif es_p and not src_p:
+                    f("ES_UNEXPECTED_OR_STALE", fld, None, es_p.get("price"))
+                elif src_p and es_p and (src_p.get("basePrice") != es_p.get("price")
+                                         or (src_p.get("priceVersion") or src_p.get("version")) != es_p.get("priceVersion")):
+                    f("ES_VALUE_OR_VERSION_MISMATCH", fld, [src_p.get("basePrice"), src_p.get("priceVersion") or src_p.get("version")],
+                      [es_p.get("price"), es_p.get("priceVersion")])
             # 할인 — 전체 SKU, 끝까지 읽은 ES 값으로(§3.2)
             for x in allsku[pid]:
                 for cls_, a_, b_ in disc_findings.get(x, []):
@@ -411,12 +435,19 @@ def main():
                     want_m = f"{EMBED_MODEL}+{TAG_MODEL}"  # SemanticEnricher: 임베딩 모델 + "+" + 꼬리표 모델
                     if doc.get("semanticModel") != want_m:
                         f("VECTOR_STALE", "semanticModel", want_m, doc.get("semanticModel"))
-        if pid in INTENTIONAL:
+        dec = DECISIONS.get(pid)
+        if dec:
+            stopped = d.get("saleState") == "SALE_STOPPED"
+            if dec["kind"] == "SALE_STOP" and dec["state"] != "APPLIED":
+                findings.append({"class": "PENDING_APPROVAL", "field": "saleState", "source": dec.get("approvalId"), "search": d.get("saleState"),
+                                 "reason": dec["reason"]})
+            elif dec["kind"] == "SALE_STOP" and not stopped:
+                findings.append({"class": "ES_VALUE_OR_VERSION_MISMATCH", "field": "saleState(decision)", "source": "SALE_STOPPED(결정 반영됨)",
+                                 "search": d.get("saleState"), "reason": "결정은 APPLIED 인데 원천 판매 상태가 판매 중지가 아님"})
             for x in findings:
-                if x["class"] == "SOURCE_DATA_GAP" and x["field"] in ("basePrice", "carriedMfcIds", "basePrice(option)"):
-                    x["class"], x["reason"] = "INTENTIONALLY_EXCLUDED", INTENTIONAL[pid]
-        if pid in PENDING_STOP:
-            findings.append({"class": "SOURCE_DATA_GAP", "field": "pendingDecision", "source": PENDING_STOP[pid], "search": None})
+                if x["class"] == "SOURCE_DATA_GAP" and x["field"] in dec.get("fields", []) and (dec["kind"] != "SALE_STOP" or stopped):
+                    x["class"], x["reason"] = "INTENTIONALLY_EXCLUDED", f'{dec["reason"]} ({dec["source"]})'
+
         results.append({"productId": pid, "saleState": d.get("saleState"), "sku": sku, "skus": allsku[pid],
                         "name": (card or {}).get("name") or d.get("internalName"), "findings": findings})
     stale_avail = sorted(f"{c}:{x}" for (c, x) in es_avail if (c, x) not in expected_pairs)
@@ -440,6 +471,8 @@ def main():
         "centers": {"target": CENTERS, "excluded": centers_excluded},
         "availability": {"expectedPairs": len(expected_pairs), "exportRows": len(export), "esRows": avail_total,
                          "esRowsRead": len(avail_hits), "esCheckpoints": avail_checkpoints, "esOnlyStale": stale_avail},
+        "prices": {"esTotal": price_total, "esRead": len(price_hits), "esDuplicateSkus": len(price_dup), "sourceSet": len(prices),
+                   "esOnly": sorted(set(es_price) - set(prices))},
         "discounts": {"esTotal": disc_total, "esRead": len(disc_hits), "esActive": len(es_disc), "esDuplicateSkus": len(disc_dup),
                       "sourceActive": len(discounts), "comparedSkus": len(skus), "oldFixedSize5000Capped": disc_capped},
         # 이 도구가 검사하지 않는 것 — PASS 로 세지 않는다(§3-6)
@@ -450,6 +483,12 @@ def main():
             "multiOption": "다중 SKU·옵션 지원 미완(product-content ContentQueries 는 SKU·옵션 1개일 때만 연결, hybrid-query 완전성은 대표 SKU 만) — 지금 LAN 은 전부 단일 SKU",
         },
     }
+    pbc = {}
+    for r in results:
+        for c in {x["class"] for x in r["findings"]}:
+            pbc[c] = pbc.get(c, 0) + 1
+    summary["productsByClass"] = pbc  # 분류마다 고유 상품 수(필드 수 byClass 와 따로 — §4.1·C-5)
+    summary["decisions"] = {pid: {"kind": d["kind"], "state": d["state"]} for pid, d in DECISIONS.items()}
     summary["productsClean_note"] = "찾은 문제가 없는 상품 수 — notVerified 항목(정렬·태그 등)은 검사하지 않았다"
     for r in results:
         if not r["findings"]:
