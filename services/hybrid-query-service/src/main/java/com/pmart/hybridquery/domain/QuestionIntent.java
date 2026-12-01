@@ -86,7 +86,8 @@ public final class QuestionIntent {
     // 반품·교환·환불 진행 질문(방법·정책 낱말 없이 상태·때 낱말) — 클레임 사본으로. "주문 취소됐어?"는 주문 상태 그대로.
     // "어떻게 됐어"는 방법이 아니라 진행을 묻는 말 — 그 구를 빼고 방법 낱말을 본다.
     // 고객은 주문번호 없이도(자기 것), 직원(상담원)은 주문번호가 있을 때만 — 그 주문의 클레임(2026-12-01 사용자 "추천대로")
-    String withoutProgress = q.replace("어떻게 됐", "").replace("어떻게 되고", "");
+    // "언제 되나요"도 때를 묻는 말(평가 묶음 "환불 언제 되나요?", 2026-12-01)
+    String withoutProgress = q.replace("어떻게 됐", "").replace("어떻게 되고", "").replace("언제 되나요", "언제");
     boolean howForClaim = OrderQuestion.HOW_WORDS.stream().anyMatch(withoutProgress::contains);
     boolean claimProgress =
         !howForClaim

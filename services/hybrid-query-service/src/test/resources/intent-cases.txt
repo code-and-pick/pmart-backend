@@ -1,0 +1,85 @@
+# 질문 종류 판별 평가 묶음(지시서 1011 §10.1, 2026-12-01 사용자 "그렇게 진행해줘")
+# 정답은 "맞는 답"으로 적는다 — 지금 코드가 내는 값에 맞추지 않는다. 틀리면 코드를 고치거나, 정답을 바꿀 때는 이유를 주석으로.
+# 형식: 누가|고른주문|정답|주문번호|질문   누가 C=회원 고객, S=상담원(CS_AGENT)   고른주문 Y/N   주문번호 없으면 -
+#
+# --- 주문 하나의 상태(ORDER_STATUS) ---
+C|N|ORDER_STATUS|-|주문한 거 언제 와요?
+C|N|ORDER_STATUS|-|배송 어디쯤이야?
+C|N|ORDER_STATUS|-|어제 시킨 라면 언제 와요?
+C|N|ORDER_STATUS|-|택배 아직 안 와요
+C|N|ORDER_STATUS|-|주문 상태 확인해줘
+C|N|ORDER_STATUS|-|배달 출발했어?
+C|N|ORDER_STATUS|-|시킨 거 도착했어?
+C|N|ORDER_STATUS|-|주문 취소됐어?
+C|N|ORDER_STATUS|-|배송이 너무 늦어요
+C|N|ORDER_STATUS|-|몇 시에 도착해요?
+C|N|ORDER_STATUS|-|주문한 라면 언제 와요? 지난주에 시켰는데
+C|N|ORDER_STATUS|12345678|12345678 주문 언제 와?
+C|N|ORDER_STATUS|12345678|12345678
+S|N|ORDER_STATUS|22222222|22222222 배송 어디쯤이야?
+S|N|ORDER_STATUS|22222222|22222222 주문 상태
+C|Y|ORDER_STATUS|-|언제 와요?
+C|Y|ORDER_STATUS|-|지금 어디쯤이에요?
+C|Y|ORDER_STATUS|-|배송 출발했어?
+#
+# --- 내 주문 여럿(ORDER_LIST, 고객만) ---
+C|N|ORDER_LIST|-|내 주문 목록 보여줘
+C|N|ORDER_LIST|-|주문 내역 보여줘
+C|N|ORDER_LIST|-|지난달 취소된 주문
+C|N|ORDER_LIST|-|최근 7일 주문 내역
+C|N|ORDER_LIST|-|이번 달 주문한 거 전부 보여줘
+C|N|ORDER_LIST|-|배송 완료된 주문 보여줘
+C|N|ORDER_LIST|-|지난달에 뭐 시켰더라
+C|N|ORDER_LIST|-|내가 주문한 거 뭐 있어?
+C|N|ORDER_LIST|-|최근 3개월 구매한 거 목록
+C|N|ORDER_LIST|-|주문 취소된 거 있어?
+C|N|ORDER_LIST|-|내 주문 다 보여줘
+S|N|POLICY_SEARCH|-|주문 목록 보여줘
+#
+# --- 주문 + 방법·정책(ORDER_WITH_POLICY) ---
+C|Y|ORDER_WITH_POLICY|-|이거 반품 할 수 있나요?
+C|Y|ORDER_WITH_POLICY|-|이 주문 교환 방법 알려줘
+C|Y|ORDER_WITH_POLICY|-|환불 기준이 뭐예요?
+C|N|ORDER_WITH_POLICY|12345678|12345678 주문 취소 어떻게 해요?
+C|N|ORDER_WITH_POLICY|12345678|12345678 반품 가능한가요?
+#
+# --- 클레임 진행(CLAIM_STATUS) — 고객은 번호 없이도, 상담원은 번호 있을 때만 ---
+C|N|CLAIM_STATUS|-|반품 신청한 거 어떻게 됐어요?
+C|N|CLAIM_STATUS|-|환불 언제 돼요?
+C|N|CLAIM_STATUS|-|교환 진행 상황 알려줘
+C|N|CLAIM_STATUS|-|환불 처리됐어?
+C|N|CLAIM_STATUS|-|반품 접수한 거 확인해줘
+C|N|CLAIM_STATUS|-|환불됐나요?
+C|N|CLAIM_STATUS|-|환불 받았어요?
+C|N|CLAIM_STATUS|-|반품 신청했는데 언제 회수해 가요?
+C|N|CLAIM_STATUS|-|환불 언제 되나요?
+C|N|CLAIM_STATUS|-|교환 신청한 거 언제 와요?
+C|N|CLAIM_STATUS|12345678|12345678 환불 언제 돼요?
+S|N|CLAIM_STATUS|22222222|22222222 환불 진행 상황 알려줘
+S|N|POLICY_SEARCH|-|반품 어떻게 됐어?
+#
+# --- 정책·방법(POLICY_SEARCH) ---
+C|N|POLICY_SEARCH|-|반품은 어떻게 하나요?
+C|N|POLICY_SEARCH|-|교환 가능한 기간이 얼마나 돼요?
+C|N|POLICY_SEARCH|-|반품 기간이 얼마나 돼요?
+C|N|POLICY_SEARCH|-|주문 취소는 어떻게 하나요?
+C|N|POLICY_SEARCH|-|배송비 얼마예요?
+C|N|POLICY_SEARCH|-|새벽 배송 가능한 지역 알려줘
+C|N|POLICY_SEARCH|-|쿠폰은 어떻게 써요?
+C|N|POLICY_SEARCH|-|회원 등급 기준 알려줘
+C|N|POLICY_SEARCH|-|환불 수수료 있어요?
+C|N|POLICY_SEARCH|-|교환하려면 어떻게 해야 돼요?
+C|N|POLICY_SEARCH|-|반품 배송비는 누가 내요?
+C|N|POLICY_SEARCH|-|영업시간이 어떻게 되나요?
+C|N|POLICY_SEARCH|-|포인트 적립 기준 알려줘
+C|N|POLICY_SEARCH|-|교환은 몇 번까지 되나요
+S|N|POLICY_SEARCH|-|환불 진행 상황 알려줘
+S|N|POLICY_SEARCH|-|반품 회수 기사 배정 기준
+#
+# --- 상품 비교(PRODUCT_COMPARE) ---
+C|N|PRODUCT_COMPARE|-|신라면이랑 진라면 차이가 뭐예요?
+C|N|PRODUCT_COMPARE|-|신라면이랑 진라면 비교
+C|N|PRODUCT_COMPARE|-|우유 두 개 중에 뭐가 나아?
+C|N|PRODUCT_COMPARE|-|햇반이랑 오뚜기밥 어느 게 나아?
+C|N|PRODUCT_COMPARE|-|코카콜라 vs 펩시
+C|N|PRODUCT_COMPARE|-|서울우유랑 매일우유 뭐가 더 싸요?
