@@ -1,6 +1,5 @@
 package com.pmart.hybridquery.application;
 
-import com.pmart.hybridquery.domain.OrderAnswer;
 import com.pmart.hybridquery.domain.OrderQuestion;
 import com.pmart.hybridquery.domain.OrderScope;
 import com.pmart.hybridquery.domain.QuestionIntent;
@@ -20,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.JsonNode;
 
 /**
  * 질문 검색 흐름(ADR-0099, ES-First 계획 §2-1):
@@ -211,6 +209,9 @@ public class RagSearch {
   private final SearchConfidenceEvaluator evaluator;
   private final OllamaAnswer generator;
   private final @Nullable EsOrders orders;
+  // 주문·클레임 질문 처리(2026-12-01 RagSearch 에서 나눔 — 동작 그대로). 주문 질문이 꺼져 있으면 null
+  private final @Nullable OrderQuestions orderQuestions;
+  private final @Nullable ClaimQuestions claimQuestions;
   private @Nullable ProductCompare compare;
 
   @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -236,6 +237,14 @@ public class RagSearch {
     this.props = props;
     this.generator = generator;
     this.evaluator = new SearchConfidenceEvaluator(props.minCoverage(), props.minRelGap());
+    if (orders != null && props.ordersEnabled()) {
+      this.claimQuestions = new ClaimQuestions(orders);
+      this.orderQuestions =
+          new OrderQuestions(orders, props.orders().alias(), props.orders().size(), claimQuestions);
+    } else {
+      this.claimQuestions = null;
+      this.orderQuestions = null;
+    }
   }
 
   /** 돌려주는 카드에 본문을 붙인다(화면이 근거를 읽게). */
@@ -256,30 +265,28 @@ public class RagSearch {
     return searchFor(who, question, question);
   }
 
-  /** 이어 묻기(BR-115 ①, 2026-12-01): 주문 질문 판별·주문 검색은 지금 질문(question)으로, 문서 검색은 앞 질문을 붙인 docQuery 로. */
+  /**
+   * 이어 묻기(BR-115 ①, 2026-12-01): 주문 질문 판별·주문 검색은 지금 질문(question)으로, 문서 검색은 앞 질문을 붙인 docQuery 로.
+   *
+   * <p>나눠 보내기만 한다(2026-12-01 정리): 질문 종류는 {@link QuestionIntent} 한 번, 처리는 종류별 — 상품 비교 {@link
+   * ProductCompare}, 주문 목록·상태 {@link OrderQuestions}, 클레임 진행 {@link ClaimQuestions}, 그 밖은 문서 검색.
+   */
   public Result searchFor(Asker who, String question, String docQuery) {
     String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
-    if (compare != null
-        && QuestionIntent.classify(
-                    question,
-                    who.customer(),
-                    false,
-                    java.time.LocalDate.now(QuestionIntent.SEOUL_ZONE))
-                .intent()
-            == QuestionIntent.Intent.PRODUCT_COMPARE) {
-      return search(scope, docQuery).withComparison(compare.compare(question));
-    }
-    if (!props.ordersEnabled() || orders == null) {
-      return search(scope, docQuery);
-    }
     QuestionIntent.Classified intent =
         QuestionIntent.classify(
             question, who.customer(), false, java.time.LocalDate.now(QuestionIntent.SEOUL_ZONE));
+    if (compare != null && intent.intent() == QuestionIntent.Intent.PRODUCT_COMPARE) {
+      return search(scope, docQuery).withComparison(compare.compare(question));
+    }
+    if (orderQuestions == null || claimQuestions == null) {
+      return search(scope, docQuery);
+    }
     if (intent.intent() == QuestionIntent.Intent.ORDER_LIST) {
-      return orderList(who, scope, intent.listQuery());
+      return orderQuestions.list(who, scope, intent.listQuery());
     }
     if (intent.intent() == QuestionIntent.Intent.CLAIM_STATUS) {
-      Result r = claimStatus(who, scope, intent.orderNumber());
+      Result r = claimQuestions.status(who, scope, intent.orderNumber());
       if (r != null) {
         return r;
       }
@@ -288,348 +295,19 @@ public class RagSearch {
     if (!route.order()) {
       return search(scope, docQuery);
     }
-    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
-    if (filter.isEmpty()) {
-      log.info("RAG 주문 질문 범위 없음 → 문서 scope={}", scope);
-      return search(scope, docQuery);
-    }
-    long t0 = System.nanoTime();
-    Map<String, Long> ms = new LinkedHashMap<>();
-    List<JsonNode> hits;
-    try {
-      hits =
-          orders.search(
-              props.orders().alias(),
-              filter.get(),
-              route.orderNumber(),
-              question,
-              route.orderNumber() == null ? props.orders().size() : 1);
-    } catch (RuntimeException e) {
-      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
-      log.warn("RAG 주문 검색 실패 scope={} — {}", scope, e.getClass().getSimpleName());
-      return new Result(
-          Exit.ORDER,
-          List.of(),
-          NO_DECISION,
-          null,
-          0,
-          ms,
-          OrderAnswer.UNAVAILABLE,
-          new Orders(OrderStatus.UNAVAILABLE, List.of(), null));
-    }
-    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
-    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
-    String asOf =
-        hits.stream()
-            .map(h -> h.path("indexedAt").asString(null))
-            .filter(java.util.Objects::nonNull)
-            .max(String::compareTo)
-            .orElse(null);
-    log.info(
-        "RAG 검색 끝=ORDER scope={} 번호={} 건수={} ms={}",
-        scope,
-        route.orderNumber() != null,
-        cards.size(),
-        ms);
-    if (cards.isEmpty()) {
-      Orders none = new Orders(OrderStatus.NO_MATCH, List.of(), null);
-      if (route.orderNumber() != null) {
-        return new Result(
-            Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.NO_MATCH, none);
-      }
-      return search(scope, docQuery).withOrders(none);
-    }
-    return orderAnswer(hits, cards, asOf, ms);
+    return orderQuestions.byQuestion(who, scope, question, route, () -> search(scope, docQuery));
   }
 
   /**
-   * 내 주문 목록(지시서 1011 §6.1 ORDER_LIST) — 본인 범위(OrderScope) + 상태·기간 조건(질문에서 바꾼 값), 최근 확정 순. 0건은 정상 빈
-   * 목록(READY, 문서 검색으로 넘기지 않음). 검색 장애는 UNAVAILABLE.
-   */
-  private Result orderList(Asker who, String scope, QuestionIntent.OrderListQuery q) {
-    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
-    Map<String, Long> ms = new LinkedHashMap<>();
-    if (filter.isEmpty()) {
-      return new Result(
-          Exit.ORDER,
-          List.of(),
-          NO_DECISION,
-          null,
-          0,
-          ms,
-          OrderAnswer.list(List.of(), q.label()),
-          new Orders(OrderStatus.READY, List.of(), null));
-    }
-    List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
-    if (!q.statuses().isEmpty()) {
-      f.add(Map.of("terms", Map.of("status", q.statuses())));
-    }
-    if (q.from() != null && q.to() != null) {
-      f.add(
-          Map.of(
-              "range",
-              Map.of("confirmedAt", Map.of("gte", q.from().toString(), "lt", q.to().toString()))));
-    }
-    long t0 = System.nanoTime();
-    List<JsonNode> hits;
-    try {
-      hits = orders.recent(props.orders().alias(), f, props.orders().size());
-    } catch (RuntimeException e) {
-      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
-      log.warn("RAG 주문 목록 실패 scope={} — {}", scope, e.getClass().getSimpleName());
-      return new Result(
-          Exit.ORDER,
-          List.of(),
-          NO_DECISION,
-          null,
-          0,
-          ms,
-          OrderAnswer.UNAVAILABLE,
-          new Orders(OrderStatus.UNAVAILABLE, List.of(), null));
-    }
-    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
-    log.info(
-        "RAG 검색 끝=ORDER_LIST scope={} 상태조건={} 기간조건={} 건수={} ms={}",
-        scope,
-        !q.statuses().isEmpty(),
-        q.from() != null,
-        hits.size(),
-        ms);
-    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
-    String asOf =
-        hits.stream()
-            .map(h -> h.path("indexedAt").asString(null))
-            .filter(java.util.Objects::nonNull)
-            .max(String::compareTo)
-            .orElse(null);
-    List<OrderAnswer.Item> items = hits.stream().map(RagSearch::item).toList();
-    return new Result(
-        Exit.ORDER,
-        List.of(),
-        NO_DECISION,
-        null,
-        0,
-        ms,
-        OrderAnswer.list(items, q.label()),
-        new Orders(OrderStatus.READY, cards, asOf));
-  }
-
-  /**
-   * 내 취소·반품·교환 진행(2026-12-01 지시서 1011 클레임 연결, CLAIM_STATUS). 범위는 {@link
-   * com.pmart.hybridquery.domain.ClaimAnswer#scope} — 클레임을 보지 않는 주체면 null(문서 검색으로). 0건은 정상 빈 목록,
-   * 장애는 UNAVAILABLE.
-   */
-  private @Nullable Result claimStatus(Asker who, String scope, @Nullable String orderNumber) {
-    var filter =
-        com.pmart.hybridquery.domain.ClaimAnswer.scope(who.customer(), who.subject(), who.roles());
-    // 직원은 주문번호가 있을 때만(어느 고객 것인지 모른 채 섞인 최근 목록을 주지 않는다, 2026-12-01)
-    if (filter.isEmpty() || orders == null || (!who.customer() && orderNumber == null)) {
-      return null;
-    }
-    List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
-    if (orderNumber != null) {
-      f.add(Map.of("term", Map.of("orderNumber", orderNumber)));
-    }
-    Map<String, Long> ms = new LinkedHashMap<>();
-    long t0 = System.nanoTime();
-    List<JsonNode> hits;
-    try {
-      hits = orders.claims(f, 5);
-    } catch (RuntimeException e) {
-      ms.put("claims", (System.nanoTime() - t0) / 1_000_000);
-      log.warn("RAG 클레임 조회 실패 scope={} — {}", scope, e.getClass().getSimpleName());
-      return new Result(
-              Exit.ORDER,
-              List.of(),
-              NO_DECISION,
-              null,
-              0,
-              ms,
-              com.pmart.hybridquery.domain.ClaimAnswer.UNAVAILABLE)
-          .withClaims(new Claims(OrderStatus.UNAVAILABLE, List.of(), null));
-    }
-    ms.put("claims", (System.nanoTime() - t0) / 1_000_000);
-    List<com.pmart.hybridquery.domain.ClaimAnswer.Brief> items =
-        hits.stream().map(RagSearch::claimBrief).toList();
-    log.info("RAG 검색 끝=CLAIM_STATUS scope={} 건수={} ms={}", scope, items.size(), ms);
-    return new Result(
-            Exit.ORDER,
-            List.of(),
-            NO_DECISION,
-            null,
-            0,
-            ms,
-            com.pmart.hybridquery.domain.ClaimAnswer.answer(items))
-        .withClaims(new Claims(OrderStatus.READY, items, latest(hits)));
-  }
-
-  /** 고른 주문의 클레임(같은 범위) — 못 읽으면 null(사실 묶음은 그대로). */
-  private @Nullable List<com.pmart.hybridquery.domain.ClaimAnswer.Brief> claimsOfOrder(
-      Asker who, String orderId) {
-    var filter =
-        com.pmart.hybridquery.domain.ClaimAnswer.scope(who.customer(), who.subject(), who.roles());
-    if (filter.isEmpty() || orders == null) {
-      return null;
-    }
-    try {
-      List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
-      f.add(Map.of("term", Map.of("orderId", orderId)));
-      return orders.claims(f, 10).stream().map(RagSearch::claimBrief).toList();
-    } catch (RuntimeException e) {
-      log.warn("RAG 고른 주문 클레임 조회 실패 — {}", e.getClass().getSimpleName());
-      return null;
-    }
-  }
-
-  private static @Nullable String latest(List<JsonNode> hits) {
-    return hits.stream()
-        .map(h -> h.path("indexedAt").asString(null))
-        .filter(java.util.Objects::nonNull)
-        .max(String::compareTo)
-        .orElse(null);
-  }
-
-  static com.pmart.hybridquery.domain.ClaimAnswer.Brief claimBrief(JsonNode h) {
-    String type = h.path("type").asString("");
-    String state = h.path("state").asString("");
-    String refund = h.path("refundState").asString(null);
-    JsonNode lines = h.path("lines");
-    String first = lines.path(0).path("productName").asString(null);
-    String summary =
-        first == null ? null : lines.size() > 1 ? first + " 외 " + (lines.size() - 1) + "건" : first;
-    return new com.pmart.hybridquery.domain.ClaimAnswer.Brief(
-        h.path("claimId").asString(""),
-        h.path("claimSeq").isNumber() ? h.path("claimSeq").asInt() : null,
-        h.path("orderNumber").asString(null),
-        type,
-        com.pmart.hybridquery.domain.ClaimAnswer.TYPES.getOrDefault(type, type),
-        state,
-        com.pmart.hybridquery.domain.ClaimAnswer.STATES.getOrDefault(state, "확인 중"),
-        h.path("openedAt").asString(null),
-        h.path("returnDeadlineAt").asString(null),
-        refund,
-        refund == null ? null : com.pmart.hybridquery.domain.ClaimAnswer.REFUNDS.get(refund),
-        summary);
-  }
-
-  private static OrderAnswer.Item item(JsonNode h) {
-    return new OrderAnswer.Item(
-        h.path("orderNumber").asString(null),
-        h.path("status").asString(""),
-        h.path("lines").path(0).path("productName").asString(null),
-        h.path("lines").size(),
-        instant(h.path("arrivalWindow").path("start").asString(null)),
-        instant(h.path("arrivalWindow").path("end").asString(null)));
-  }
-
-  private static Result orderAnswer(
-      List<JsonNode> hits, List<OrderCard> cards, @Nullable String asOf, Map<String, Long> ms) {
-    List<OrderAnswer.Item> items =
-        hits.stream()
-            .map(
-                h ->
-                    new OrderAnswer.Item(
-                        h.path("orderNumber").asString(null),
-                        h.path("status").asString(""),
-                        h.path("lines").path(0).path("productName").asString(null),
-                        h.path("lines").size(),
-                        instant(h.path("arrivalWindow").path("start").asString(null)),
-                        instant(h.path("arrivalWindow").path("end").asString(null))))
-            .toList();
-    return new Result(
-        Exit.ORDER,
-        List.of(),
-        NO_DECISION,
-        null,
-        0,
-        ms,
-        OrderAnswer.answer(items),
-        new Orders(OrderStatus.READY, cards, asOf));
-  }
-
-  /**
-   * 고른 주문으로 묻기(BR-115 주문 건 문의, 2026-12-01 — 사용자 "주문건 문의도 너가 말한대로 해줘"). 범위는 지금처럼 토큰 주체 본인·숨기지 않은
-   * 주문만(OrderScope) + 그 orderId 하나.
-   *
-   * <ul>
-   *   <li>주문 질문("언제 와요?")이면 그 주문 하나로 주문 답(exit ORDER).
-   *   <li>정책·방법 질문("취소하려면?")이면 문서 답 + 그 주문의 지금 상태(orders READY).
-   *   <li>남의·숨긴·없는 주문은 오류 없이 문서 답 + orders NO_MATCH — 주문이 있는지 드러내지 않는다.
-   *   <li>주문 검색 장애·꺼짐은 orders UNAVAILABLE(주문 질문이면 ORDER, 아니면 문서 답과 함께).
-   * </ul>
+   * 고른 주문으로 묻기(BR-115 주문 건 문의) — {@link OrderQuestions#picked}. 주문 질문이 꺼져 있으면 문서 답 + orders
+   * UNAVAILABLE.
    */
   public Result searchForOrder(Asker who, String question, String docQuery, String orderId) {
     String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
-    boolean orderQuestion =
-        OrderQuestion.route(question, who.customer()).order()
-            || OrderQuestion.aboutPickedOrder(question);
-    Orders unavailable = new Orders(OrderStatus.UNAVAILABLE, List.of(), null);
-    if (!props.ordersEnabled() || orders == null) {
-      return search(scope, docQuery).withOrders(unavailable);
+    if (orderQuestions == null) {
+      return search(scope, docQuery).withOrders(OrderQuestions.unavailable());
     }
-    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
-    Orders none = new Orders(OrderStatus.NO_MATCH, List.of(), null);
-    if (filter.isEmpty()) {
-      return search(scope, docQuery).withOrders(none);
-    }
-    long t0 = System.nanoTime();
-    Map<String, Long> ms = new LinkedHashMap<>();
-    List<JsonNode> hits;
-    try {
-      List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
-      f.add(Map.of("term", Map.of("orderId", orderId)));
-      hits = orders.recent(props.orders().alias(), f, 1);
-    } catch (RuntimeException e) {
-      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
-      log.warn("RAG 고른 주문 검색 실패 scope={} — {}", scope, e.getClass().getSimpleName());
-      if (orderQuestion) {
-        return new Result(
-            Exit.ORDER, List.of(), NO_DECISION, null, 0, ms, OrderAnswer.UNAVAILABLE, unavailable);
-      }
-      return search(scope, docQuery).withOrders(unavailable);
-    }
-    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
-    log.info("RAG 고른 주문 scope={} 주문질문={} 찾음={} ms={}", scope, orderQuestion, !hits.isEmpty(), ms);
-    if (hits.isEmpty()) {
-      return search(scope, docQuery).withOrders(none);
-    }
-    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
-    String asOf = hits.get(0).path("indexedAt").asString(null);
-    if (orderQuestion) {
-      return orderAnswer(hits, cards, asOf, ms);
-    }
-    // 정책·방법 질문: 문서 답 + 그 주문의 지금 상태 + 사실 묶음·확인 질문(가능 여부는 단정하지 않음 — 지시서 1011 §8.3)
-    return search(scope, docQuery)
-        .withOrders(new Orders(OrderStatus.READY, cards, asOf))
-        .withOrderPolicy(
-            com.pmart.hybridquery.domain.OrderPolicy.of(
-                    question, hits.get(0), cards.get(0).productSummary(), java.time.Instant.now())
-                .withClaims(claimsOfOrder(who, orderId)));
-  }
-
-  private static OrderCard card(JsonNode h) {
-    JsonNode lines = h.path("lines");
-    String first = lines.path(0).path("productName").asString(null);
-    String summary =
-        first == null ? null : lines.size() > 1 ? first + " 외 " + (lines.size() - 1) + "건" : first;
-    return new OrderCard(
-        h.path("orderId").asString(""),
-        h.path("orderNumber").asString(null),
-        h.path("status").asString(""),
-        OrderAnswer.label(h.path("status").asString("")),
-        summary,
-        h.path("arrivalWindow").path("start").asString(null),
-        h.path("arrivalWindow").path("end").asString(null),
-        h.path("totalAmount").isNumber() ? h.path("totalAmount").asLong() : null,
-        h.path("confirmedAt").asString(null));
-  }
-
-  private static java.time.@Nullable Instant instant(@Nullable String s) {
-    try {
-      return s == null ? null : java.time.Instant.parse(s);
-    } catch (java.time.format.DateTimeParseException e) {
-      return null;
-    }
+    return orderQuestions.picked(who, scope, question, orderId, () -> search(scope, docQuery));
   }
 
   /**
