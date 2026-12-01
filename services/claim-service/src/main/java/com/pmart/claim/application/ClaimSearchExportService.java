@@ -36,6 +36,17 @@ public class ClaimSearchExportService {
     this.clock = clock;
   }
 
+  /** 지정한 클레임만(최대 100, 사건 뒤 다시 읽기). nextCursor 없음. */
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+  public Page byIds(List<String> claimIds) {
+    if (claimIds.size() > 100) {
+      throw new IllegalArgumentException("claimIds 100개까지");
+    }
+    Instant asOf = clock.instant();
+    List<Item> items = items(store.exportByIds(claimIds));
+    return new Page(items, null, asOf);
+  }
+
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Page page(@Nullable String after, int size) {
     if (size < 1 || size > MAX_SIZE) {
@@ -43,6 +54,11 @@ public class ClaimSearchExportService {
     }
     Instant asOf = clock.instant();
     List<ClaimRow> rows = store.exportPage(after, size);
+    String next = rows.size() < size ? null : rows.get(rows.size() - 1).claimId();
+    return new Page(items(rows), next, asOf);
+  }
+
+  private List<Item> items(List<ClaimRow> rows) {
     List<String> ids = rows.stream().map(ClaimRow::claimId).toList();
     Map<String, List<ClaimStore.RefundBrief>> refunds = store.refundBriefs(ids);
     Map<String, Integer> seqs = store.claimSeqs(ids);
@@ -59,7 +75,6 @@ public class ClaimSearchExportService {
                                 .toList()),
                         seqs.get(c.claimId())))
             .toList();
-    String next = rows.size() < size ? null : rows.get(rows.size() - 1).claimId();
-    return new Page(items, next, asOf);
+    return items;
   }
 }

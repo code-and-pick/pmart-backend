@@ -622,6 +622,17 @@ public class ClaimStore {
     return jdbc.query(sql.toString(), (rs, i) -> claim(rs), args.toArray());
   }
 
+  /** 검색 적재 내보내기 — 지정한 클레임만(사건 뒤 다시 읽기). */
+  public List<ClaimRow> exportByIds(java.util.Collection<String> claimIds) {
+    if (claimIds.isEmpty()) {
+      return List.of();
+    }
+    return jdbc.query(
+        "SELECT * FROM claim WHERE claim_id = ANY(?) ORDER BY claim_id",
+        (rs, i) -> claim(rs),
+        (Object) claimIds.toArray(new String[0]));
+  }
+
   /** 검색 적재 내보내기(0.16.0) — 클레임 ID 오름차순 키 커서. */
   public List<ClaimRow> exportPage(@Nullable String after, int limit) {
     return jdbc.query(

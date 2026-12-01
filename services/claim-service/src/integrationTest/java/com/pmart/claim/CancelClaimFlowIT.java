@@ -1574,6 +1574,13 @@ class CancelClaimFlowIT extends PostgresKafkaContainerSupport {
     assertThat(found.toString())
         .doesNotContain(
             account, "accountId", "reasonDetail", "faultCode", "identity", "paymentAttemptId");
+    // 지정한 클레임만(사건 뒤 다시 읽기)
+    Res one = get(svc, "/internal/claim-search-exports?claimIds=" + claimId + ",CLM-none");
+    assertThat(one.body().path("items").size()).isEqualTo(1);
+    assertThat(one.body().path("items").path(0).path("claimId").asString()).isEqualTo(claimId);
+    assertThat(
+            one.body().path("nextCursor").isNull() || one.body().path("nextCursor").isMissingNode())
+        .isTrue();
     // 고객 토큰은 내부 경로를 못 쓴다
     assertThat(get(TestJwt.customer(account), "/internal/claim-search-exports").status())
         .isEqualTo(403);

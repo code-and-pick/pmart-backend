@@ -37,10 +37,16 @@ public class InternalController implements InternalApi {
   /** 0.16.0 검색 적재용 내보내기(지시서 1011 클레임 연결) — 고객에게 보일 칸만. */
   @Override
   public ResponseEntity<com.pmart.claim.api.generated.model.ClaimSearchExportPage>
-      exportClaimsForSearch(@org.jspecify.annotations.Nullable String after, Integer size) {
+      exportClaimsForSearch(
+          @org.jspecify.annotations.Nullable String after,
+          Integer size,
+          java.util.@org.jspecify.annotations.Nullable List<String> claimIds) {
     com.pmart.claim.application.ClaimSearchExportService.Page page;
     try {
-      page = exports.page(after, size == null ? 100 : size);
+      page =
+          claimIds != null && !claimIds.isEmpty()
+              ? exports.byIds(claimIds)
+              : exports.page(after, size == null ? 100 : size);
     } catch (IllegalArgumentException e) {
       throw new com.pmart.common.web.PmartException(
           com.pmart.common.web.ErrorCode.VALIDATION_FAILED, e.getMessage());

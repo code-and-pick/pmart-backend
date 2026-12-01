@@ -446,6 +446,7 @@ paths:
       parameters:
         - { name: after, in: query, required: false, schema: { type: string }, description: '이 클레임 ID 다음부터(없으면 처음부터)' }
         - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: claimIds, in: query, required: false, style: form, explode: false, schema: { type: array, maxItems: 100, items: { type: string } }, description: '이 클레임들만(사건을 받은 검색 투영이 지금 값을 다시 읽을 때). 주면 after·size 무시, nextCursor 없음' }
       responses:
         '200':
           description: OK
