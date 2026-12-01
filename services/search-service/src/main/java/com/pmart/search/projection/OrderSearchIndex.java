@@ -25,7 +25,9 @@ import tools.jackson.databind.ObjectMapper;
 public class OrderSearchIndex {
 
   static final String INDEX = "order-search-v1";
-  static final String DEFINITION = "elasticsearch/" + INDEX + ".json";
+
+  /** 색인 이름(정의 파일 elasticsearch/<이름>.json) — 주문 order-search-v1, 클레임 claim-search-v1(2026-12-01). */
+  private final String index;
 
   /** 읽은 문서와 그 판(낙관적 잠금용). */
   public record Current(JsonNode source, long seqNo, long primaryTerm) {}
@@ -43,6 +45,18 @@ public class OrderSearchIndex {
       @Nullable SslBundles bundles,
       ObjectMapper mapper,
       boolean createIndices) {
+    this(INDEX, elasticsearchUrl, alias, access, bundles, mapper, createIndices);
+  }
+
+  public OrderSearchIndex(
+      String index,
+      String elasticsearchUrl,
+      String alias,
+      ElasticsearchAccess access,
+      @Nullable SslBundles bundles,
+      ObjectMapper mapper,
+      boolean createIndices) {
+    this.index = index;
     this.mapper = mapper;
     this.alias = alias;
     this.createIndices = createIndices;
@@ -84,15 +98,16 @@ public class OrderSearchIndex {
         throw new IllegalStateException(
             "주문 검색 색인 별칭 " + alias + " 없음 — 이 환경은 es-init-search 가 만든다");
       }
-      if (head("/" + INDEX) == 404) {
-        try (InputStream in = new ClassPathResource(DEFINITION).getInputStream()) {
+      String definition = "elasticsearch/" + index + ".json";
+      if (head("/" + index) == 404) {
+        try (InputStream in = new ClassPathResource(definition).getInputStream()) {
           es.put()
-              .uri("/" + INDEX)
+              .uri("/" + index)
               .body(new String(in.readAllBytes(), StandardCharsets.UTF_8))
               .retrieve()
               .toBodilessEntity();
         } catch (IOException e) {
-          throw new IllegalStateException("색인 정의를 읽지 못함: " + DEFINITION, e);
+          throw new IllegalStateException("색인 정의를 읽지 못함: " + definition, e);
         } catch (HttpClientErrorException.BadRequest already) {
           // 다른 곳에서 먼저 만들었다
         }
@@ -102,7 +117,7 @@ public class OrderSearchIndex {
             .uri("/_aliases")
             .body(
                 "{\"actions\":[{\"add\":{\"index\":\""
-                    + INDEX
+                    + index
                     + "\",\"alias\":\""
                     + alias
                     + "\"}}]}")
@@ -147,6 +162,17 @@ public class OrderSearchIndex {
     } catch (HttpClientErrorException.Conflict e) {
       return false;
     }
+  }
+
+  /** 조건에 맞는 문서 _source(최대 size) — 클레임 연결 다시 맞추기 등. */
+  public java.util.List<JsonNode> search(Object query, int size) {
+    String body = mapper.writeValueAsString(java.util.Map.of("size", size, "query", query));
+    JsonNode r =
+        mapper.readTree(
+            es.post().uri("/{a}/_search", alias).body(body).retrieve().body(String.class));
+    java.util.List<JsonNode> out = new java.util.ArrayList<>();
+    r.path("hits").path("hits").forEach(h -> out.add(h.path("_source")));
+    return out;
   }
 
   private int head(String uri) {

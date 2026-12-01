@@ -52,7 +52,10 @@ import tools.jackson.databind.ObjectMapper;
 @EnableWireMock(
     @ConfigureWireMock(
         name = "order",
-        baseUrlProperties = {"pmart.search.projection.backfill.order-base-url"}))
+        baseUrlProperties = {
+          "pmart.search.projection.backfill.order-base-url",
+          "pmart.search.projection.claims.claim-base-url" // 클레임 내보내기도 같은 가짜 서버(2026-12-01)
+        }))
 @Import(TestJwtConfiguration.class)
 class OrderBackfillIT extends PostgresKafkaContainerSupport {
 
@@ -152,10 +155,14 @@ class OrderBackfillIT extends PostgresKafkaContainerSupport {
   }
 
   JsonNode runUntilDone() throws Exception {
+    return runUntilDone("orders");
+  }
+
+  JsonNode runUntilDone(String kind) throws Exception {
     var started =
         self()
             .post()
-            .uri("/internal/search-backfills/orders")
+            .uri("/internal/search-backfills/" + kind)
             .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
             .retrieve()
             .toEntity(String.class);
@@ -168,7 +175,7 @@ class OrderBackfillIT extends PostgresKafkaContainerSupport {
           mapper.readTree(
               self()
                   .get()
-                  .uri("/internal/search-backfills/orders/{id}", runId)
+                  .uri("/internal/search-backfills/" + kind + "/{id}", runId)
                   .retrieve()
                   .body(String.class));
       if (!"RUNNING".equals(r.path("state").asString())) {
@@ -235,5 +242,84 @@ class OrderBackfillIT extends PostgresKafkaContainerSupport {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM search_backfill_run WHERE state = 'DONE'", Integer.class))
         .isGreaterThanOrEqualTo(2);
+  }
+
+  static String claim(String id, String orderId, int version) {
+    return """
+        {"claimId":"%s","claimSeq":1,"orderId":"%s","type":"RETURN","state":"REQUESTED","reason":"DEFECT",
+         "version":%d,"openedAt":"2026-11-30T01:00:00Z","returnDeadlineAt":"2026-12-07T01:00:00Z",
+         "refundState":"NONE","lines":[{"orderLineId":"%s-L1","sku":"E-1","productName":"매운 라면",
+         "requestedQty":1,"decision":"PENDING"}]}
+        """
+        .formatted(id, orderId, version, orderId);
+  }
+
+  @Autowired com.pmart.search.projection.ClaimSearchProjection claims;
+
+  JsonNode claimDoc(String id) throws Exception {
+    return mapper
+        .readTree(es().get().uri("/claim-search/_doc/{id}", id).retrieve().body(String.class))
+        .path("_source");
+  }
+
+  /**
+   * 클레임 검색 백필(2026-12-01 지시서 1011 클레임 연결): 주문 사본이 있으면 고객 범위를 이어 VISIBLE, 숨긴 주문이면 HIDDEN, 주문 사본이 없으면
+   * PENDING_LINK(고객에게 안 보임) — 주문 사본이 생긴 뒤 다시 맞추기가 잇는다. 다시 돌려도 바꾸는 문서 없음.
+   */
+  @Test
+  void claimBackfillLinksClaimsToOrderCopies() throws Exception {
+    stubPages();
+    assertThat(runUntilDone().path("state").asString()).isEqualTo("DONE");
+    order.stubFor(
+        get(urlPathEqualTo("/api/v1/internal/claim-search-exports"))
+            .withQueryParam("after", absent())
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json; charset=utf-8")
+                    .withBody(
+                        "{\"items\":["
+                            + claim("CLM-1", "ORD-1000001", 2)
+                            + ","
+                            + claim("CLM-2", "ORD-1000002", 1)
+                            + "],\"nextCursor\":\"CLM-2\",\"asOf\":\"2026-12-01T09:00:00Z\"}")));
+    order.stubFor(
+        get(urlPathEqualTo("/api/v1/internal/claim-search-exports"))
+            .withQueryParam("after", equalTo("CLM-2"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/json; charset=utf-8")
+                    .withBody(
+                        "{\"items\":["
+                            + claim("CLM-3", "ORD-9999999", 1)
+                            + "],\"nextCursor\":null,\"asOf\":\"2026-12-01T09:00:01Z\"}")));
+    JsonNode run = runUntilDone("claims");
+    assertThat(run.path("state").asString()).as(run.toString()).isEqualTo("DONE");
+    assertThat(run.path("items").asInt()).isEqualTo(3);
+
+    JsonNode one = claimDoc("CLM-1");
+    assertThat(one.path("visibility").asString()).isEqualTo("VISIBLE");
+    assertThat(one.path("access").path("customerId").asString()).isEqualTo("CUS-BF");
+    assertThat(one.path("orderNumber").asString()).isNotBlank();
+    assertThat(one.path("returnDeadlineAt").asString()).isEqualTo("2026-12-07T01:00:00Z");
+    assertThat(claimDoc("CLM-2").path("visibility").asString()).isEqualTo("HIDDEN");
+    JsonNode waiting = claimDoc("CLM-3");
+    assertThat(waiting.path("visibility").asString()).isEqualTo("PENDING_LINK");
+    assertThat(waiting.path("access").has("customerId")).isFalse();
+
+    // 주문 사본이 나중에 생기면 다시 맞추기가 잇는다
+    es().put()
+        .uri("/order-search/_doc/ORD-9999999?refresh=true")
+        .body(
+            "{\"orderId\":\"ORD-9999999\",\"visibility\":\"VISIBLE\","
+                + "\"access\":{\"customerId\":\"CUS-LATE\",\"centerIds\":[\"MFC-BJG-01\"]}}")
+        .retrieve()
+        .toBodilessEntity();
+    es().post().uri("/claim-search/_refresh").retrieve().toBodilessEntity();
+    assertThat(claims.relink(50)).isEqualTo(1);
+    JsonNode linked = claimDoc("CLM-3");
+    assertThat(linked.path("visibility").asString()).isEqualTo("VISIBLE");
+    assertThat(linked.path("access").path("customerId").asString()).isEqualTo("CUS-LATE");
+
+    assertThat(runUntilDone("claims").path("written").asInt()).isZero();
   }
 }

@@ -1,0 +1,117 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "analysis": {
+      "analyzer": {
+        "order_nori": {
+          "type": "custom",
+          "tokenizer": "nori_tokenizer",
+          "filter": [
+            "lowercase"
+          ]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "claimId": {
+        "type": "keyword"
+      },
+      "claimSeq": {
+        "type": "integer"
+      },
+      "orderId": {
+        "type": "keyword"
+      },
+      "orderNumber": {
+        "type": "keyword"
+      },
+      "type": {
+        "type": "keyword"
+      },
+      "state": {
+        "type": "keyword"
+      },
+      "reason": {
+        "type": "keyword"
+      },
+      "version": {
+        "type": "long"
+      },
+      "openedAt": {
+        "type": "date"
+      },
+      "decidedAt": {
+        "type": "date"
+      },
+      "closedAt": {
+        "type": "date"
+      },
+      "returnDeadlineAt": {
+        "type": "date"
+      },
+      "pickupState": {
+        "type": "keyword"
+      },
+      "refundState": {
+        "type": "keyword"
+      },
+      "lines": {
+        "type": "nested",
+        "properties": {
+          "orderLineId": {
+            "type": "keyword"
+          },
+          "sku": {
+            "type": "keyword"
+          },
+          "productName": {
+            "type": "text",
+            "analyzer": "order_nori",
+            "fields": {
+              "keyword": {
+                "type": "keyword",
+                "ignore_above": 256
+              }
+            }
+          },
+          "optionLabel": {
+            "type": "keyword",
+            "index": false
+          },
+          "requestedQty": {
+            "type": "integer"
+          },
+          "approvedQty": {
+            "type": "integer"
+          },
+          "decision": {
+            "type": "keyword"
+          }
+        }
+      },
+      "access": {
+        "properties": {
+          "customerId": {
+            "type": "keyword"
+          },
+          "centerIds": {
+            "type": "keyword"
+          }
+        }
+      },
+      "linked": {
+        "type": "boolean"
+      },
+      "visibility": {
+        "type": "keyword"
+      },
+      "indexedAt": {
+        "type": "date"
+      }
+    }
+  }
+}

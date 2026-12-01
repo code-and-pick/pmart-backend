@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: search-service
-  version: 0.18.0
+  version: 0.19.0
   description: |
     0.17.0(2026-12-01, ADR-0104 — 지시서 §5.3 "같은 API 를 두 서비스가 각자 소유하지 않는다"): `GET /search/products` 는 2026-11-30 23:30 KST 부터 게이트웨이가 **rag-query-service** 로 보낸다(정본 = rag-query-service.yaml 0.6.0 — 같은 경로·요청·응답). 이 서비스의 구현은 되돌리기용으로만 남아 있다(옛 코드 정리 시점은 사용자 결정). 다른 /search/* 경로는 그대로 이 서비스.
     0.16.0(2026-11-30, 상품 검색 ES First 단계 2): 판매 가능 사본 백필 `POST /internal/search-backfills/availability`(본문 `mfcIds` — mfc-inventory IV-11 내보내기 → sku-availability)·`GET …/{runId}`·`POST …/{runId}/stop`. BackfillRun.source 에 AVAILABILITY. 카테고리 사본 다시 채우기 `POST /internal/search-backfills/categories`(지금 발효 판 — 트리·필터 패널 → search-categories).
@@ -429,6 +429,60 @@ paths:
               schema: { $ref: '#/components/schemas/BackfillRun' }
         '404': { $ref: '_common.yaml#/components/responses/NotFound' }
 
+  /internal/search-backfills/claims:
+    post:
+      tags: [internal]
+      summary: '[운영→search] 클레임 검색 백필 시작 (내부 호출) — 지시서 1011 클레임 연결(2026-12-01)'
+      description: |
+        claim-service `GET /internal/claim-search-exports`(0.16.0) 를 처음부터 끝까지 넘기며 클레임 문서를 버전 비교로 덮어 쓴다(옛 버전은 버림 — 이벤트 소비와 같이 돌아도 된다).
+        이미 RUNNING 인 실행이 있으면 새로 만들지 않고 그 실행을 돌려준다. 업무 서비스에 명령·이벤트를 보내지 않는다.
+      x-added-in: '2026-12-01'
+      operationId: startClaimBackfill
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '202':
+          description: 시작했거나 이미 도는 중
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackfillRun' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/search-backfills/claims/{runId}:
+    get:
+      tags: [internal]
+      summary: 클레임 검색 백필 진행 조회
+      x-added-in: '2026-12-01'
+      operationId: getClaimBackfill
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackfillRun' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
+  /internal/search-backfills/claims/{runId}/stop:
+    post:
+      tags: [internal]
+      summary: 클레임 검색 백필 멈춤 (지금 쪽을 끝내고 STOPPED)
+      x-added-in: '2026-12-01'
+      operationId: stopClaimBackfill
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
+        - { name: runId, in: path, required: true, schema: { type: string } }
+        - $ref: '_common.yaml#/components/parameters/SourceSystem'
+      responses:
+        '202':
+          description: 멈춤 요청 받음(이미 끝났으면 그 상태 그대로)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BackfillRun' }
+        '404': { $ref: '_common.yaml#/components/responses/NotFound' }
+
   /internal/search-backfills/availability:
     post:
       tags: [internal]
@@ -559,7 +613,7 @@ components:
       required: [runId, source, state, pages, items, written, startedAt]
       properties:
         runId: { type: string }
-        source: { type: string, enum: [ORDER, AVAILABILITY] }
+        source: { type: string, enum: [ORDER, AVAILABILITY, CLAIM] }
         state: { type: string, enum: [RUNNING, DONE, STOPPED, FAILED] }
         cursor: { type: [string, 'null'], description: 마지막으로 끝낸 쪽의 끝 주문 ID }
         pages: { type: integer }

@@ -26,19 +26,25 @@ public class OrderBackfill implements DisposableBean {
   private static final Logger log = LoggerFactory.getLogger(OrderBackfill.class);
   static final String SOURCE = "ORDER";
 
-  private final OrderExportClient exports;
-  private final OrderSearchProjection projection;
+  /** 한 쪽 읽기(after, size → items·nextCursor). */
+  public interface Pager {
+    JsonNode page(@Nullable String after, int size);
+  }
+
+  /** 한 건 쓰기 — 바꿨으면 true. */
+  public interface Handler {
+    boolean handle(JsonNode item);
+  }
+
+  private final String source;
+  private final String label;
+  private final Pager exports;
+  private final Handler projection;
   private final BackfillRunStore runs;
   private final Clock clock;
   private final int pageSize;
   private final Duration pause;
-  private final ExecutorService worker =
-      Executors.newSingleThreadExecutor(
-          r -> {
-            Thread t = new Thread(r, "order-search-backfill");
-            t.setDaemon(true);
-            return t;
-          });
+  private final ExecutorService worker;
 
   public OrderBackfill(
       OrderExportClient exports,
@@ -47,6 +53,31 @@ public class OrderBackfill implements DisposableBean {
       Clock clock,
       int pageSize,
       Duration pause) {
+    this(SOURCE, "주문", exports::page, projection::handleSnapshot, runs, clock, pageSize, pause);
+  }
+
+  /**
+   * @param source 실행 기록의 원천(ORDER·CLAIM — 원천마다 RUNNING 하나)
+   */
+  public OrderBackfill(
+      String source,
+      String label,
+      Pager exports,
+      Handler projection,
+      BackfillRunStore runs,
+      Clock clock,
+      int pageSize,
+      Duration pause) {
+    this.source = source;
+    this.label = label;
+    this.worker =
+        Executors.newSingleThreadExecutor(
+            r -> {
+              Thread t =
+                  new Thread(r, source.toLowerCase(java.util.Locale.ROOT) + "-search-backfill");
+              t.setDaemon(true);
+              return t;
+            });
     this.exports = exports;
     this.projection = projection;
     this.runs = runs;
@@ -66,17 +97,17 @@ public class OrderBackfill implements DisposableBean {
 
   /** 시작. 이미 RUNNING 이면 그것. */
   public BackfillRunStore.Run start(String requestedBy) {
-    Optional<BackfillRunStore.Run> running = runs.running(SOURCE);
+    Optional<BackfillRunStore.Run> running = runs.running(source);
     if (running.isPresent()) {
       return running.get();
     }
     String runId = "BF-" + UUID.randomUUID();
     Optional<BackfillRunStore.Run> started =
-        runs.start(runId, SOURCE, requestedBy, clock.instant());
+        runs.start(runId, source, requestedBy, clock.instant());
     if (started.isEmpty()) {
-      return runs.running(SOURCE).orElseThrow(); // 같은 때 다른 요청이 먼저 넣었다
+      return runs.running(source).orElseThrow(); // 같은 때 다른 요청이 먼저 넣었다
     }
-    log.info("주문 백필 시작 {} (쪽 {}건, 쉼 {}ms)", runId, pageSize, pause.toMillis());
+    log.info("{} 백필 시작 {} (쪽 {}건, 쉼 {}ms)", label, runId, pageSize, pause.toMillis());
     worker.submit(() -> run(runId));
     return started.get();
   }
@@ -96,7 +127,7 @@ public class OrderBackfill implements DisposableBean {
       while (true) {
         if (runs.stopRequested(runId)) {
           runs.finish(runId, "STOPPED", null, clock.instant());
-          log.info("주문 백필 멈춤 {}", runId);
+          log.info("{} 백필 멈춤 {}", label, runId);
           return;
         }
         JsonNode page = exports.page(after, pageSize);
@@ -104,7 +135,7 @@ public class OrderBackfill implements DisposableBean {
         int written = 0;
         for (JsonNode it : page.path("items")) {
           items++;
-          if (projection.handleSnapshot(it)) {
+          if (projection.handle(it)) {
             written++;
           }
         }
@@ -113,7 +144,7 @@ public class OrderBackfill implements DisposableBean {
         runs.page(runId, after, items, written, clock.instant());
         if (after == null) {
           runs.finish(runId, "DONE", null, clock.instant());
-          log.info("주문 백필 끝 {}", runId);
+          log.info("{} 백필 끝 {}", label, runId);
           return;
         }
         Thread.sleep(pause.toMillis());
@@ -126,7 +157,7 @@ public class OrderBackfill implements DisposableBean {
       String why = e.getClass().getSimpleName() + ": " + String.valueOf(e.getMessage());
       runs.finish(
           runId, "FAILED", why.length() > 300 ? why.substring(0, 300) : why, clock.instant());
-      log.warn("주문 백필 실패 {} — {}", runId, e.getClass().getSimpleName());
+      log.warn("{} 백필 실패 {} — {}", label, runId, e.getClass().getSimpleName());
     }
   }
 

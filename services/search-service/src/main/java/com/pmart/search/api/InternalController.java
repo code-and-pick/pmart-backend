@@ -33,7 +33,12 @@ public class InternalController implements InternalApi {
               com.pmart.search.projection.AvailabilityBackfill>
           availabilityBackfill,
       org.springframework.beans.factory.ObjectProvider<com.pmart.search.projection.CategoryCopy>
-          categoryCopy) {
+          categoryCopy,
+      @org.springframework.beans.factory.annotation.Qualifier("claimBackfill")
+          org.springframework.beans.factory.ObjectProvider<
+                  com.pmart.search.projection.OrderBackfill>
+              claimBackfill) {
+    this.claimBackfill = claimBackfill;
     this.availabilityBackfill = availabilityBackfill;
     this.categoryCopy = categoryCopy;
     this.indexStatus = indexStatus;
@@ -112,6 +117,39 @@ public class InternalController implements InternalApi {
       String idempotencyKey, String runId, String xSourceSystem) {
     return ResponseEntity.accepted()
         .body(run(availabilityBackfill().stop(runId).orElseThrow(InternalController::noRun)));
+  }
+
+  // 클레임 검색 백필(2026-12-01 지시서 1011 클레임 연결) — 투영이 꺼져 있으면 404
+  private final org.springframework.beans.factory.ObjectProvider<
+          com.pmart.search.projection.OrderBackfill>
+      claimBackfill;
+
+  private com.pmart.search.projection.OrderBackfill claimBackfill() {
+    var b = claimBackfill.getIfAvailable();
+    if (b == null) {
+      throw com.pmart.common.web.PmartException.notFound("PROJECTION_DISABLED", "검색 투영이 꺼져 있습니다.");
+    }
+    return b;
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> startClaimBackfill(
+      String idempotencyKey, String xSourceSystem) {
+    return ResponseEntity.accepted().body(run(claimBackfill().start(xSourceSystem)));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> getClaimBackfill(
+      String runId) {
+    return ResponseEntity.ok(
+        run(claimBackfill().get(runId).orElseThrow(InternalController::noRun)));
+  }
+
+  @Override
+  public ResponseEntity<com.pmart.search.api.generated.model.BackfillRun> stopClaimBackfill(
+      String idempotencyKey, String runId, String xSourceSystem) {
+    return ResponseEntity.accepted()
+        .body(run(claimBackfill().stop(runId).orElseThrow(InternalController::noRun)));
   }
 
   private com.pmart.search.projection.OrderBackfill backfill() {

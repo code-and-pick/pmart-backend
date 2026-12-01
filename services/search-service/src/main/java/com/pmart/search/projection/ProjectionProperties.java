@@ -20,7 +20,28 @@ public record ProjectionProperties(
     @Nullable Es elasticsearch,
     @Nullable Backfill backfill,
     @Nullable Availability availability,
-    @Nullable String categoriesAlias) {
+    @Nullable String categoriesAlias,
+    @Nullable Claims claims) {
+
+  /**
+   * 클레임 검색 투영(2026-12-01 지시서 1011 클레임 연결) — 설정 {@code pmart.search.projection.claims.*}.
+   *
+   * @param alias 별칭(기본 claim-search)
+   * @param claimBaseUrl claim-service(기본 http://claim-service:8204)
+   */
+  public record Claims(@Nullable String alias, @Nullable String claimBaseUrl) {}
+
+  public String claimAlias() {
+    return claims == null || claims.alias() == null || claims.alias().isBlank()
+        ? "claim-search"
+        : claims.alias();
+  }
+
+  public String claimBaseUrl() {
+    return claims == null || claims.claimBaseUrl() == null || claims.claimBaseUrl().isBlank()
+        ? "http://claim-service:8204"
+        : claims.claimBaseUrl();
+  }
 
   /**
    * 판매 가능 사본(IV-11, 상품 검색 ES First 단계 2).

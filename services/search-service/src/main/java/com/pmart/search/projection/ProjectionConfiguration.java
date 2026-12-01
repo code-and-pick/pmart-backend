@@ -27,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 class ProjectionConfiguration {
 
   @Bean
+  @org.springframework.context.annotation.Primary // 클레임 색인(claimSearchIndex)과 구분 — 그냥 주입하면 주문
   OrderSearchIndex orderSearchIndex(
       SearchProperties search,
       ProjectionProperties props,
@@ -64,6 +65,7 @@ class ProjectionConfiguration {
 
   /** 주문 백필(D-1) — 내부 관리 API(InternalController)가 시작·멈춤·조회. */
   @Bean
+  @org.springframework.context.annotation.Primary // 클레임 백필(claimBackfill)과 구분
   OrderBackfill orderBackfill(
       OrderExportClient exports,
       OrderSearchProjection projection,
@@ -173,6 +175,80 @@ class ProjectionConfiguration {
       EventEnvelopeCodec codec, SkuAvailabilityProjection projection) {
     return message ->
         projection.handle(codec.decode(new String(message.getPayload(), StandardCharsets.UTF_8)));
+  }
+
+  // ---------- 클레임 검색(2026-12-01 지시서 1011 클레임 연결 — 사용자 "추천대로") ----------
+
+  @Bean
+  OrderSearchIndex claimSearchIndex(
+      SearchProperties search,
+      ProjectionProperties props,
+      ElasticsearchAccess serviceAccess,
+      @Nullable SslBundles bundles,
+      ObjectMapper mapper,
+      @Value("${pmart.search.create-indices:true}") boolean createIndices) {
+    return new OrderSearchIndex(
+        "claim-search-v1",
+        search.elasticsearchUrl(),
+        props.claimAlias(),
+        props.access(serviceAccess),
+        bundles,
+        mapper,
+        createIndices);
+  }
+
+  @Bean
+  ClaimExportClient claimExportClient(
+      org.springframework.web.client.RestClient.Builder builder,
+      ProjectionProperties props,
+      ObjectMapper mapper) {
+    return new ClaimExportClient(builder, props.claimBaseUrl(), mapper);
+  }
+
+  @Bean
+  ClaimSearchProjection claimSearchProjection(
+      @org.springframework.beans.factory.annotation.Qualifier("claimSearchIndex")
+          OrderSearchIndex claims,
+      @org.springframework.beans.factory.annotation.Qualifier("orderSearchIndex")
+          OrderSearchIndex orders,
+      ClaimExportClient exports,
+      ObjectMapper mapper,
+      Clock clock) {
+    return new ClaimSearchProjection(claims, orders, exports, mapper, clock);
+  }
+
+  /** 클레임 백필 — 내부 관리 API(InternalController)가 시작·멈춤·조회. 원천 CLAIM. */
+  @Bean
+  OrderBackfill claimBackfill(
+      ClaimExportClient exports,
+      ClaimSearchProjection projection,
+      BackfillRunStore runs,
+      Clock clock,
+      ProjectionProperties props) {
+    return new OrderBackfill(
+        "CLAIM",
+        "클레임",
+        exports::page,
+        projection::handleSnapshot,
+        runs,
+        clock,
+        props.pageSize(),
+        props.pause());
+  }
+
+  /** order.claim.v1 — 바인딩 claimSearchEvents-in-0(설정 저장소). 사건마다 그 클레임의 지금 값을 다시 읽는다. */
+  @Bean
+  @ConditionalOnProperty(name = "spring.cloud.stream.bindings.claimSearchEvents-in-0.destination")
+  Consumer<Message<byte[]>> claimSearchEvents(
+      EventEnvelopeCodec codec, ClaimSearchProjection projection) {
+    return message ->
+        projection.handle(codec.decode(new String(message.getPayload(), StandardCharsets.UTF_8)));
+  }
+
+  /** 주문 사본이 클레임보다 늦게 온 경우 잇기 — 주기마다 PENDING_LINK 최대 200건. */
+  @Bean
+  ClaimRelinker claimRelinker(ClaimSearchProjection projection) {
+    return new ClaimRelinker(projection);
   }
 
   /** order.order.v1 — 바인딩 orderSearchEvents-in-0(설정 저장소). */
