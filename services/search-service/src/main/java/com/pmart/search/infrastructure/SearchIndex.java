@@ -385,6 +385,44 @@ public class SearchIndex {
                 .toBodilessEntity());
   }
 
+  /**
+   * 상품 판·콘텐츠 판이 기대값과 같을 때만 칸을 고친다(지시서 1011 §4.4-8 — 모델을 부르는 동안 상품이 바뀌면 옛 입력의 결과로 덮지 않음). 다르면 아무것도 안
+   * 한다(noop). 문서가 없으면 404 를 무시.
+   */
+  public void updateIfVersions(
+      String alias,
+      String id,
+      Map<String, Object> partial,
+      @Nullable Object productVersion,
+      @Nullable Object contentVersion) {
+    ensure(alias);
+    Map<String, Object> params = new java.util.HashMap<>();
+    params.put("doc", partial);
+    params.put("pv", productVersion);
+    params.put("cv", contentVersion);
+    Map<String, Object> body =
+        Map.of(
+            "script",
+            Map.of(
+                "lang",
+                "painless",
+                "source",
+                "if (ctx._source.productVersion == params.pv && ctx._source.contentVersion =="
+                    + " params.cv) { ctx._source.putAll(params.doc) } else { ctx.op = 'noop' }",
+                "params",
+                params));
+    run(
+        "update",
+        alias,
+        () ->
+            http.post()
+                .uri("/{alias}/_update/{id}", alias, id)
+                .body(mapper.writeValueAsString(body))
+                .retrieve()
+                .onStatus(s -> s.value() == 404, (q, r) -> {})
+                .toBodilessEntity());
+  }
+
   public void delete(String alias, String id) {
     ensure(alias);
     run(

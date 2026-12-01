@@ -118,6 +118,10 @@ public final class SemanticRules {
         continue;
       }
       String v = t.asString().strip();
+      // 모델 응답 조각(숫자:숫자·끝 쌍점, 2026-12-01 태그 근거 검증에서 13건 — 지시서 1011 §4.4)
+      if (v.matches(".*\\d+:\\d+.*") || v.endsWith(":")) {
+        continue;
+      }
       if (v.isEmpty()
           || v.length() > MAX_TAG_LENGTH
           || compactName.contains(v.replaceAll("\\s+", ""))
@@ -130,6 +134,23 @@ public final class SemanticRules {
       }
     }
     return new ArrayList<>(out);
+  }
+
+  /**
+   * 실제 임베딩 입력의 해시(지시서 1011 §4.4) — embeddingText(태그 포함)·임베딩 모델·프롬프트 판. semanticHash(원문 — 다시 만들지
+   * 판단)와 다르다: 이것이 같아야 "이 벡터는 이 태그·이 글로 만들었다"를 증명한다.
+   */
+  public static String inputHash(String embeddingText, String embeddingModel) {
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256")
+                  .digest(
+                      (embeddingText + "\n" + embeddingModel + "\n" + PROMPT_VERSION)
+                          .getBytes(StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** 벡터로 만들 글(이름·카테고리·꼬리표·설명 앞부분). */

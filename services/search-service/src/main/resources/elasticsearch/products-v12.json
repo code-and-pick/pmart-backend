@@ -315,6 +315,12 @@
         "type": "text",
         "analyzer": "name_nori",
         "search_analyzer": "name_nori_search"
+      },
+      "aiTagList": {
+        "type": "keyword"
+      },
+      "semanticInputHash": {
+        "type": "keyword"
       }
     }
   }

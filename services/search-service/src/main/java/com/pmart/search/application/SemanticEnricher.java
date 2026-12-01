@@ -72,7 +72,15 @@ public class SemanticEnricher {
 
   private static final List<String> SOURCE =
       List.of(
-          "productId", "name", "description", "originText", "primaryCategoryId", "semanticHash");
+          "productId",
+          "name",
+          "description",
+          "originText",
+          "primaryCategoryId",
+          "semanticHash",
+          "semanticInputHash",
+          "productVersion",
+          "contentVersion");
 
   /**
    * 다음 주기에 이어서 훑을 자리(마지막으로 본 productId) — [0] 벡터 없는 상품, [1] 전체. 끝까지 가면 null 로 돌아가 처음부터. 한 인스턴스
@@ -130,6 +138,13 @@ public class SemanticEnricher {
     }
   }
 
+  private static @Nullable Object json(@Nullable JsonNode n) {
+    if (n == null || n.isNull() || n.isMissingNode()) {
+      return null;
+    }
+    return n.isNumber() ? (Object) n.longValue() : n.asString();
+  }
+
   private static List<Object> productFilter() {
     return List.of(
         Map.of("exists", Map.of("field", "name")),
@@ -150,7 +165,11 @@ public class SemanticEnricher {
             d.path("description").asString(null),
             d.path("originText").asString(null));
     String hash = SemanticRules.hash(s, props.embeddingModel(), props.tagModel());
-    if (!force && hash.equals(d.path("semanticHash").asString(null))) {
+    // 원문 해시가 같아도 실제 입력 해시가 없으면(지금 태그로 만든 벡터인지 증명 못 함 — 지시서 1011 §4.4·사용자 "기존 입력 미검증도 포함")
+    // 다시 만든다. 입력 해시가 생긴 뒤로는 원문·모델이 바뀐 것만.
+    if (!force
+        && hash.equals(d.path("semanticHash").asString(null))
+        && d.hasNonNull("semanticInputHash")) {
       return;
     }
     tried[0]++;
@@ -160,15 +179,23 @@ public class SemanticEnricher {
               ollama.generateJson(SemanticRules.tagPrompt(s), props.tagTimeout()),
               s.name(),
               mapper);
-      float[] vector =
-          ollama.embed(List.of(SemanticRules.embeddingText(s, tags)), props.tagTimeout()).get(0);
+      String text = SemanticRules.embeddingText(s, tags);
+      float[] vector = ollama.embed(List.of(text), props.tagTimeout()).get(0);
       Map<String, Object> doc = new LinkedHashMap<>();
       doc.put("aiTags", String.join(" ", tags));
+      doc.put("aiTagList", tags); // 태그 경계를 지킨 배열(aiTags 는 검색용 문자열 그대로)
+      doc.put("semanticInputHash", SemanticRules.inputHash(text, props.embeddingModel()));
       doc.put("semanticVector", vector);
       doc.put("semanticHash", hash);
       doc.put("semanticModel", props.embeddingModel() + "+" + props.tagModel());
       doc.put("semanticAtMs", clock.millis());
-      index.update(SearchIndex.PRODUCTS, id, doc);
+      // 모델을 부르는 동안 상품·콘텐츠 판이 바뀌었으면 쓰지 않는다(다음 주기에 새 입력으로)
+      index.updateIfVersions(
+          SearchIndex.PRODUCTS,
+          id,
+          doc,
+          json(d.get("productVersion")),
+          json(d.get("contentVersion")));
       made[0]++;
     } catch (RuntimeException e) {
       log.warn("의미 검색 상품 하나 실패 — 다음 주기에: {}", e.getClass().getSimpleName());

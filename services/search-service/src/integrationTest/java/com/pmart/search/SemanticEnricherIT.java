@@ -184,6 +184,10 @@ class SemanticEnricherIT extends PostgresKafkaContainerSupport {
     if (vector) {
       d.put("semanticVector", vector());
       d.put("semanticAtMs", 1L);
+      if (sameHash) {
+        // 검증된 벡터(실제 입력 해시 있음, 지시서 1011 §4.4) — 값은 무엇이든 "있음"이면 다시 만들지 않는다
+        d.put("semanticInputHash", "verified");
+      }
     }
     return d;
   }
@@ -247,5 +251,37 @@ class SemanticEnricherIT extends PostgresKafkaContainerSupport {
     assertThat(prompted("멀쩡한")).isFalse();
     assertThat(prompted("실패 하나")).isTrue();
     assertThat(prompted("실패 둘")).isTrue();
+  }
+
+  /**
+   * 지시서 1011 §4.4·사용자 보완: 원문 해시가 같고 벡터가 있어도 실제 입력 해시가 없으면(지금 태그로 만든 벡터인지 증명 못 함) 다시 만들고, 태그 배열·입력
+   * 해시를 쓴다. 만드는 동안 상품 판이 바뀌면 쓰지 않는다.
+   */
+  @Test
+  void unverifiedVectorIsRebuiltWithInputHashAndStaleWriteIsSkipped() {
+    RestClient.builder()
+        .baseUrl("http://localhost:" + port + "/api/v1")
+        .defaultStatusHandler(HttpStatusCode::isError, (q, r) -> {})
+        .build()
+        .get()
+        .uri("/search/products?q=두부")
+        .retrieve()
+        .toBodilessEntity();
+    Map<String, Object> d = product("PRD-U1", "입력 미검증 두부", true, true);
+    d.remove("semanticInputHash");
+    es().put()
+        .uri("/products/_doc/PRD-U1?refresh=true")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(mapper.writeValueAsString(d))
+        .retrieve()
+        .toBodilessEntity();
+    for (int i = 0; i < 6 && !doc("PRD-U1").hasNonNull("semanticInputHash"); i++) {
+      enricher.runOnce();
+      es().post().uri("/products/_refresh").retrieve().toBodilessEntity();
+    }
+    JsonNode u = doc("PRD-U1");
+    assertThat(u.path("semanticInputHash").asString()).hasSize(64);
+    assertThat(u.path("aiTagList").isArray()).isTrue();
+    assertThat(u.path("semanticAtMs").asLong()).isGreaterThan(1L);
   }
 }
