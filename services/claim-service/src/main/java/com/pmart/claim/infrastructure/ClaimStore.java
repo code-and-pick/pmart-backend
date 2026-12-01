@@ -622,6 +622,17 @@ public class ClaimStore {
     return jdbc.query(sql.toString(), (rs, i) -> claim(rs), args.toArray());
   }
 
+  /** 검색 적재 내보내기(0.16.0) — 클레임 ID 오름차순 키 커서. */
+  public List<ClaimRow> exportPage(@Nullable String after, int limit) {
+    return jdbc.query(
+        "SELECT * FROM claim WHERE (CAST(? AS varchar) IS NULL OR claim_id > CAST(? AS varchar))"
+            + " ORDER BY claim_id LIMIT ?",
+        (rs, i) -> claim(rs),
+        after,
+        after,
+        limit);
+  }
+
   /** 0.10.0 CL-6: 상태(byType 이면 종류)별 수 — 목록과 같은 거르기, state 제외. */
   public java.util.Map<String, Long> counts(
       @Nullable String accountId,

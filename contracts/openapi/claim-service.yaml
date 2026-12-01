@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: claim-service
-  version: 0.15.1
+  version: 0.16.0
   description: |
+    0.16.0(2026-12-01, 지시서 1011 클레임 연결 — 사용자 "추천대로"): 내부 `GET /internal/claim-search-exports` — 검색 적재(claim-search 백필)용, 고객에게 보일 칸만.
     0.14.0(2026-11-24 BR-92 — 고객 앱 요청 "취소·반품 내역에 상품이 SKU 로 보여"): `ClaimLine` 에 접수 때의 주문 품목 사본 `productName`·`optionLabel`·`imageUrl`
       (order 내부 원장 — 이름·옵션은 주문 당시 사본, 사진은 접수 때의 대표 사진). 이름 사본이 없는 옛 주문(2026-11-02 이전)·이 판 전에 접수된 클레임·사진 조회 실패는 null.
     0.13.0(2026-11-23 CL-8 — 통합 백오피스 센터 고르기, 사용자 "주문에 붙은 것만"): 직원 `GET /claims`·`/claims/counts`·`/claims/metrics/refunds` 에 선택 `mfcId`(원주문 이행 센터 — 취소·반품 모두).
@@ -431,6 +432,28 @@ paths:
                     items: { type: object, properties: { kind: { type: string }, ref: { type: string } } }
                   asOf: { $ref: '_common.yaml#/components/schemas/AsOf' }
 
+  /internal/claim-search-exports:
+    get:
+      tags: [internal]
+      summary: '[search→claim] 검색 적재용 클레임 내보내기 (내부 호출) — 백필(지시서 1011 클레임 연결, 0.16.0)'
+      description: |
+        search-service 클레임 검색 투영(claim-search)이 Kafka 보존(7일)보다 오래된 클레임을 채운다. 클레임 ID 오름차순 키 커서(`after` 보다 큰 ID 부터).
+        `asOf` 는 읽기 시각 — 쪽 사이 변경은 사건이 `version` 비교로 덮는다. 업무 명령·사건을 다시 실행하지 않는다. 게이트웨이에 열지 않는다.
+        **고객에게 보일 칸만**(2026-12-01 사용자 결정 "추천대로"): 종류·상태·사유·줄·수량·접수/결정/종결 시각·반품 기한·회수 상태·환불 진행 요약.
+        넣지 않는 것: 계정 ID(고객 연결은 검색 쪽이 주문 사본으로), 사유 상세 글, 거절 사유, 귀책 코드, 본인 확인 방법·메모, 상담 연결, PG·결제 시도, 금액 상세.
+      x-added-in: '2026-12-01'
+      operationId: exportClaimsForSearch
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: string }, description: '이 클레임 ID 다음부터(없으면 처음부터)' }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClaimSearchExportPage' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
+
   /internal/claims/system-cancellations:
     post:
       tags: [internal]
@@ -586,6 +609,44 @@ paths:
 
 components:
   schemas:
+    ClaimSearchExportPage:
+      type: object
+      required: [items, asOf]
+      properties:
+        nextCursor: { type: [string, 'null'], description: '다음 쪽 after(없으면 끝)' }
+        asOf: { type: string, format: date-time }
+        items:
+          type: array
+          items:
+            type: object
+            required: [claimId, orderId, type, state, reason, version, openedAt, lines, refundState]
+            properties:
+              claimId: { type: string }
+              claimSeq: { type: [integer, 'null'] }
+              orderId: { type: string }
+              type: { $ref: '#/components/schemas/ClaimType' }
+              state: { $ref: '#/components/schemas/ClaimState' }
+              reason: { $ref: '#/components/schemas/ClaimReason' }
+              version: { type: integer }
+              openedAt: { type: string, format: date-time }
+              decidedAt: { type: [string, 'null'], format: date-time }
+              closedAt: { type: [string, 'null'], format: date-time }
+              returnDeadlineAt: { type: [string, 'null'], format: date-time }
+              pickupState: { type: [string, 'null'] }
+              refundState: { type: string, description: 'ClaimRefundSummary.state 와 같은 값(NONE·IN_PROGRESS·COMPLETED·…)' }
+              lines:
+                type: array
+                items:
+                  type: object
+                  required: [orderLineId, sku, requestedQty, decision]
+                  properties:
+                    orderLineId: { type: string }
+                    sku: { type: string }
+                    productName: { type: [string, 'null'] }
+                    optionLabel: { type: [string, 'null'] }
+                    requestedQty: { type: integer }
+                    approvedQty: { type: [integer, 'null'] }
+                    decision: { type: string }
     RefundMetrics:
       type: object
       x-added-in: '2026-11-18'

@@ -1526,4 +1526,56 @@ class CancelClaimFlowIT extends PostgresKafkaContainerSupport {
                 .asLong())
         .isZero();
   }
+
+  /**
+   * 검색 적재 내보내기(0.16.0, 지시서 1011 클레임 연결): 클레임 ID 순 키 커서로 끝까지, 고객에게 보일 칸만(계정 ID·사유 상세·귀책·본인 확인 없음),
+   * 서비스 토큰만.
+   */
+  @Test
+  void searchExportPagesClaimsWithCustomerVisibleFieldsOnly() throws Exception {
+    String account = "CU-" + UUID.randomUUID();
+    String orderId = "ORD-" + UUID.randomUUID();
+    couponOrder(orderId, account, "CONFIRMED", 0);
+    paymentAccepts(orderId);
+    Res opened = post(TestJwt.customer(account), UUID.randomUUID().toString(), cancel(orderId, 10));
+    assertThat(opened.status()).as(opened.body().toString()).isEqualTo(201);
+    String claimId = opened.body().path("claimId").asString();
+
+    String svc = TestJwt.service("search-service");
+    JsonNode found = null;
+    String after = null;
+    int pages = 0;
+    java.util.Set<String> seen = new java.util.HashSet<>();
+    while (true) {
+      Res page =
+          get(
+              svc,
+              "/internal/claim-search-exports?size=2" + (after == null ? "" : "&after=" + after));
+      assertThat(page.status()).as(page.body().toString()).isEqualTo(200);
+      pages++;
+      for (JsonNode it : page.body().path("items")) {
+        assertThat(seen.add(it.path("claimId").asString())).as("쪽 사이 중복 없음").isTrue();
+        if (claimId.equals(it.path("claimId").asString())) {
+          found = it;
+        }
+      }
+      JsonNode next = page.body().path("nextCursor");
+      if (next.isNull() || next.isMissingNode()) {
+        break;
+      }
+      after = next.asString();
+    }
+    assertThat(found).as("내보내기에 접수한 클레임").isNotNull();
+    assertThat(found.path("orderId").asString()).isEqualTo(orderId);
+    assertThat(found.path("type").asString()).isEqualTo("CANCEL");
+    assertThat(found.path("version").asInt()).isPositive();
+    assertThat(found.path("lines").size()).isPositive();
+    assertThat(found.path("refundState").asString()).isNotBlank();
+    assertThat(found.toString())
+        .doesNotContain(
+            account, "accountId", "reasonDetail", "faultCode", "identity", "paymentAttemptId");
+    // 고객 토큰은 내부 경로를 못 쓴다
+    assertThat(get(TestJwt.customer(account), "/internal/claim-search-exports").status())
+        .isEqualTo(403);
+  }
 }

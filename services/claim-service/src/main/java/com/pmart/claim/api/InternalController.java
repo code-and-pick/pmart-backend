@@ -23,10 +23,68 @@ public class InternalController implements InternalApi {
 
   private final ClaimService claims;
   private final WithdrawalEligibilityService withdrawals;
+  private final com.pmart.claim.application.ClaimSearchExportService exports;
 
-  public InternalController(ClaimService claims, WithdrawalEligibilityService withdrawals) {
+  public InternalController(
+      ClaimService claims,
+      WithdrawalEligibilityService withdrawals,
+      com.pmart.claim.application.ClaimSearchExportService exports) {
     this.claims = claims;
     this.withdrawals = withdrawals;
+    this.exports = exports;
+  }
+
+  /** 0.16.0 검색 적재용 내보내기(지시서 1011 클레임 연결) — 고객에게 보일 칸만. */
+  @Override
+  public ResponseEntity<com.pmart.claim.api.generated.model.ClaimSearchExportPage>
+      exportClaimsForSearch(@org.jspecify.annotations.Nullable String after, Integer size) {
+    com.pmart.claim.application.ClaimSearchExportService.Page page;
+    try {
+      page = exports.page(after, size == null ? 100 : size);
+    } catch (IllegalArgumentException e) {
+      throw new com.pmart.common.web.PmartException(
+          com.pmart.common.web.ErrorCode.VALIDATION_FAILED, e.getMessage());
+    }
+    var out =
+        new com.pmart.claim.api.generated.model.ClaimSearchExportPage()
+            .nextCursor(page.nextCursor())
+            .asOf(java.time.OffsetDateTime.ofInstant(page.asOf(), java.time.ZoneOffset.UTC));
+    for (var it : page.items()) {
+      var c = it.claim();
+      var x =
+          new com.pmart.claim.api.generated.model.ClaimSearchExportPageItemsInner()
+              .claimId(c.claimId())
+              .claimSeq(it.claimSeq())
+              .orderId(c.orderId())
+              .type(com.pmart.claim.api.generated.model.ClaimType.fromValue(c.type()))
+              .state(com.pmart.claim.api.generated.model.ClaimState.fromValue(c.state()))
+              .reason(com.pmart.claim.api.generated.model.ClaimReason.fromValue(c.reason()))
+              .version(c.version())
+              .openedAt(odt(c.openedAt()))
+              .decidedAt(c.decidedAt() == null ? null : odt(c.decidedAt()))
+              .closedAt(c.closedAt() == null ? null : odt(c.closedAt()))
+              .returnDeadlineAt(c.returnDeadlineAt() == null ? null : odt(c.returnDeadlineAt()))
+              .pickupState(c.pickupState())
+              .refundState(it.refundState())
+              .lines(new java.util.ArrayList<>());
+      for (var l : it.lines()) {
+        x.addLinesItem(
+            new com.pmart.claim.api.generated.model.ClaimSearchExportPageItemsInnerLinesInner()
+                .orderLineId(l.orderLineId())
+                .sku(l.sku())
+                .productName(l.productName())
+                .optionLabel(l.optionLabel())
+                .requestedQty(l.requestedQty())
+                .approvedQty(l.approvedQty())
+                .decision(l.decision()));
+      }
+      out.addItemsItem(x);
+    }
+    return ResponseEntity.ok(out);
+  }
+
+  private static java.time.OffsetDateTime odt(java.time.Instant i) {
+    return java.time.OffsetDateTime.ofInstant(i, java.time.ZoneOffset.UTC);
   }
 
   @Override
