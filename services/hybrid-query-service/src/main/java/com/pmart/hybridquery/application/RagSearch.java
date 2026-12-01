@@ -3,6 +3,7 @@ package com.pmart.hybridquery.application;
 import com.pmart.hybridquery.domain.OrderAnswer;
 import com.pmart.hybridquery.domain.OrderQuestion;
 import com.pmart.hybridquery.domain.OrderScope;
+import com.pmart.hybridquery.domain.QuestionIntent;
 import com.pmart.hybridquery.domain.SearchConfidenceEvaluator;
 import com.pmart.hybridquery.domain.SearchConfidenceEvaluator.Decision;
 import com.pmart.hybridquery.domain.SearchHit;
@@ -154,6 +155,12 @@ public class RagSearch {
     if (!props.ordersEnabled() || orders == null) {
       return search(scope, docQuery);
     }
+    QuestionIntent.Classified intent =
+        QuestionIntent.classify(
+            question, who.customer(), false, java.time.LocalDate.now(QuestionIntent.SEOUL_ZONE));
+    if (intent.intent() == QuestionIntent.Intent.ORDER_LIST) {
+      return orderList(who, scope, intent.listQuery());
+    }
     OrderQuestion.Route route = OrderQuestion.route(question, who.customer());
     if (!route.order()) {
       return search(scope, docQuery);
@@ -210,6 +217,88 @@ public class RagSearch {
       return search(scope, docQuery).withOrders(none);
     }
     return orderAnswer(hits, cards, asOf, ms);
+  }
+
+  /**
+   * 내 주문 목록(지시서 1011 §6.1 ORDER_LIST) — 본인 범위(OrderScope) + 상태·기간 조건(질문에서 바꾼 값), 최근 확정 순. 0건은 정상 빈
+   * 목록(READY, 문서 검색으로 넘기지 않음). 검색 장애는 UNAVAILABLE.
+   */
+  private Result orderList(Asker who, String scope, QuestionIntent.OrderListQuery q) {
+    var filter = OrderScope.filter(who.customer(), who.subject(), who.roles(), who.centers());
+    Map<String, Long> ms = new LinkedHashMap<>();
+    if (filter.isEmpty()) {
+      return new Result(
+          Exit.ORDER,
+          List.of(),
+          NO_DECISION,
+          null,
+          0,
+          ms,
+          OrderAnswer.list(List.of(), q.label()),
+          new Orders(OrderStatus.READY, List.of(), null));
+    }
+    List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
+    if (!q.statuses().isEmpty()) {
+      f.add(Map.of("terms", Map.of("status", q.statuses())));
+    }
+    if (q.from() != null && q.to() != null) {
+      f.add(
+          Map.of(
+              "range",
+              Map.of("confirmedAt", Map.of("gte", q.from().toString(), "lt", q.to().toString()))));
+    }
+    long t0 = System.nanoTime();
+    List<JsonNode> hits;
+    try {
+      hits = orders.recent(props.orders().alias(), f, props.orders().size());
+    } catch (RuntimeException e) {
+      ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+      log.warn("RAG 주문 목록 실패 scope={} — {}", scope, e.getClass().getSimpleName());
+      return new Result(
+          Exit.ORDER,
+          List.of(),
+          NO_DECISION,
+          null,
+          0,
+          ms,
+          OrderAnswer.UNAVAILABLE,
+          new Orders(OrderStatus.UNAVAILABLE, List.of(), null));
+    }
+    ms.put("orders", (System.nanoTime() - t0) / 1_000_000);
+    log.info(
+        "RAG 검색 끝=ORDER_LIST scope={} 상태조건={} 기간조건={} 건수={} ms={}",
+        scope,
+        !q.statuses().isEmpty(),
+        q.from() != null,
+        hits.size(),
+        ms);
+    List<OrderCard> cards = hits.stream().map(RagSearch::card).toList();
+    String asOf =
+        hits.stream()
+            .map(h -> h.path("indexedAt").asString(null))
+            .filter(java.util.Objects::nonNull)
+            .max(String::compareTo)
+            .orElse(null);
+    List<OrderAnswer.Item> items = hits.stream().map(RagSearch::item).toList();
+    return new Result(
+        Exit.ORDER,
+        List.of(),
+        NO_DECISION,
+        null,
+        0,
+        ms,
+        OrderAnswer.list(items, q.label()),
+        new Orders(OrderStatus.READY, cards, asOf));
+  }
+
+  private static OrderAnswer.Item item(JsonNode h) {
+    return new OrderAnswer.Item(
+        h.path("orderNumber").asString(null),
+        h.path("status").asString(""),
+        h.path("lines").path(0).path("productName").asString(null),
+        h.path("lines").size(),
+        instant(h.path("arrivalWindow").path("start").asString(null)),
+        instant(h.path("arrivalWindow").path("end").asString(null)));
   }
 
   private static Result orderAnswer(

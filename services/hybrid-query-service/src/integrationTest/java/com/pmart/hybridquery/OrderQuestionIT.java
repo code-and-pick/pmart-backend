@@ -331,6 +331,34 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     assertThat(policy.path("orders").isMissingNode() || policy.path("orders").isNull()).isTrue();
   }
 
+  /**
+   * 내 주문 목록(지시서 1011 §6.1 ORDER_LIST): 본인·숨기지 않은 주문만, 상태·기간 조건을 질문에서 바꿔 걸고, 0건은 정상 빈 목록(문서로 넘기지
+   * 않음).
+   */
+  @Test
+  void customerOrderListWithConditions() {
+    JsonNode all = ask(TestJwt.customer("CUS-A"), "내 주문 목록 보여줘");
+    assertThat(all.path("exit").asString()).isEqualTo("ORDER");
+    assertThat(all.path("orders").path("status").asString()).isEqualTo("READY");
+    assertThat(all.path("orders").path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A", "ORD-A2"); // 최근 확정 순, 숨긴 주문·남의 주문 없음
+    assertThat(all.path("answer").asString()).isEqualTo("주문 2건을 최근 순으로 보여 드려요.");
+
+    JsonNode done = ask(TestJwt.customer("CUS-A"), "배송 완료된 주문 내역");
+    assertThat(done.path("orders").path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A2");
+
+    // 0건 — 정상 빈 목록(문서 검색으로 넘기지 않고, 주문번호를 묻지 않는다)
+    JsonNode cancelled = ask(TestJwt.customer("CUS-A"), "지난달 취소된 주문");
+    assertThat(cancelled.path("exit").asString()).isEqualTo("ORDER");
+    assertThat(cancelled.path("orders").path("status").asString()).isEqualTo("READY");
+    assertThat(cancelled.path("orders").path("items").size()).isZero();
+    assertThat(cancelled.path("answer").asString()).isEqualTo("지난달 · 취소 주문이 없어요.");
+    assertThat(cancelled.toString()).doesNotContain("우유", "CUS-B");
+  }
+
   /** BR-115 ③ 고객 FAQ — 옛 customer-assistant 와 같은 모양(분류·태그 뗀 질문·안정된 faqId·검색·분류별 수), 고객만. */
   @Test
   void customerFaqListAndDetail() {

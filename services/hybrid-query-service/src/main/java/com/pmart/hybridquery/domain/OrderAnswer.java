@@ -86,6 +86,19 @@ public final class OrderAnswer {
     return items.size() == 1 ? first : first + " 최근 주문 " + items.size() + "건을 함께 보여 드려요.";
   }
 
+  /**
+   * 주문 목록 답(지시서 1011 §6.1 ORDER_LIST). 0건은 정상 빈 목록 — 주문번호를 묻지 않고 조건에 맞는 주문이 없다고만 말한다.
+   *
+   * @param label 조건 설명(없으면 빈 문자열)
+   */
+  public static String list(List<Item> items, String label) {
+    String what = label.isEmpty() ? "" : label + " ";
+    if (items.isEmpty()) {
+      return what + "주문이 없어요.";
+    }
+    return what + "주문 " + items.size() + "건을 최근 순으로 보여 드려요.";
+  }
+
   public static final String NO_MATCH = "찾은 주문이 없어요. 주문번호(8자리)를 알려 주시면 다시 찾아볼게요.";
   public static final String UNAVAILABLE = "지금은 주문 정보를 불러올 수 없어요. 잠시 뒤 다시 물어봐 주세요.";
 }
