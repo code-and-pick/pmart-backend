@@ -1,5 +1,5 @@
 {
- "startedAt": "2026-12-01T11:57:51+0900",
+ "startedAt": "2026-12-01T16:40:06+0900",
  "source": {
   "products": 505,
   "pages": 6,
@@ -24,15 +24,14 @@
  },
  "byClass": {
   "INTENTIONALLY_EXCLUDED": 4,
-  "SOURCE_DATA_GAP": 11
+  "SOURCE_DATA_GAP": 2
  },
  "byClassField": {
   "INTENTIONALLY_EXCLUDED:carriedMfcIds": 3,
   "SOURCE_DATA_GAP:primaryCategoryId": 2,
-  "INTENTIONALLY_EXCLUDED:basePrice": 1,
-  "SOURCE_DATA_GAP:handlingRow": 9
+  "INTENTIONALLY_EXCLUDED:basePrice": 1
  },
- "productsClean": 501,
+ "productsClean": 502,
  "skus": {
   "total": 505,
   "singleSkuProducts": 505,
@@ -55,6 +54,21 @@
  "availabilityCurrent": {
   "available": true,
   "rows": 2525,
+  "handlingRowNone": {
+   "count": 9,
+   "pairs": [
+    "MFC-BJG-01:E-00000504",
+    "MFC-BNG-01:E-00000504",
+    "MFC-CHC-01:E-00000504",
+    "MFC-MOKPO-01:E-00000504",
+    "MFC-SEJ-01:E-00000504",
+    "MFC-BNG-01:E-00000505",
+    "MFC-CHC-01:E-00000505",
+    "MFC-MOKPO-01:E-00000505",
+    "MFC-SEJ-01:E-00000505"
+   ],
+   "meaning": "행 없음 = 꺼짐(mfc-inventory 규칙, 2026-12-01 사용자 결정 (가))"
+  },
   "note": "지금 원천(mfc-inventory 계산) ↔ 마지막 발행 ↔ ES 3단계(C-3). available=false 면 0.55.0 배포 전 — 미검증"
  },
  "availability": {
@@ -94,8 +108,8 @@
   "multiOption": "다중 SKU·옵션 지원 미완(product-content ContentQueries 는 SKU·옵션 1개일 때만 연결, hybrid-query 완전성은 대표 SKU 만) — 지금 LAN 은 전부 단일 SKU"
  },
  "productsByClass": {
-  "INTENTIONALLY_EXCLUDED": 3,
-  "SOURCE_DATA_GAP": 4
+  "SOURCE_DATA_GAP": 2,
+  "INTENTIONALLY_EXCLUDED": 3
  },
  "decisions": {
   "PRD-219ca4ec-e604-4d67-bad2-c035422d89bf": {

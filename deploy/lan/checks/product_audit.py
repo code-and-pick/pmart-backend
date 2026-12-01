@@ -320,6 +320,7 @@ def main():
 
     # 4-0. 지금 원천 값(C-3, mfc-inventory 0.55.0 availability-current-exports — 발행기와 같은 계산을 지금, 발행 없음)
     current, current_ok = {}, True
+    handling_none = []  # 취급 설정 행 없음 = 꺼짐과 같은 뜻(사용자 결정 (가)) — 문제로 세지 않음
     for c in CENTERS:
         cur = None
         try:
@@ -464,7 +465,9 @@ def main():
                             f("VERIFICATION_UNAVAILABLE", "availability.current", f"{c}:{x} 지금 값 내보내기에 없음(sku_projection 에 없음)", None)
                         else:
                             if cu.get("handlingRow") == "NONE":
-                                f("SOURCE_DATA_GAP", "handlingRow", f"{c}:{x} 취급 설정 행 없음(OFF 와 다름)", None)
+                                # 2026-12-01 사용자 결정 (가): mfc-inventory 는 행 없음을 꺼짐으로 본다(끄기 요청도 changed=false — 행을 만들지 않음).
+                                # 문제로 세지 않고 따로 센다
+                                handling_none.append(f"{c}:{x}")
                             if ex is not None:
                                 for k in ("handlingEnabled", "availableQty", "shippableAvailableQty"):
                                     if cu.get(k) != ex.get(k):
@@ -544,6 +547,8 @@ def main():
                  "representativePolicy": "상세 skus[0](product 계약에 대표 표시 칸 없음)"},
         "centers": {"target": CENTERS, "excluded": centers_excluded},
         "availabilityCurrent": {"available": current_ok, "rows": len(current),
+                                "handlingRowNone": {"count": len(handling_none), "pairs": handling_none[:20],
+                                                    "meaning": "행 없음 = 꺼짐(mfc-inventory 규칙, 2026-12-01 사용자 결정 (가))"},
                                 "note": "지금 원천(mfc-inventory 계산) ↔ 마지막 발행 ↔ ES 3단계(C-3). available=false 면 0.55.0 배포 전 — 미검증"},
         "availability": {"expectedPairs": len(expected_pairs), "exportRows": len(export), "esRows": avail_total,
                          "esRowsRead": len(avail_hits), "esCheckpoints": avail_checkpoints, "esOnlyStale": stale_avail},
