@@ -36,6 +36,11 @@ import tools.jackson.databind.ObjectMapper;
       "pmart.rag-query.products.enabled=true",
       "pmart.search.create-indices=false",
       "pmart.search.low-stock-threshold=10",
+      "pmart.search.nutrition.low-sugar-g=5",
+      "pmart.search.nutrition.low-sugar-ml=2.5",
+      "pmart.search.nutrition.low-sodium-mg=120",
+      "pmart.search.nutrition.high-protein-g=11",
+      "pmart.search.nutrition.high-protein-ml=5.5",
       // 업무 API 주소는 닿지 않는 곳 — 부르면 실패해 결과가 UNKNOWN·빈 경로가 된다
       "pmart.search.product-base-url=http://localhost:1",
       "pmart.search.content-base-url=http://localhost:1",
@@ -229,6 +234,18 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
          "basePrice":9000,"priceVersion":1,"saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":1,
          "carriedMfcIds":["MFC-1"]}
         """);
+    // 영양 낱말(§6.2) — 100g 당 당류 3g(저당)·30g
+    for (String[] c : new String[][] {{"S-1", "무설탕 쿠키", "3"}, {"S-2", "달달 쿠키", "30"}}) {
+      doc(
+          "products",
+          c[0],
+          """
+          {"productId":"%s","name":"%s","categoryIds":["p99"],"primaryCategoryId":"p99","categoryScope":["p99"],
+           "basePrice":2000,"priceVersion":1,"saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":1,
+           "carriedMfcIds":["MFC-1"],"nutrition":{"basisUnit":"G","sugarsG":%s}}
+          """
+              .formatted(c[0], c[1], c[2]));
+    }
     // 상품 비교(§8.2) — 영양 기준이 같은 두 상품, 원산지는 하나만 있음
     for (String[] c :
         new String[][] {
@@ -331,5 +348,13 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     assertThat(ramen).as(lastExit).contains("R-1").doesNotContain("D-1", "K-1");
     // "라면 냄비" — 라면 카테고리 안에는 없으니 거르지 않은 검색 그대로(냄비가 나온다)
     assertThat(ids("라면 냄비")).as(lastExit).contains("K-1");
+  }
+
+  /** 영양 강조 낱말("저당 쿠키")은 기존 영양 필터로 — 원천 영양 값으로만(지시서 1011 §6.2). */
+  @Test
+  void nutritionWordBecomesNutritionFilter() {
+    stubEmbed();
+    assertThat(ids("저당 쿠키")).as(lastExit).containsExactly("S-1");
+    assertThat(ids("쿠키")).as(lastExit).contains("S-1", "S-2");
   }
 }

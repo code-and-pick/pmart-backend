@@ -14,7 +14,9 @@ import com.pmart.hybridquery.product.application.CorrectedSearch;
 import com.pmart.hybridquery.product.application.ProductAvailability;
 import com.pmart.hybridquery.product.application.ProductSearch;
 import com.pmart.hybridquery.product.application.SearchActivity;
+import com.pmart.hybridquery.product.domain.LabelRules;
 import com.pmart.hybridquery.product.domain.ListAvailability;
+import com.pmart.hybridquery.product.domain.NutritionWords;
 import com.pmart.hybridquery.product.domain.PriceCondition;
 import com.pmart.hybridquery.product.domain.QueryPreference;
 import com.pmart.hybridquery.product.domain.SearchRules;
@@ -94,8 +96,10 @@ public class ProductSearchController implements SearchApi {
     long started = System.nanoTime();
     String typed = q; // 최근 검색어·검색 기록은 고객이 친 그대로
     // 검색어 안의 가격 조건(지시서 1011 §6.2): 파라미터가 없을 때만 — 파라미터가 이긴다. 뗀 검색어로 찾는다
+    // 모든 쪽에서 같은 규칙으로 — 다음 쪽도 같은 검색어를 보내므로 첫 쪽과 같은 조건이 된다(2026-12-01 고침: 전에는 첫 쪽만 풀어 둘째 쪽부터
+    // 가격 조건이 빠졌다)
     PriceCondition.Parsed parsed =
-        minPrice == null && maxPrice == null && cursor == null
+        minPrice == null && maxPrice == null
             ? PriceCondition.parse(q)
             : new PriceCondition.Parsed(q, null, null, "");
     boolean fromQuery = parsed.min() != null || parsed.max() != null;
@@ -105,8 +109,22 @@ public class ProductSearchController implements SearchApi {
       maxPrice = parsed.max();
     }
     // 취향·평가 낱말("저렴한·맛있는·추천")은 거르는 조건이 아니다 — 필수 키워드에서 뗀다(지시서 1011 §8.1). 정렬은 바꾸지 않는다
-    if (cursor == null) {
-      q = QueryPreference.strip(q).query();
+    q = QueryPreference.strip(q).query();
+    // 영양 강조 낱말("저당 과자")은 기존 영양 필터로(지시서 1011 §6.2) — 원천 영양 값으로만, 화면에서 영양 필터를 이미 골랐으면 그것을 따른다
+    List<String> effectiveFilters = filters;
+    {
+      NutritionWords.Parsed nw = NutritionWords.parse(q);
+      boolean picked =
+          filters != null
+              && filters.stream()
+                  .anyMatch(f -> f != null && f.startsWith(LabelRules.NUTRITION_KEY + "."));
+      if (!nw.options().isEmpty() && !picked) {
+        q = nw.query();
+        effectiveFilters = new java.util.ArrayList<>(filters == null ? List.of() : filters);
+        for (String o : nw.options()) {
+          effectiveFilters.add(LabelRules.NUTRITION_KEY + "." + o);
+        }
+      }
     }
     ProductSearch.PriceRange price;
     try {
@@ -123,7 +141,7 @@ public class ProductSearchController implements SearchApi {
               mfcId,
               Boolean.TRUE.equals(includeNotCarried),
               price,
-              SearchRules.parseFilters(filters),
+              SearchRules.parseFilters(effectiveFilters),
               Boolean.TRUE.equals(onSale),
               SearchRules.sort(sort),
               size,

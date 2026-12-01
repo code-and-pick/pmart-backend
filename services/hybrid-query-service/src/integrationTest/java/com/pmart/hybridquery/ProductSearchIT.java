@@ -569,6 +569,14 @@ class ProductSearchIT extends com.pmart.common.test.PostgresContainerSupport {
     JsonNode only = search("?q=2천원 이하&includeNotCarried=true&sort=PRICE_ASC");
     assertThat(ids(only)).containsExactly("P-3", "P-1"); // 1500·1900
 
+    // 다음 쪽도 같은 검색어 → 같은 가격 조건(2026-12-01 고침 — 전에는 첫 쪽만)
+    JsonNode first = search("?q=두부 3천원 이하&mfcId=MFC-1&size=1");
+    String next = first.path("page").path("nextCursor").asString();
+    JsonNode second = search("?q=두부 3천원 이하&mfcId=MFC-1&size=1&cursor=" + next);
+    assertThat(second.path("appliedPriceRange").path("max").asLong()).isEqualTo(3000L);
+    assertThat(ids(first).size() + ids(second).size()).isEqualTo(2); // P-1·P-2
+    assertThat(ids(second)).doesNotContainAnyElementsOf(ids(first));
+
     // 가격 조건이 없으면 null, 취향("저렴한")은 조건이 아니다
     assertThat(search("?q=두부&mfcId=MFC-1").path("appliedPriceRange").isNull()).isTrue();
     assertThat(search("?q=저렴한 두부&mfcId=MFC-1").path("appliedPriceRange").isNull()).isTrue();
