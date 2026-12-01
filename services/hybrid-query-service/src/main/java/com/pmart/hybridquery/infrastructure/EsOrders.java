@@ -28,6 +28,8 @@ public class EsOrders {
   /** 꺼내는 칸(access 는 범위 판정용이라 꺼내지 않는다). */
   static final List<String> SOURCE =
       List.of(
+          "completedAt",
+          "cancelledAt",
           "orderId",
           "orderNumber",
           "status",

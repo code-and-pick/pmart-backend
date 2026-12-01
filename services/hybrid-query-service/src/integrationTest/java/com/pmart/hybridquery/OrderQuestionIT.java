@@ -711,12 +711,35 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     assertThat(policy.path("orders").path("status").asString()).isEqualTo("READY");
     assertThat(policy.path("orders").path("items").get(0).path("orderId").asString())
         .isEqualTo("ORD-A");
+    // 주문+정책 사실 묶음(지시서 1011 §8.3): 취소 질문 — 가능 여부 단정 없이 안내, 확인 질문 없음
+    assertThat(policy.path("orderPolicy").path("claimType").asString()).isEqualTo("CANCEL");
+    assertThat(policy.path("orderPolicy").path("facts").path("statusLabel").asString())
+        .isEqualTo("배송 중");
+    assertThat(policy.path("orderPolicy").path("questions").size()).isZero();
+    // 받은 주문의 반품 질문 — 사실·확인 질문, "가능/불가" 결론 없음
+    JsonNode ret = askAbout(a, "이거 반품 할 수 있나요?", "ORD-A2");
+    JsonNode op = ret.path("orderPolicy");
+    assertThat(op.path("claimType").asString()).isEqualTo("RETURN");
+    assertThat(op.path("facts").path("orderId").asString()).isEqualTo("ORD-A2");
+    assertThat(op.path("facts").path("status").asString()).isEqualTo("COMPLETED");
+    assertThat(op.path("questions"))
+        .extracting(JsonNode::asString)
+        .containsExactly("상품을 개봉하거나 사용하셨나요?", "상품에 파손·오배송·품질 문제가 있나요?");
+    assertThat(op.path("factsAsOf").asString()).isEqualTo("2026-11-30T09:30:00Z");
+    assertThat(op.path("note").asString()).contains("신청할 때 확정");
+    assertThat(ret.toString()).doesNotContain("반품 가능합니다", "반품할 수 없");
+    // 주문 질문·남의 주문에는 없다
+    assertThat(when.path("orderPolicy").isNull() || when.path("orderPolicy").isMissingNode())
+        .isTrue();
 
     for (String notMine : List.of("ORD-B", "ORD-AH", "ORD-NOPE")) {
       JsonNode r = askAbout(a, "언제 와요?", notMine);
       assertThat(r.path("exit").asString()).as(notMine).isNotEqualTo("ORDER");
       assertThat(r.path("orders").path("status").asString()).as(notMine).isEqualTo("NO_MATCH");
       assertThat(r.path("orders").path("items").size()).as(notMine).isZero();
+      assertThat(r.path("orderPolicy").isNull() || r.path("orderPolicy").isMissingNode())
+          .as(notMine)
+          .isTrue();
     }
   }
 

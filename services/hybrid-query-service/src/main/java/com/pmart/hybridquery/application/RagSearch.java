@@ -85,7 +85,21 @@ public class RagSearch {
       int embeddingCalls,
       Map<String, Long> millis,
       @Nullable String answer,
-      @Nullable Orders orders) {
+      @Nullable Orders orders,
+      com.pmart.hybridquery.domain.OrderPolicy.@Nullable Result orderPolicy) {
+
+    public Result(
+        Exit exit,
+        List<SearchHit> evidence,
+        Decision decision,
+        @Nullable Double vectorTop1Cosine,
+        int embeddingCalls,
+        Map<String, Long> millis,
+        @Nullable String answer,
+        @Nullable Orders orders) {
+      this(
+          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, orders, null);
+    }
 
     public Result(
         Exit exit,
@@ -95,12 +109,26 @@ public class RagSearch {
         int embeddingCalls,
         Map<String, Long> millis,
         @Nullable String answer) {
-      this(exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, null);
+      this(exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, null, null);
     }
 
     Result withOrders(@Nullable Orders o) {
       return new Result(
-          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, o);
+          exit,
+          evidence,
+          decision,
+          vectorTop1Cosine,
+          embeddingCalls,
+          millis,
+          answer,
+          o,
+          orderPolicy);
+    }
+
+    /** 고른 주문 + 정책 질문의 사실 묶음(지시서 1011 §8.3). */
+    Result withOrderPolicy(com.pmart.hybridquery.domain.OrderPolicy.@Nullable Result p) {
+      return new Result(
+          exit, evidence, decision, vectorTop1Cosine, embeddingCalls, millis, answer, orders, p);
     }
   }
 
@@ -377,7 +405,12 @@ public class RagSearch {
     if (orderQuestion) {
       return orderAnswer(hits, cards, asOf, ms);
     }
-    return search(scope, docQuery).withOrders(new Orders(OrderStatus.READY, cards, asOf));
+    // 정책·방법 질문: 문서 답 + 그 주문의 지금 상태 + 사실 묶음·확인 질문(가능 여부는 단정하지 않음 — 지시서 1011 §8.3)
+    return search(scope, docQuery)
+        .withOrders(new Orders(OrderStatus.READY, cards, asOf))
+        .withOrderPolicy(
+            com.pmart.hybridquery.domain.OrderPolicy.of(
+                question, hits.get(0), cards.get(0).productSummary(), java.time.Instant.now()));
   }
 
   private static OrderCard card(JsonNode h) {
