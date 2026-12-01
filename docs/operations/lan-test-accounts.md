@@ -14,6 +14,7 @@ LAN 시험에 쓰는 직원 계정과 역할·센터를 한곳에 모은 목록�
 | `claude-dev` | `OPERATOR_ADMIN` | 모든 센터 | `keycloak-claude-dev-password` | 관리자 시험, 백오피스 관리자 메뉴, RAG 확인(`rag_e2e.py`) |
 | `test-cs-rider@pmart.com` | `CS_AGENT`·`RIDER_OPS` | 모든 센터 | `keycloak-test-cs-rider@pmart.com-password` | 고객센터·라이더 운영·지원센터 메뉴 |
 | `claude-approver` | 승인 역할들 + `HR_ADMIN` + `MD`(2026-11-22 동의어 요청) | — | `keycloak-claude-approver-password` | 승인함, 인사팀 앱(직원 등록·권한 관리) |
+| `claude-md` | `MD` | `MFC-BJG-01`(토큰 기준) | `keycloak-claude-md-password` | MD 시험 계정 — 직원 번호 `OP-3faa5aad-2eec-4282-9a13-db0eb9e3aa48`(인사 등록·발급은 이전에 끝나 있었고, 2026-12-01 비밀번호 파일을 만들어 로그인 확인). 주문 답 시험: 주문번호로 물어도 주문을 보지 않고 문서로(exit HYBRID, orders 없음) |
 | `claude-mfc-sup` | `MFC_SUPERVISOR` | `MFC-BJG-01`·`MFC-MOKPO-01`·`MFC-SEJ-01`·`MFC-CHC-01`·`MFC-BNG-01`(2026-11-24 다섯 센터 — 사용자 "claude-mfc-sup 를 다섯 센터로 넓혀") | `keycloak-claude-mfc-sup-password` | MFC 백오피스(:8445), 센터 관리자 시험 — 직원 번호 `OP-88399b05-87b7-48e2-aa33-229a3ab36f93`(2026-11-16 로그인 확인) |
 | `claude-mfc-wrk` | `MFC_WORKER` | `MFC-BJG-01`·`MFC-MOKPO-01`·`MFC-SEJ-01`·`MFC-CHC-01`·`MFC-BNG-01`(2026-11-26 토큰으로 확인 — 옛 `MFC-SEED-01` 은 R-46 에서 `MFC-BJG-01`) | `keycloak-claude-mfc-wrk-password` | 시뮬레이터 작업자·`mfc_e2e.py` — 직원 번호 `OP-d696814f-4cd7-4263-86a6-032b591e5b42` |
 | `claude-mfc-sup-mk` | `MFC_SUPERVISOR` | `MFC-MOKPO-01` | `keycloak-claude-mfc-sup-mk-password` | 2호점 목포 MFC 센터 관리자(R-39, 2026-11-22 인사 등록·권한 승인 `AP-c2214661-…`) — 직원 번호 `OP-d9fbce5f-26ba-47aa-9cd2-fafd52ca8916`, 메일 `claude-mfc-sup-mk@pmart.com` |
@@ -143,3 +144,5 @@ LAN 시험에 쓰는 직원 계정과 역할·센터를 한곳에 모은 목록�
 
 ## 4. 고칠 때
 - 계정을 더하거나 역할·센터를 바꾸면 이 문서를 같이 고친다. 70명을 다시 만들거나 확인하려면 위 스크립트(`--check`).
+
+- 2026-12-01 목포 MFC 시험 고객(`CU-d58124e3-…`) 주문 `27932024`(2026-11-23 COMPLETED)를 **숨김**(사용자 지시 — 주문 답 시험, 되돌리기 없음). 확인: 고객 주문 목록 6→5, 고객이 번호로 물으면 NO_MATCH, 상담원 `claude-cs` 는 번호로 찾음.
