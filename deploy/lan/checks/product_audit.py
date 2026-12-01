@@ -162,9 +162,48 @@ def java_clip(d, limit=400):
     return cut.decode("utf-16-le")
 
 
-def semantic_hash(name, path, description):
+TAG_DECISIONS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
+                                  "services", "search-service", "src", "main", "resources", "semantic",
+                                  "tag-decisions.json")
+
+
+def load_tag_decisions(path=TAG_DECISIONS_FILE):
+    """사람이 확정한 꼬리표(지시서 1011 §4.4) → 상품별 결정 지문 — Java TagDecisions.fingerprint 와 같은 글자."""
+    try:
+        doc = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    by = {}
+    for d in doc.get("decisions", []):
+        pid, tag = d.get("productId"), d.get("tag")
+        if not pid or not tag:
+            continue
+        f = by.setdefault(pid, {"remove": [], "replace": {}, "keep": []})
+        k = d.get("decision")
+        if k == "REMOVE" and tag not in f["remove"]:
+            f["remove"].append(tag)
+        elif k == "REPLACE":
+            f["replace"][tag] = d.get("replacement") or ""
+        elif k == "KEEP":
+            f["keep"].append(tag)
+    ver = doc.get("version") or "unversioned"
+    out = {}
+    for pid, f in by.items():
+        rm = "[" + ", ".join(sorted(f["remove"])) + "]"
+        rp = "{" + ", ".join(f"{k}={v}" for k, v in sorted(f["replace"].items())) + "}"
+        kp = "[" + ", ".join(f["keep"]) + "]"
+        out[pid] = f"{ver}|r={rm}|p={rp}|k={kp}"
+    return out
+
+
+TAG_FP = load_tag_decisions()
+
+
+def semantic_hash(name, path, description, product_id=None):
     d = java_clip(description)
-    text = f"{name}\n{'>'.join(path)}\n{d}\n{EMBED_MODEL}\n{TAG_MODEL}\n{PROMPT_VERSION}"
+    fp = TAG_FP.get(product_id) if product_id else None
+    tag_model = TAG_MODEL + "#" + fp if fp else TAG_MODEL  # SemanticEnricher 와 같게(사람 결정이 있는 상품만)
+    text = f"{name}\n{'>'.join(path)}\n{d}\n{EMBED_MODEL}\n{tag_model}\n{PROMPT_VERSION}"
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
 
@@ -461,7 +500,7 @@ def main():
                     if not path and d.get("primaryCategoryId"):
                         # 대표 카테고리가 지금 발효 트리에 없다 — 원천(product) 공백. 뒤 작업도 빈 경로로 벡터를 만든다(해시는 빈 경로로 비교)
                         f("SOURCE_DATA_GAP", "primaryCategoryId", f"발효 트리에 {d.get('primaryCategoryId')} 없음", None)
-                    want_h = semantic_hash(card.get("name") or "", path, (card.get("search") or {}).get("description"))
+                    want_h = semantic_hash(card.get("name") or "", path, (card.get("search") or {}).get("description"), pid)
                     if doc.get("semanticHash") != want_h:
                         f("VECTOR_STALE", "semanticHash", want_h[:12], (doc.get("semanticHash") or "")[:12])
                     want_m = f"{EMBED_MODEL}+{TAG_MODEL}"  # SemanticEnricher: 임베딩 모델 + "+" + 꼬리표 모델

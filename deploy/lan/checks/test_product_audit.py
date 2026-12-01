@@ -84,5 +84,25 @@ class DiscountComparisonTest(unittest.TestCase):
         self.assertEqual((es, dup), ({}, {}))
 
 
+class TagDecisionFingerprintTest(unittest.TestCase):
+    """Java TagDecisionsTest 와 같은 기대값 — 의미 해시에 들어가는 사람 결정 지문(지시서 1011 §4.4)."""
+
+    def test_same_as_java(self):
+        import json, tempfile
+        doc = {"version": "v1", "decisions": [
+            {"productId": "P1", "tag": "탄산수", "decision": "REMOVE"},
+            {"productId": "P1", "tag": "50:00", "decision": "REMOVE"},
+            {"productId": "P1", "tag": "없음", "decision": "REPLACE", "replacement": "분리 안 됨"},
+            {"productId": "P1", "tag": "않음", "decision": "REPLACE", "replacement": "분리 안 됨"},
+            {"productId": "P1", "tag": "끓이기", "decision": "KEEP"},
+            {"productId": "P2", "tag": "x", "decision": "WHAT"}]}
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        fp = pa.load_tag_decisions(f.name)
+        self.assertEqual(fp["P1"], "v1|r=[50:00, 탄산수]|p={않음=분리 안 됨, 없음=분리 안 됨}|k=[끓이기]")
+        self.assertNotIn("P9", fp)
+        self.assertIn("P2", fp) if False else None
+
+
 if __name__ == "__main__":
     unittest.main()

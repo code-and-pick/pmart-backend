@@ -1,6 +1,7 @@
 package com.pmart.search.application;
 
 import com.pmart.search.domain.SemanticRules;
+import com.pmart.search.domain.TagDecisions;
 import com.pmart.search.infrastructure.CategoryTreeClient;
 import com.pmart.search.infrastructure.OllamaClient;
 import com.pmart.search.infrastructure.SearchIndex;
@@ -35,6 +36,9 @@ public class SemanticEnricher {
   private final ObjectMapper mapper;
   private final Clock clock;
 
+  /** 사람이 확정한 꼬리표(semantic/tag-decisions.json, 지시서 1011 §4.4). 파일이 없거나 읽지 못하면 결정 없음. */
+  private final TagDecisions decisions;
+
   public SemanticEnricher(
       SemanticProperties props,
       SearchIndex index,
@@ -48,6 +52,15 @@ public class SemanticEnricher {
     this.categories = categories;
     this.mapper = mapper;
     this.clock = clock;
+    TagDecisions d = TagDecisions.EMPTY;
+    try (var in =
+        new org.springframework.core.io.ClassPathResource("semantic/tag-decisions.json")
+            .getInputStream()) {
+      d = TagDecisions.from(mapper.readTree(in));
+    } catch (java.io.IOException | RuntimeException e) {
+      log.warn("꼬리표 결정 파일을 읽지 못함 — 결정 없이: {}", e.getClass().getSimpleName());
+    }
+    this.decisions = d;
   }
 
   @Scheduled(
@@ -164,7 +177,13 @@ public class SemanticEnricher {
             primary == null ? List.of() : categories.path(primary),
             d.path("description").asString(null),
             d.path("originText").asString(null));
-    String hash = SemanticRules.hash(s, props.embeddingModel(), props.tagModel());
+    // 사람 결정이 있는 상품은 결정 지문을 꼬리표 모델 자리에 붙여 해시에 넣는다 — 결정이 바뀐 상품만 다시 만든다
+    String fp = decisions.fingerprint(s.productId());
+    String hash =
+        SemanticRules.hash(
+            s,
+            props.embeddingModel(),
+            fp.isEmpty() ? props.tagModel() : props.tagModel() + "#" + fp);
     // 원문 해시가 같아도 실제 입력 해시가 없으면(지금 태그로 만든 벡터인지 증명 못 함 — 지시서 1011 §4.4·사용자 "기존 입력 미검증도 포함")
     // 다시 만든다. 입력 해시가 생긴 뒤로는 원문·모델이 바뀐 것만.
     if (!force
@@ -179,6 +198,7 @@ public class SemanticEnricher {
               ollama.generateJson(SemanticRules.tagPrompt(s), props.tagTimeout()),
               s.name(),
               mapper);
+      tags = decisions.apply(s.productId(), tags); // 사람 결정이 이긴다(지운 말·바꾼 말·확인한 말)
       String text = SemanticRules.embeddingText(s, tags);
       float[] vector = ollama.embed(List.of(text), props.tagTimeout()).get(0);
       Map<String, Object> doc = new LinkedHashMap<>();
