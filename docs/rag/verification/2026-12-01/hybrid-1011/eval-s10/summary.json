@@ -1,0 +1,56 @@
+{
+ "at": "2026-12-01T15:26:40+0900",
+ "gateway": "http://192.168.0.40:8080/api/v1",
+ "mfc": "MFC-BJG-01",
+ "repeat": 5,
+ "category": {
+  "queries": 8,
+  "meanPrecisionAt10": 1.0,
+  "exits": {
+   "ES": 4,
+   "VECTOR": 4,
+   "OTHER": 0
+  }
+ },
+ "price": {
+  "queries": 5,
+  "violations": 0
+ },
+ "intent": {
+  "cases": 7,
+  "correct": 7
+ },
+ "access": {
+  "cases": 3,
+  "correct": 3
+ },
+ "latencyMs": {
+  "product": {
+   "n": 20,
+   "p50": 51.8,
+   "p95": 80.0
+  },
+  "product_vector": {
+   "n": 20,
+   "p50": 64.3,
+   "p95": 188.6
+  },
+  "rag": {
+   "n": 14,
+   "p50": 71.1,
+   "p95": 333.5
+  },
+  "orders": {
+   "n": 5,
+   "p50": 31.0,
+   "p95": 50.9
+  }
+ },
+ "notVerified": [
+  "주문이 있는 고객의 주문 목록·고른 주문 질문(orderPolicy) — 이 계정은 주문 0건(통합 시험·목포 시험 고객 그림자 비교로만)",
+  "다른 고객 커서·범위 밖 센터 — 통합 시험으로만",
+  "장애(임베딩 지연·생성 과부하·ES 오류) 주입 — LAN 에서 일부러 끊지 않음(통합 시험 HybridFallbackIT 등)",
+  "SKU 옵션 차이 — LAN 상품이 모두 단일 SKU(MultiOptionAvailabilityIT 로만)",
+  "Recall@K — 카테고리 전체 상품 수 대비 재현율은 이 표본에서 계산하지 않음"
+ ]
+}

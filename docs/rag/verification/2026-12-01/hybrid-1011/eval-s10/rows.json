@@ -1,0 +1,220 @@
+{
+ "category": [
+  {
+   "query": "라면",
+   "status": 200,
+   "exit": "ES:NAME_MATCH:5/5",
+   "returned": 9,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "매운 라면",
+   "status": 200,
+   "exit": "VECTOR:LOW_RATIO:1/5",
+   "returned": 6,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "국물 라면",
+   "status": 200,
+   "exit": "VECTOR:TOP1_PARTIAL:0/5",
+   "returned": 9,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "매운라면",
+   "status": 200,
+   "exit": "VECTOR:TOP1_PARTIAL:0/4",
+   "returned": 8,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "저렴한 라면",
+   "status": 200,
+   "exit": "ES:NAME_MATCH:5/5",
+   "returned": 9,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "맛있는 라면",
+   "status": 200,
+   "exit": "ES:NAME_MATCH:5/5",
+   "returned": 9,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "우유",
+   "status": 200,
+   "exit": "ES:NAME_MATCH:5/5",
+   "returned": 10,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  },
+  {
+   "query": "저지방 우유",
+   "status": 200,
+   "exit": "VECTOR:LOW_RATIO:2/5",
+   "returned": 10,
+   "precisionAt10": 1.0,
+   "offCategory": []
+  }
+ ],
+ "price": [
+  {
+   "query": "매운 라면 3천 원 이하",
+   "status": 200,
+   "applied": {
+    "max": 3000,
+    "min": null,
+    "source": "QUERY",
+    "text": "3천 원 이하"
+   },
+   "returned": 0,
+   "violations": 0,
+   "violating": []
+  },
+  {
+   "query": "라면 5천원 이하",
+   "status": 200,
+   "applied": {
+    "max": 5000,
+    "min": null,
+    "source": "QUERY",
+    "text": "5천원 이하"
+   },
+   "returned": 7,
+   "violations": 0,
+   "violating": []
+  },
+  {
+   "query": "우유 2천원 미만",
+   "status": 200,
+   "applied": {
+    "max": 1999,
+    "min": null,
+    "source": "QUERY",
+    "text": "2천원 미만"
+   },
+   "returned": 2,
+   "violations": 0,
+   "violating": []
+  },
+  {
+   "query": "한우 1만원 이상",
+   "status": 200,
+   "applied": {
+    "max": null,
+    "min": 10000,
+    "source": "QUERY",
+    "text": "1만원 이상"
+   },
+   "returned": 0,
+   "violations": 0,
+   "violating": []
+  },
+  {
+   "query": "과자 1천~3천원",
+   "status": 200,
+   "applied": {
+    "max": 3000,
+    "min": 1000,
+    "source": "QUERY",
+    "text": "1천~3천원"
+   },
+   "returned": 2,
+   "violations": 0,
+   "violating": []
+  }
+ ],
+ "intent": [
+  {
+   "question": "내 주문 목록 보여줘",
+   "status": 200,
+   "expected": "ORDER_LIST",
+   "got": "ORDER_LIST",
+   "ok": true,
+   "exit": "ORDER",
+   "comparison": null
+  },
+  {
+   "question": "지난달 취소된 주문",
+   "status": 200,
+   "expected": "ORDER_LIST",
+   "got": "ORDER_LIST",
+   "ok": true,
+   "exit": "ORDER",
+   "comparison": null
+  },
+  {
+   "question": "최근 7일 주문 내역",
+   "status": 200,
+   "expected": "ORDER_LIST",
+   "got": "ORDER_LIST",
+   "ok": true,
+   "exit": "ORDER",
+   "comparison": null
+  },
+  {
+   "question": "반품 기간이 얼마나 돼요?",
+   "status": 200,
+   "expected": "POLICY",
+   "got": "POLICY",
+   "ok": true,
+   "exit": "HYBRID",
+   "comparison": null
+  },
+  {
+   "question": "주문 취소는 어떻게 하나요?",
+   "status": 200,
+   "expected": "POLICY",
+   "got": "POLICY",
+   "ok": true,
+   "exit": "ES",
+   "comparison": null
+  },
+  {
+   "question": "농심 신라면 120g 5입이랑 진라면 차이가 뭐예요?",
+   "status": 200,
+   "expected": "COMPARE",
+   "got": "COMPARE",
+   "ok": true,
+   "exit": "NO_ANSWER",
+   "comparison": "READY"
+  },
+  {
+   "question": "신라면이랑 진라면 비교",
+   "status": 200,
+   "expected": "COMPARE",
+   "got": "COMPARE",
+   "ok": true,
+   "exit": "NO_ANSWER",
+   "comparison": "NEED_TARGETS"
+  }
+ ],
+ "access": [
+  {
+   "case": "고객 토큰 GET /orders",
+   "status": 200,
+   "expected": 200,
+   "ok": true
+  },
+  {
+   "case": "직원 토큰 GET /orders",
+   "status": 403,
+   "expected": 403,
+   "ok": true
+  },
+  {
+   "case": "토큰 없이 GET /orders",
+   "status": 401,
+   "expected": 401,
+   "ok": true
+  }
+ ]
+}
