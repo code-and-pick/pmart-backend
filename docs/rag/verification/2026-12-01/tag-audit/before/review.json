@@ -1,0 +1,418 @@
+[
+ {
+  "productId": "PRD-07cdd92d-54ec-42aa-937c-09ff40a00457",
+  "name": "펩시 제로슈거 라임향 1.5L",
+  "category": "음료·커피·생수 > 탄산음료 > 콜라·사이다",
+  "tag": "탄산수",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-122f08e5-1f5c-48cc-a9c6-a731e58fb328",
+  "name": "마이셰프 밀푀유나베&칼국수 세트 1044g",
+  "category": "국·탕·찌개 > 탕·찌개",
+  "tag": "2인분",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-1a7e5f55-98b8-4b60-81aa-5e53e0d0bd03",
+  "name": "상하 유기농주스 사과오렌지케일 125ml 4입",
+  "category": "유기농·친환경 > 친환경 가공품",
+  "tag": "오렌:",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-1c4fa477-6744-41af-8bdb-31e636f24701",
+  "name": "프리미엄 Fresh 친환경 당근 500g 배민단독",
+  "category": "유기농·친환경 > 친환경 채소",
+  "tag": "50:00",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-247fe2e8-9e29-4061-8cb6-0974c59efa10",
+  "name": "하이트제로 무알콜 음료 포멜로(자몽맛) 350ml 6개 (무알콜/성인용)",
+  "category": "주류 > 무알콜·비알콜",
+  "tag": "자몽향",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-2922c1d9-5963-4cb6-9b4b-3f1cb3493032",
+  "name": "[냉동]한끼통살 영양주먹밥 곤드레현미 100g 5개입",
+  "category": "밥·도시락 > 볶음밥·덮밥",
+  "tag": "오븐구워",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-2d5ffa12-dcba-46c8-ac59-439dd55640a2",
+  "name": "고려당 복분자주 13도 375ml",
+  "category": "주류 > 과실주·리큐르",
+  "tag": "부드러움",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-2ee23e03-fcf7-45dd-9e59-f2e41d57fe9a",
+  "name": "스팸 클래식 200g 3개입",
+  "category": "햄·어묵·통조림 > 햄·소시지",
+  "tag": "구울",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-2ee23e03-fcf7-45dd-9e59-f2e41d57fe9a",
+  "name": "스팸 클래식 200g 3개입",
+  "category": "햄·어묵·통조림 > 햄·소시지",
+  "tag": "팬구우",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-30d8a5d5-e563-44dc-9ff4-f5cbfcd5bad1",
+  "name": "[2개 묶음] 서울의밤 유자&녹차하이볼 5도 500ml",
+  "category": "주류 > 과실주·리큐르",
+  "tag": "유자하이볼",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-3c631ca4-c22f-4428-9546-31aafddc5a4f",
+  "name": "펠리체티 유기농 펜네 500g",
+  "category": "유기농·친환경 > 친환경 가공품",
+  "tag": "두부",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-3c631ca4-c22f-4428-9546-31aafddc5a4f",
+  "name": "펠리체티 유기농 펜네 500g",
+  "category": "유기농·친환경 > 친환경 가공품",
+  "tag": "밀가루",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-3ec9c466-ff3a-4475-82a3-6077e37e3503",
+  "name": "만세보령농협 빛고운 황진쌀 4kg",
+  "category": "쌀·잡곡·견과 > 쌀·잡곡 > 쌀",
+  "tag": "상품",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-4774e25d-cb7f-4d29-969b-a09e18586dfe",
+  "name": "[냉동]연경 치킨꿔바로우 340g",
+  "category": "분식·야식 > 치킨·피자 > 치킨",
+  "tag": "까만",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-4774e25d-cb7f-4d29-969b-a09e18586dfe",
+  "name": "[냉동]연경 치킨꿔바로우 340g",
+  "category": "분식·야식 > 치킨·피자 > 치킨",
+  "tag": "까만색",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-4774e25d-cb7f-4d29-969b-a09e18586dfe",
+  "name": "[냉동]연경 치킨꿔바로우 340g",
+  "category": "분식·야식 > 치킨·피자 > 치킨",
+  "tag": "까만색",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-4774e25d-cb7f-4d29-969b-a09e18586dfe",
+  "name": "[냉동]연경 치킨꿔바로우 340g",
+  "category": "분식·야식 > 치킨·피자 > 치킨",
+  "tag": "까만색",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-4774e25d-cb7f-4d29-969b-a09e18586dfe",
+  "name": "[냉동]연경 치킨꿔바로우 340g",
+  "category": "분식·야식 > 치킨·피자 > 치킨",
+  "tag": "치킨까만",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-4a65c4a2-ac1b-41f9-a28e-3541a01fa484",
+  "name": "[2개 묶음] 고려당 복분자주 13도 375ml",
+  "category": "주류 > 과실주·리큐르",
+  "tag": "부드러움",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-51dccd36-5aa8-4768-8fa9-c1ba5c964240",
+  "name": "삼양라면 120g 5입",
+  "category": "라면·면 > 봉지라면 > 국물라면",
+  "tag": "끓이기",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-5bfec06a-65bb-47aa-a16c-d53f7bb8fcd7",
+  "name": "3M 화이트 이어플러그",
+  "category": "문구·사무용품 > 사무용품",
+  "tag": "소음차단",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-66ba3ad8-0516-41e6-8da9-8f6880de8a75",
+  "name": "스카치 포장용 테이프 3650 (48mm×40m)ㅣ투명",
+  "category": "문구·사무용품 > 사무용품",
+  "tag": "투명테이프",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-6a392b5c-0704-4f18-80dd-9c8cbe4a9af1",
+  "name": "[2개 묶음] 칠성사이다 제로 500ml",
+  "category": "음료·커피·생수 > 탄산음료 > 콜라·사이다",
+  "tag": "탄산수",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-6c289876-9274-4ce6-8c48-16cd679d89a7",
+  "name": "포스트잇 노트 654ㅣ노랑 - 76mm×76mm",
+  "category": "문구·사무용품 > 사무용품",
+  "tag": "붙이는",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-6d3cb6ff-3402-4895-8158-05be8e7bd1d7",
+  "name": "[6개 묶음] 칠성사이다 제로 250ml",
+  "category": "음료·커피·생수 > 탄산음료 > 콜라·사이다",
+  "tag": "탄산수",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-723c6822-8f3d-4826-83a9-45801b50c727",
+  "name": "오넛티 땅콩버터 오리지널 100% 230g",
+  "category": "빵·떡·잼 > 잼·스프레드",
+  "tag": "없음",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-7e4788f7-297a-4f56-9771-bd88313d3465",
+  "name": "상하치즈 모짜렐라 슈레드 200g",
+  "category": "우유·유제품 > 치즈",
+  "tag": "밀가루",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-8129b7da-c936-452c-ba0c-890355205949",
+  "name": "[2개 묶음] 느린마을 막걸리 6도 750ml",
+  "category": "주류 > 막걸리·탁주",
+  "tag": "75:00",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-8dfe6bf2-d032-4b88-bab5-ec28514c2e59",
+  "name": "햇반 210g 6입",
+  "category": "밥·도시락 > 즉석밥",
+  "tag": "면쌀",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-915890b5-c708-4984-9453-3f8f3ef59c3d",
+  "name": "참프레 동물복지 냉장 닭볶음탕용 800g",
+  "category": "유기농·친환경 > 친환경 정육",
+  "tag": "냉장고",
+  "status": "TAG_CONTRADICTED",
+  "reason": "가전 이름 — 식품·생활용품 상품의 종류·쓰임이 아님"
+ },
+ {
+  "productId": "PRD-9320bbbb-8f33-4ad4-816b-ddc893a96afc",
+  "name": "한성 프리미엄 김밥세트 440g",
+  "category": "분식·야식 > 분식 > 김·김밥·유부",
+  "tag": "hamster",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-95daf405-7205-4e1f-ae3b-5d39b1e54abb",
+  "name": "햇반 작은공기 130g 6입",
+  "category": "밥·도시락 > 즉석밥",
+  "tag": "메밀",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-95daf405-7205-4e1f-ae3b-5d39b1e54abb",
+  "name": "햇반 작은공기 130g 6입",
+  "category": "밥·도시락 > 즉석밥",
+  "tag": "소량",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-95daf405-7205-4e1f-ae3b-5d39b1e54abb",
+  "name": "햇반 작은공기 130g 6입",
+  "category": "밥·도시락 > 즉석밥",
+  "tag": "소비자",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-964af6c5-2f8d-41c9-b569-dae8cf074cf1",
+  "name": "[냉동]고메 크리스피핫도그 400g (5개입)",
+  "category": "분식·야식 > 안주 > 핫도그·소시지·핫바",
+  "tag": "데우기",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-964af6c5-2f8d-41c9-b569-dae8cf074cf1",
+  "name": "[냉동]고메 크리스피핫도그 400g (5개입)",
+  "category": "분식·야식 > 안주 > 핫도그·소시지·핫바",
+  "tag": "소스",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-97facef2-2159-4f96-afb0-11e72f7264d8",
+  "name": "코카콜라 1.5L + 스프라이트 1.5L",
+  "category": "음료·커피·생수 > 탄산음료 > 콜라·사이다",
+  "tag": "페트병",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-9d744d9b-2f53-4bd0-865c-ebaf0de3dcc2",
+  "name": "이즈니 버터 가염 포션 80g(10g×8)",
+  "category": "우유·유제품 > 버터·크림",
+  "tag": "버터포션",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-9e351922-0efd-4b18-aa5c-f58016384a4f",
+  "name": "[냉동]풀무원 돌얼음 1kg",
+  "category": "주류 > 곁들임·안주",
+  "tag": "투명한",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-afe7df02-6cd0-4119-a81c-0eceb2d2f8e8",
+  "name": "무항생제 한돈 냉장 앞다리 덩어리 600g(1등급이상 암퇘지)",
+  "category": "유기농·친환경 > 친환경 정육",
+  "tag": "60:00g",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-b12f56e9-0d52-4d81-b9e5-40bcfe917c65",
+  "name": "맑은내일 마산정종 14도 500ml",
+  "category": "주류 > 소주·청주·증류주",
+  "tag": "50:00ml",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-bf785531-577a-474c-8f23-d93f2562c29c",
+  "name": "[2개 묶음] 펩시 제로슈거 라임향 1.5L",
+  "category": "음료·커피·생수 > 탄산음료 > 콜라·사이다",
+  "tag": "탄산수",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-c07f2efd-2292-4377-a4ad-7085d1fec651",
+  "name": "[냉동][배민이지] 한 장씩 떼기 쉬운 통밀 또띠아 150g 6개입",
+  "category": "분식·야식 > 치킨·피자 > 피자",
+  "tag": "쉬움",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-c46b33ac-9989-4b2e-956f-7673901e3faa",
+  "name": "넛츠그린 무가당 아몬드버터 스프레드 200g",
+  "category": "빵·떡·잼 > 잼·스프레드",
+  "tag": "아몬:",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-c46b33ac-9989-4b2e-956f-7673901e3faa",
+  "name": "넛츠그린 무가당 아몬드버터 스프레드 200g",
+  "category": "빵·떡·잼 > 잼·스프레드",
+  "tag": "분리하지",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-c46b33ac-9989-4b2e-956f-7673901e3faa",
+  "name": "넛츠그린 무가당 아몬드버터 스프레드 200g",
+  "category": "빵·떡·잼 > 잼·스프레드",
+  "tag": "않음",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-c4a96b35-aa87-4308-802b-74e62196834a",
+  "name": "[4개 묶음] 펩시 제로 슈거 라임향 500ml",
+  "category": "음료·커피·생수 > 탄산음료 > 콜라·사이다",
+  "tag": "탄산수",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-d1f71baf-4279-4509-a5c0-e270aaad69e1",
+  "name": "[냉동]던킨 바바리안 듬뿍 미니도넛 25g×10ea",
+  "category": "빵·떡·잼 > 베이커리 > 도넛·스콘·머핀",
+  "tag": "드립",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-ddc31bcc-4be5-477f-b059-eabe9405c76d",
+  "name": "[10개 묶음] [배민이지] 90초 사골미역국 10g",
+  "category": "국·탕·찌개 > 국·국밥",
+  "tag": "국물",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-de5d3bbf-f39f-406c-9945-ee27334d2e31",
+  "name": "풀무원 꼬마 야채 김밥세트 124g",
+  "category": "분식·야식 > 분식 > 김·김밥·유부",
+  "tag": "참깨볶음",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-eb720110-e177-4a7e-b163-86e5bf54e71f",
+  "name": "목우촌 주부9단 비엔나 소시지 700g",
+  "category": "햄·어묵·통조림 > 햄·소시지",
+  "tag": "데치기",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ },
+ {
+  "productId": "PRD-f9e22b45-883e-4dde-8d9e-587b688ab8ce",
+  "name": "친환경 양배추 1/2컷 500g 이상",
+  "category": "유기농·친환경 > 친환경 채소",
+  "tag": "50:00g",
+  "status": "TAG_REVIEW_REQUIRED",
+  "reason": "근거 글에 없음 — 상황·용도·맛 추론인지 사람 검토"
+ }
+]

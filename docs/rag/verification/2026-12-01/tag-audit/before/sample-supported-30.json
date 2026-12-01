@@ -1,0 +1,182 @@
+[
+ {
+  "productId": "PRD-56c480f4-6e9f-4af5-bcd8-2b364ca0b7bf",
+  "name": "햇반 컵반 치킨마요 덮밥 233g",
+  "tag": "마요소스",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-7107dd48-2ca8-47ab-8fdb-6f4b74ad39b0",
+  "name": "오뚜기 딸기잼 300g",
+  "tag": "살아있는",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-5a5decc1-d5a6-42a8-83fd-04c490eb9215",
+  "name": "[2개 묶음] 버드와이저 제로 500ml×4개입 (논알콜/성인용)",
+  "tag": "당류0g",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-6c289876-9274-4ce6-8c48-16cd679d89a7",
+  "name": "포스트잇 노트 654ㅣ노랑 - 76mm×76mm",
+  "tag": "사무용품",
+  "reason": "근거: category"
+ },
+ {
+  "productId": "PRD-5c87c5c2-baff-4bb0-ab94-f55ccc526350",
+  "name": "[냉동]더바른도시락 식단 BEST 6종",
+  "tag": "매콤제육",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-5c87c5c2-baff-4bb0-ab94-f55ccc526350",
+  "name": "[냉동]더바른도시락 식단 BEST 6종",
+  "tag": "닭가슴살",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-2ee23e03-fcf7-45dd-9e59-f2e41d57fe9a",
+  "name": "스팸 클래식 200g 3개입",
+  "tag": "에어프라이어",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-35dff8e3-531c-40ae-bf61-38992a3bbce6",
+  "name": "[냉동]만두장성 시장 김치만두 400g",
+  "tag": "돼지고기",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-6c102e2f-0007-42d3-b8a8-6800c147a4b6",
+  "name": "농심 너구리 120g 5입",
+  "tag": "국물라면",
+  "reason": "근거: category"
+ },
+ {
+  "productId": "PRD-560d7e8b-2dcb-499c-96eb-e1783e0c8ce8",
+  "name": "[배민이지] 식감좋은 발효곤약밥 145g",
+  "tag": "전자레인지",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-8dfe6bf2-d032-4b88-bab5-ec28514c2e59",
+  "name": "햇반 210g 6입",
+  "tag": "10분",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-122f08e5-1f5c-48cc-a9c6-a731e58fb328",
+  "name": "마이셰프 밀푀유나베&칼국수 세트 1044g",
+  "tag": "호주산",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-cf461460-b51b-4849-9c75-c3b93902fc76",
+  "name": "조은술세종 우도땅콩 막걸리 6도 750ml",
+  "tag": "알코올",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-5024aebe-2004-44fe-b87a-c1b05787ecef",
+  "name": "[2개 묶음] 빙탄복 7도 370ml",
+  "tag": "탄산",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-2d5ffa12-dcba-46c8-ac59-439dd55640a2",
+  "name": "고려당 복분자주 13도 375ml",
+  "tag": "숙성",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-86e1c59d-3e62-4f8a-a1d4-4a0cb8bb917e",
+  "name": "햇반 흑미밥 210g 8입",
+  "tag": "찰진",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-4c02c8fe-7c53-4e74-ab46-dabdcbfc9260",
+  "name": "햇반 라이스플랜 파로통곡물밥 190g 4개입",
+  "tag": "파로",
+  "reason": "근거: name"
+ },
+ {
+  "productId": "PRD-f0c8c520-fffc-497e-b510-f98f4565d353",
+  "name": "농심 신라면 120g 5입",
+  "tag": "얼큰",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-f4ea72c7-7a96-484f-8340-3ea8b0779d87",
+  "name": "하이트 제로 무알콜 음료 350ml 6개 (무알콜/성인용)",
+  "tag": "맥주맛",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-8fd4077f-4984-41e5-be8a-4a1064ac868d",
+  "name": "엘그로 씻어나온 깨끗한쌀 청결미 3kg",
+  "tag": "쌀겨",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-ff6659ef-69c1-4563-9346-d298bcc1a16b",
+  "name": "[냉동]풀무원 얇은피 꽉찬 속 김치만두 400g×2개입",
+  "tag": "깍두기",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-f2332ab8-818e-43c5-93c6-d359c7dea80d",
+  "name": "[3개 묶음] 롯데햄 의성마늘 프랑크 70g",
+  "tag": "냉장",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-707c7407-e0d5-44ae-8af3-e84f77bae895",
+  "name": "햇반 210g 12입",
+  "tag": "도시락",
+  "reason": "근거: category"
+ },
+ {
+  "productId": "PRD-b2682833-3780-4830-b890-c58474ea9e34",
+  "name": "불릴필요없고 씻어나온 현미 2kg",
+  "tag": "쌀",
+  "reason": "근거: category"
+ },
+ {
+  "productId": "PRD-d5aadecb-f64e-4202-b71b-45abe5808aac",
+  "name": "햇반 210g 8입",
+  "tag": "흰쌀밥",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-fb910132-5189-4e4d-9a0d-357b3ad61403",
+  "name": "양지뜨레 무항생제 대란 30구",
+  "tag": "계란",
+  "reason": "근거: category"
+ },
+ {
+  "productId": "PRD-fd8543d1-b958-4ba1-a817-1f672946da47",
+  "name": "[냉동][2개 묶음] 애슐리 갈릭스테이크 볶음밥 230g",
+  "tag": "안창살",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-32ffa752-a02d-41e3-85a6-b9e03ea4f336",
+  "name": "[2개 묶음] 하이트 제로 무알콜 음료 350ml 6개 (무알콜/성인용)",
+  "tag": "맥주맛",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-e35cfb95-f008-4267-9edd-8dd6a8a56f4f",
+  "name": "광천김 재래 도시락김 5g×9봉",
+  "tag": "들기름",
+  "reason": "근거: description"
+ },
+ {
+  "productId": "PRD-9ecb81ad-55cc-48b9-9ce1-16ac5bc2f6ce",
+  "name": "[냉동]우물우물 영화관 땅콩버터 오징어 몸통 80g",
+  "tag": "시즈닝",
+  "reason": "근거: description"
+ }
+]

@@ -1,0 +1,32 @@
+{
+ "at": "2026-12-01T00:47:45.780118+00:00",
+ "lastDailyRun": "2026-11-30T19:40:00+00:00",
+ "policy": {
+  "salesWindowDays": 30,
+  "ratingPriorCount": 20,
+  "ratingPriorMean": 4.0,
+  "source": "pmart-config storefront-service.yml ranking"
+ },
+ "sources": {
+  "storefront": "운영 읽기 조회 ssh pmart-pc2 → storefront_service(display_product·review_rating·sku_sales_line·product_ranking_signal)",
+  "review": "review-service GET /products/{id}/reviews 요약",
+  "order": "order-service GET /internal/order-search-exports(1쪽)",
+  "es": "products(ops-read)"
+ },
+ "counts": {
+  "products": 505,
+  "esDocs": 505,
+  "displayProducts": 505,
+  "reviewRowsActive": 612,
+  "reviewCheckedProducts": 505,
+  "exportConfirmedLines": 294,
+  "storefrontSalesLines": 283,
+  "signals": 504,
+  "withSignal": 504,
+  "noSignalNormal": 1,
+  "noSignalButInputs": 0
+ },
+ "byLayerClass": {
+  "1:ES_DOCUMENT_MISSING:sku_sales_line": 2
+ }
+}

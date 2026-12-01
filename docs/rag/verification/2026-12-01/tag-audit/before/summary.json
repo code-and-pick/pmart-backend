@@ -1,0 +1,20 @@
+{
+ "counts": {
+  "products": 505,
+  "withTags": 190,
+  "zeroTags": 315,
+  "tokens": 512,
+  "SUPPORTED": 460,
+  "TAG_CONTRADICTED": 1,
+  "TAG_UNSUPPORTED": 0,
+  "TAG_REVIEW_REQUIRED": 51,
+  "vectorTagProofUnavailable": 190
+ },
+ "synonymRules": 28,
+ "categoryNodes": 76,
+ "notes": [
+  "aiTags 는 공백으로 이은 문자열 — 원래 태그 경계 모름(낱말 단위 판정)",
+  "SUPPORTED 는 근거 글에 그 낱말이 있다는 뜻 — 문맥상 맞는지(부정 표현 등)까지는 보장하지 않는다",
+  "태그-벡터 정합성은 전부 VERIFICATION_UNAVAILABLE — 입력 해시(태그 포함)를 저장하기 전까지"
+ ]
+}
