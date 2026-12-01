@@ -131,6 +131,32 @@ public class CategoryTreeClient {
     return s == null ? List.of() : s.paths().getOrDefault(categoryId, List.of());
   }
 
+  /**
+   * 검색어 낱말이 가리키는 카테고리(지시서 1011 §8.1 — "매운 라면"의 라면). 카테고리 자기 이름을 '·'·공백으로 나눈 조각(2자 이상)이 낱말과 같거나 낱말
+   * 끝과 같으면("매운라면"의 라면) 그 카테고리. 모르면 빈 집합.
+   */
+  public java.util.Set<String> idsNamedIn(String token) {
+    Snapshot s = current();
+    java.util.Set<String> out = new java.util.HashSet<>();
+    if (s == null || token.length() < 2) {
+      return out;
+    }
+    s.paths()
+        .forEach(
+            (id, path) -> {
+              if (path.isEmpty()) {
+                return;
+              }
+              for (String part : path.get(path.size() - 1).split("[·/\s]+")) {
+                if (part.length() >= 2 && (token.equals(part) || token.endsWith(part))) {
+                  out.add(id);
+                  return;
+                }
+              }
+            });
+    return out;
+  }
+
   private @org.jspecify.annotations.Nullable Snapshot current() {
     Snapshot s = cache.get();
     if (s != null) {

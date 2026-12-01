@@ -453,7 +453,19 @@ public class ProductSearch {
     }
     Map<String, Object> bool = (Map<String, Object>) keywordQuery.get("bool");
     Map<String, Object> filter = new LinkedHashMap<>();
-    filter.put("filter", bool.get("filter"));
+    // 검색어에 카테고리 낱말이 있으면("매운 라면" → 라면·면) 벡터 후보는 그 카테고리 안에서만(지시서 1011 §8.1 — 뜻이 비슷한 떡볶이가 라면 결과로
+    // 들어오지 않게). 키워드로 맞은 상품은 그대로. 카테고리 이름 사본이 없으면 거르지 않는다.
+    java.util.Set<String> scope = new java.util.TreeSet<>();
+    for (String token : query.split(" ")) {
+      scope.addAll(categories.idsNamedIn(token));
+    }
+    if (!scope.isEmpty()) {
+      List<Object> f = new java.util.ArrayList<>((List<Object>) bool.get("filter"));
+      f.add(Map.of("terms", Map.of("categoryScope", List.copyOf(scope))));
+      filter.put("filter", f);
+    } else {
+      filter.put("filter", bool.get("filter"));
+    }
     filter.put("must_not", bool.get("must_not"));
     int k = semantic.knnK();
     Map<String, Object> knn = new LinkedHashMap<>();

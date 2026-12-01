@@ -16,6 +16,7 @@ import com.pmart.hybridquery.product.application.ProductSearch;
 import com.pmart.hybridquery.product.application.SearchActivity;
 import com.pmart.hybridquery.product.domain.ListAvailability;
 import com.pmart.hybridquery.product.domain.PriceCondition;
+import com.pmart.hybridquery.product.domain.QueryPreference;
 import com.pmart.hybridquery.product.domain.SearchRules;
 import java.net.URI;
 import java.time.Clock;
@@ -102,6 +103,10 @@ public class ProductSearchController implements SearchApi {
       q = parsed.query();
       minPrice = parsed.min();
       maxPrice = parsed.max();
+    }
+    // 취향·평가 낱말("저렴한·맛있는·추천")은 거르는 조건이 아니다 — 필수 키워드에서 뗀다(지시서 1011 §8.1). 정렬은 바꾸지 않는다
+    if (cursor == null) {
+      q = QueryPreference.strip(q).query();
     }
     ProductSearch.PriceRange price;
     try {
