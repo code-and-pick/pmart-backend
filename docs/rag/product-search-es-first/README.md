@@ -159,6 +159,11 @@
 ## 16-1. 다음: 검색 조회 전부 rag-query 로 (2026-12-01, 사용자 "진행할건데 일단 문서만 남겨놔")
 - 자동완성(인기 검색어)·필터·카테고리 이미지·최근 검색어 조회·삭제·0건 검색어도 rag-query 로 — 검색 기록 읽기·쓰기 주인을 하나로. 계획 `docs/rag/planning/2026-12-01-search-query-consolidation-plan.md`, 제안서 원문 `proposal-2026-12-01-query-consolidation.md`. 시작 전.
 
+## 16-2. 클레임 연결·결제/배송 범위 (2026-12-01, 사용자 "추천대로 해줘"·"응 그렇게 해줘")
+
+- 클레임: claim-service 내보내기(0.16.0) → search-service claim-search(0.19.0, 사건 뒤 지금 값 다시 읽기·주문 사본으로 고객 범위·PENDING_LINK·2분 다시 맞추기·백필) → hybrid-query CLAIM_STATUS·orderPolicy.claims(0.17.1). LAN 백필 55건, `deploy/lan/checks/claim_audit.py` 대조 55=55·불일치 0. 상담원은 주문번호가 있을 때만 그 주문의 클레임.
+- 결제·배송: **별도 색인 안 만듦**. 환불 진행 = claim-search refundState, 결제 상태가 더 필요하면 order-search 칸 추가, 실시간 배송 위치는 배송 서비스 바로 조회. 먼저 실제 질문 기록에서 빈도 확인(전체구조 1330 갱신판 §9 항목 4).
+
 ## 17. 나중에 할 일 (우선순위 낮음 — 사용자 2026-12-01 "상품경고 규칙이랑 코드정리는 나중에하자 / 나중에 할목록으로 기록해줘")
 - [ ] **상품 검색 경보 규칙** — rag-query 상품 검색 끝(`pmart.search.product.exit`·`request{exit}`)·판매 가능 사본 checkpoint 나이(`pmart.search.availability.checkpoint.age`)·DLT. `deploy/lan/monitoring/alert-rules*.yml` 에 결제 경보 작업(다른 세션, 커밋 전)이 있어 그게 들어간 뒤에.
 - [ ] **옛 search-service 상품 검색 코드 정리** — 게이트웨이 전환(2026-11-30) 뒤 search-service `/search/products` 구현·벡터 질의 경로는 안 쓰인다. 되돌리기 여지를 두고 12-08 무렵 이후.
