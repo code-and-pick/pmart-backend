@@ -261,6 +261,18 @@ public final class OrderSearchProjector {
       addLink(doc, "paymentAttemptIds", x.path("paymentAttemptId").asString(null), mapper);
       doc.put("baseVersion", v);
     }
+    // 주문 당시 사본(확정 뒤 바뀌지 않는 칸 — 센터 이름·상품 ID·옵션 라벨·무료 수량·수량 행사, 지시서 1011 §7)은 버전이 같아도
+    // 비어 있으면 채운다: 칸이 생기기 전에 색인된 주문을 백필로 채우기 위함. 이미 있는 값은 덮지 않는다.
+    fillIfMissing(x, doc, "mfcName");
+    for (JsonNode l : x.path("lines")) {
+      ObjectNode line = line(doc, l.path("orderLineId").asString(""), mapper);
+      fillIfMissing(l, line, "productId");
+      fillIfMissing(l, line, "optionLabel");
+      fillIfMissing(l, line, "offerPromotionId");
+      if (!line.has("freeQuantity") && l.path("freeQuantity").isNumber()) {
+        line.put("freeQuantity", l.path("freeQuantity").asInt());
+      }
+    }
     for (JsonNode l : x.path("lines")) {
       ObjectNode line = line(doc, l.path("orderLineId").asString(""), mapper);
       if (v > line.path("lineVersion").asLong(-1)) {
@@ -402,6 +414,12 @@ public final class OrderSearchProjector {
       doc.set(field, mapper.createObjectNode());
     }
     return (ObjectNode) doc.get(field);
+  }
+
+  private static void fillIfMissing(JsonNode from, ObjectNode to, String field) {
+    if (!to.hasNonNull(field)) {
+      copyText(from, to, field);
+    }
   }
 
   private static void copyText(JsonNode from, ObjectNode to, String field) {

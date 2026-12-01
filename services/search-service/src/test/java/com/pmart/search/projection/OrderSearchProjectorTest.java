@@ -306,4 +306,41 @@ class OrderSearchProjectorTest {
                     List.of(Map.of("orderLineId", "L1", "qty", 1)))));
     assertThat(line(s2, "L1").path("deliveredQty").asInt()).isEqualTo(2);
   }
+
+  /**
+   * 지시서 1011 §7: 새 칸(센터 이름·상품 ID·옵션 라벨·무료 수량·수량 행사)이 생기기 전에 색인된 주문을, 같은 버전의 백필 사본이 비어 있는 칸만 채운다. 상태
+   * 등 바뀌는 칸은 버전 비교 그대로, 이미 있는 사본 값은 덮지 않는다.
+   */
+  @Test
+  void sameVersionBackfillFillsOnlyMissingSnapshotFields() throws Exception {
+    String base =
+        """
+        {"orderId":"ORD-1","accountId":"CUS-1","mfcId":"MFC-BJG-01","status":"COMPLETED","version":4,
+         "deliveryMode":"SINGLE","itemAmount":9900,"deliveryTip":0,"bagFee":100,"totalAmount":10000,
+         "confirmedAt":"2026-11-20T03:00:00Z","hidden":false,"deliveryIds":[]%s,
+         "lines":[{"orderLineId":"L1","sku":"SKU-1","productName":"두부","quantity":2,"unitPrice":3000%s,
+           "originalQty":2,"unfulfilledQty":0,"handedOverQty":2,"cancelledBeforeShipQty":0,"deliveredQty":2}]}
+        """;
+    JsonNode old = M.readTree(base.formatted("", ""));
+    ObjectNode stored = OrderSearchProjector.applySnapshot(null, old, M, NOW);
+    assertThat(stored.has("mfcName")).isFalse();
+    JsonNode richer =
+        M.readTree(
+            base.formatted(
+                ",\"mfcName\":\"1호점\",\"status2\":null",
+                ",\"productId\":\"PRD-1\",\"optionLabel\":\"300g\",\"freeQuantity\":1"));
+    ObjectNode filled =
+        OrderSearchProjector.applySnapshot(M.readTree(stored.toString()), richer, M, NOW);
+    assertThat(filled).isNotNull();
+    assertThat(filled.path("mfcName").asString()).isEqualTo("1호점");
+    assertThat(line(filled, "L1").path("productId").asString()).isEqualTo("PRD-1");
+    assertThat(line(filled, "L1").path("optionLabel").asString()).isEqualTo("300g");
+    assertThat(line(filled, "L1").path("freeQuantity").asInt()).isEqualTo(1);
+    // 다시 와도 바뀌는 것 없음, 다른 값이 와도 이미 있는 사본은 덮지 않음
+    assertThat(OrderSearchProjector.applySnapshot(M.readTree(filled.toString()), richer, M, NOW))
+        .isNull();
+    JsonNode other = M.readTree(richer.toString().replace("1호점", "다른 이름"));
+    assertThat(OrderSearchProjector.applySnapshot(M.readTree(filled.toString()), other, M, NOW))
+        .isNull();
+  }
 }
