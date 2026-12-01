@@ -31,7 +31,7 @@
 |---|---|---|
 | 1 order-service 사건·내보내기 칸(0.28.0) | 구현 | order-service 단위 64·통합 44 |
 | 2 search-service 주문 사본 칸·매핑 | 구현 | search-service 단위 63·통합 28 |
-| 3 과거 주문 백필 | 배포 뒤 | — |
+| 3 과거 주문 백필 | **끝** — BF-a259f5c1 DONE 1쪽·99건·쓴 99(같은 버전이라도 비어 있는 주문 당시 사본 칸만 채움, 6f481c9f3). 뒤 확인: 99건 모두 mfcName·줄 productId·freeQuantity 있음 | search 단위 64 |
 | 4 hybrid-query GET /orders(0.14.0) | 구현 | OrderListRulesTest 3, OrderQuestionIT customerFullOrderListFromCopy(본인·숨김 제외·쪽 넘김·남의 커서 400·조건 바뀐 커서 400·상태·부분 일치·기간·빈 목록·직원 403), 단위 58·통합 24 |
 | 5 게이트웨이 GET /api/v1/orders 만 | 준비(설정 미적용) — 그림자 비교·사용자 확인 뒤 | api-gateway 41 |
 | 6 앱 | 바꾸지 않음(같은 계약) | — |
@@ -45,3 +45,19 @@
     - Method=GET
   order: -100
 ```
+
+## 4. 그림자 비교(2026-12-01 14:15 KST, 사용자 "그 비교 계정에서 비교해줘")
+
+목포 MFC 시험 고객(lan-test-accounts.md — 조회만, 주문 만들지 않음). 옛 = 게이트웨이 GET /api/v1/orders(지금 order-service), 새 = hybrid-query :8517 GET /api/v1/orders. 모든 쪽을 끝까지 넘겨 주문 ID 순서와 칸(orderId·orderNumber·status·orderedAt·totalAmount·itemCount·deliveryMode·mfcName·representativeItem·줄 11칸 — imageUrl 포함)을 비교.
+
+| 조건 | 쪽 크기 | 옛 건수 | 새 건수 | 쪽 수(옛/새) | 순서 같음 | 불일치 칸 |
+|---|---|---|---|---|---|---|
+| 기본(최근 3개월) | 50 | 6 | 6 | 1/1 | 예 | 0 |
+| 기본 | 3 | 6 | 6 | 2/2 | 예 | 0 |
+| status=COMPLETED | 50 | 6 | 6 | 1/1 | 예 | 0 |
+| status=CANCELLED | 50 | 0 | 0 | 1/1 | 예 | 0 |
+| q=우유 | 50 | 1 | 1 | 1/1 | 예 | 0 |
+| 11-01~11-30 | 50 | 6 | 6 | 1/1 | 예 | 0 |
+| from=09-01 | 7 | 6 | 6 | 1/1 | 예 | 0 |
+
+한계: 이 고객 주문은 6건(모두 COMPLETED) — 취소·부분 취소·반품 상태, 쪽 경계 여러 번은 통합 시험으로만 확인. 막 주문한 건은 색인 지연(보통 수 초)만큼 늦게 나온다.
