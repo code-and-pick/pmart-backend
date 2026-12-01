@@ -24,6 +24,7 @@ import re
 import ssl
 import sys
 import time
+import urllib.error
 import urllib.parse
 import unicodedata
 import urllib.request
@@ -278,6 +279,25 @@ def main():
             if not cur:
                 break
 
+    # 4-0. 지금 원천 값(C-3, mfc-inventory 0.55.0 availability-current-exports — 발행기와 같은 계산을 지금, 발행 없음)
+    current, current_ok = {}, True
+    for c in CENTERS:
+        cur = None
+        try:
+            while True:
+                q = {"mfcId": c, "size": 500}
+                if cur:
+                    q["after"] = cur
+                r = get(INV + "/internal/availability-current-exports?" + urllib.parse.urlencode(q))
+                for it in r.get("items", []):
+                    current[(c, it["sku"])] = it
+                cur = r.get("nextCursor")
+                if not cur:
+                    break
+        except urllib.error.HTTPError as e:
+            current_ok = False  # 아직 배포 전(404) 등 — 지금 원천 대조는 미검증으로
+            break
+
     # 4-1. 할인 — promotion 소유 조회(지금 걸린 가장 큰 기간 할인, 단가 = 대표 SKU 기본가)
     PROMO = os.environ.get("PMART_PROMOTION", "http://192.168.0.34:8109/api/v1")
     discounts = {}
@@ -398,6 +418,18 @@ def main():
                         f("SOURCE_DATA_GAP", "basePrice(option)", f"pricing 에 {x} 가격 없음", None)
                 for c in CENTERS:
                     ex, ea = export.get((c, x)), es_avail.get((c, x))
+                    # 지금 원천 ↔ 마지막 발행(C-3): 다르면 발행 누락·지연(색인 문제와 구분)
+                    if current_ok:
+                        cu = current.get((c, x))
+                        if cu is None:
+                            f("VERIFICATION_UNAVAILABLE", "availability.current", f"{c}:{x} 지금 값 내보내기에 없음(sku_projection 에 없음)", None)
+                        else:
+                            if cu.get("handlingRow") == "NONE":
+                                f("SOURCE_DATA_GAP", "handlingRow", f"{c}:{x} 취급 설정 행 없음(OFF 와 다름)", None)
+                            if ex is not None:
+                                for k in ("handlingEnabled", "availableQty", "shippableAvailableQty"):
+                                    if cu.get(k) != ex.get(k):
+                                        f("PUBLISH_LAG_OR_MISSING", f"availability.{k}", f"{c}:{x} 지금={cu.get(k)!r}", ex.get(k))
                     if ex is None and ea is None:
                         f("VERIFICATION_UNAVAILABLE", "handling", f"{c}:{x} 내보내기·ES 둘 다 행 없음(설정 행 없음인지 발행 누락인지 내보내기로 구분 못 함)", None)
                     elif ea is None:
@@ -451,6 +483,9 @@ def main():
         results.append({"productId": pid, "saleState": d.get("saleState"), "sku": sku, "skus": allsku[pid],
                         "name": (card or {}).get("name") or d.get("internalName"), "findings": findings})
     stale_avail = sorted(f"{c}:{x}" for (c, x) in es_avail if (c, x) not in expected_pairs)
+    for key in stale_avail:  # 기대 집합 밖 ES 잔존 행도 문제로 센다(C-3 — 목록에만 두지 않음)
+        results.append({"productId": None, "findings": [{"class": "ES_UNEXPECTED_OR_STALE", "field": "sku-availability",
+                                                          "source": "기대 집합 밖", "search": key}]})
     extra = sorted(set(es) - set(ids))
     for pid in extra:
         results.append({"productId": pid, "findings": [{"class": "ES_UNEXPECTED_OR_STALE", "field": "_doc",
@@ -469,6 +504,8 @@ def main():
                  "noSkuProducts": sum(1 for v in allsku.values() if not v),
                  "representativePolicy": "상세 skus[0](product 계약에 대표 표시 칸 없음)"},
         "centers": {"target": CENTERS, "excluded": centers_excluded},
+        "availabilityCurrent": {"available": current_ok, "rows": len(current),
+                                "note": "지금 원천(mfc-inventory 계산) ↔ 마지막 발행 ↔ ES 3단계(C-3). available=false 면 0.55.0 배포 전 — 미검증"},
         "availability": {"expectedPairs": len(expected_pairs), "exportRows": len(export), "esRows": avail_total,
                          "esRowsRead": len(avail_hits), "esCheckpoints": avail_checkpoints, "esOnlyStale": stale_avail},
         "prices": {"esTotal": price_total, "esRead": len(price_hits), "esDuplicateSkus": len(price_dup), "sourceSet": len(prices),
@@ -479,7 +516,7 @@ def main():
         "notVerified": {
             "rankingSignals": "작업 A — 리뷰·주문 원천 → storefront → ES 3층 대조 전",
             "aiTags": "작업 B — 태그 근거·태그↔벡터 입력 정합성 전(semanticHash 에 태그가 없다)",
-            "handlingOwnerCurrent": "내보내기는 발행기가 마지막에 계산한 값 — mfc-inventory 의 지금 취급 설정 표 자체와는 대조하지 않음",
+            "handlingOwnerCurrent": "availabilityCurrent.available=false 일 때만 미검증 — 그 밖에는 지금 원천 ↔ 발행 ↔ ES 를 대조했다",
             "multiOption": "다중 SKU·옵션 지원 미완(product-content ContentQueries 는 SKU·옵션 1개일 때만 연결, hybrid-query 완전성은 대표 SKU 만) — 지금 LAN 은 전부 단일 SKU",
         },
     }
