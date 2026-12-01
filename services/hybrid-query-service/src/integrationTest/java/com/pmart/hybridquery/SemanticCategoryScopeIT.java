@@ -211,6 +211,24 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     category("p05-c01", "p05", "SUB", "떡볶이", "분식·야식 > 떡볶이");
     product("R-1", "얼큰 국물 라면 5입", "p02-c01", List.of("p02", "p02-c01"));
     product("T-1", "매콤 국물 떡볶이", "p05-c01", List.of("p05", "p05-c01"));
+    // 카테고리 낱말 키워드 거르기(§8.1 사용자 결정 (나)) — 설명에만 "라면"이 있는 다른 분류 상품, 다른 분류의 냄비
+    category("p99", null, "TOP", "주방용품", "주방용품");
+    doc(
+        "products",
+        "D-1",
+        """
+        {"productId":"D-1","name":"햄 듬뿍 부대찌개","description":"라면사리 넣어 끓이면 좋아요","categoryIds":["p05-c01"],
+         "primaryCategoryId":"p05-c01","categoryScope":["p05","p05-c01"],"basePrice":8000,"priceVersion":1,
+         "saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":1,"carriedMfcIds":["MFC-1"]}
+        """);
+    doc(
+        "products",
+        "K-1",
+        """
+        {"productId":"K-1","name":"라면 냄비 18cm","categoryIds":["p99"],"primaryCategoryId":"p99","categoryScope":["p99"],
+         "basePrice":9000,"priceVersion":1,"saleState":"ON_SALE","productVersion":1,"contentPublishedAtMs":1,
+         "carriedMfcIds":["MFC-1"]}
+        """);
     // 상품 비교(§8.2) — 영양 기준이 같은 두 상품, 원산지는 하나만 있음
     for (String[] c :
         new String[][] {
@@ -303,5 +321,15 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     assertThat(vague.candidates()).containsKey("초코바");
     assertThat(compare.compare("가나초코바 차이").status())
         .isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.NEED_TARGETS);
+  }
+
+  /** 사용자 결정 (나): 카테고리 낱말 검색은 키워드 결과도 그 카테고리 안에서만, 거른 결과가 0건이면 거르지 않음. */
+  @Test
+  void categoryWordAlsoFiltersKeywordResultsWithFallback() {
+    stubEmbed();
+    List<String> ramen = ids("라면");
+    assertThat(ramen).as(lastExit).contains("R-1").doesNotContain("D-1", "K-1");
+    // "라면 냄비" — 라면 카테고리 안에는 없으니 거르지 않은 검색 그대로(냄비가 나온다)
+    assertThat(ids("라면 냄비")).as(lastExit).contains("K-1");
   }
 }

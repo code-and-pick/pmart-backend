@@ -283,6 +283,35 @@ public class ProductSearch {
             includeNotCarried ? null : center,
             namesFor(rest),
             extra(onSale ? onSaleFilter() : null, nut)));
+    // 카테고리 낱말 검색(지시서 1011 §8.1, 2026-12-01 사용자 결정 (나)): "라면"처럼 검색어 낱말이 카테고리를 가리키면 키워드 결과도 그 카테고리
+    // 안에서만 — 이름에 없는데 설명·태그로 걸린 다른 분류 상품(부대찌개·어묵꼬치)을 뺀다. 고객이 카테고리를 직접 골랐으면 그것을 따르고, 거른 결과가
+    // 0건이면("라면 냄비") 거르지 않은 검색 그대로(빈 화면 방지).
+    if (query != null && (categoryId == null || categoryId.isBlank())) {
+      java.util.Set<String> scope = categoryScope(query);
+      if (!scope.isEmpty()) {
+        Map<String, Object> scoped =
+            withFilter(
+                (Map<?, ?>) req.get("query"),
+                Map.of("terms", Map.of("categoryScope", List.copyOf(scope))));
+        Map<String, Object> probeReq = new LinkedHashMap<>();
+        probeReq.put("size", 0);
+        probeReq.put("track_total_hits", true);
+        probeReq.put("query", scoped);
+        try {
+          if (index
+                  .search(SearchIndex.PRODUCTS, probeReq)
+                  .path("hits")
+                  .path("total")
+                  .path("value")
+                  .asLong(0)
+              > 0) {
+            req.put("query", scoped);
+          }
+        } catch (RuntimeException e) {
+          log.warn("카테고리 낱말 확인 실패 — 거르지 않고: {}", e.getClass().getSimpleName());
+        }
+      }
+    }
     req.put("sort", sort(sort, query != null));
     // ES First(ADR-0104 초안, 지시서 §6): 키워드 결과를 먼저 판정하고 부족할 때만 검색어 벡터로 kNN 을 더한다(같은 거르기 — 점수 합).
     // 다음 쪽은 첫 쪽의 방식을 커서로 이어 쓴다(다시 판정하지 않음). 판정 대상 아님 = 검색어 없음·초성·할인율순·의미 검색 꺼짐
@@ -441,6 +470,25 @@ public class ProductSearch {
         .increment();
   }
 
+  /** 검색어 낱말이 가리키는 카테고리 id(이름 조각과 같거나 끝이 같은 낱말 — {@link CategoryTreeClient#idsNamedIn}). */
+  private java.util.Set<String> categoryScope(String query) {
+    java.util.Set<String> scope = new java.util.TreeSet<>();
+    for (String token : query.split(" ")) {
+      scope.addAll(categories.idsNamedIn(token));
+    }
+    return scope;
+  }
+
+  /** bool 질의에 filter 하나를 더한 사본(원본은 그대로). */
+  @SuppressWarnings("unchecked")
+  static Map<String, Object> withFilter(Map<?, ?> query, Object extra) {
+    Map<String, Object> bool = new LinkedHashMap<>((Map<String, Object>) query.get("bool"));
+    List<Object> f = new ArrayList<>((List<Object>) bool.getOrDefault("filter", List.of()));
+    f.add(extra);
+    bool.put("filter", f);
+    return Map.of("bool", bool);
+  }
+
   /** kNN 부분(ADR-0088). 거르기는 키워드 질의의 filter·must_not 그대로(센터 취급·카테고리·가격·필터·판매중지). 벡터를 못 얻으면 null. */
   @SuppressWarnings("unchecked")
   private @Nullable Map<String, Object> knn(String query, Map<?, ?> keywordQuery) {
@@ -455,10 +503,7 @@ public class ProductSearch {
     Map<String, Object> filter = new LinkedHashMap<>();
     // 검색어에 카테고리 낱말이 있으면("매운 라면" → 라면·면) 벡터 후보는 그 카테고리 안에서만(지시서 1011 §8.1 — 뜻이 비슷한 떡볶이가 라면 결과로
     // 들어오지 않게). 키워드로 맞은 상품은 그대로. 카테고리 이름 사본이 없으면 거르지 않는다.
-    java.util.Set<String> scope = new java.util.TreeSet<>();
-    for (String token : query.split(" ")) {
-      scope.addAll(categories.idsNamedIn(token));
-    }
+    java.util.Set<String> scope = categoryScope(query);
     if (!scope.isEmpty()) {
       List<Object> f = new java.util.ArrayList<>((List<Object>) bool.get("filter"));
       f.add(Map.of("terms", Map.of("categoryScope", List.copyOf(scope))));
