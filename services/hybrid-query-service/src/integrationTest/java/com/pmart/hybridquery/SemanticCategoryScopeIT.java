@@ -281,8 +281,10 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     c.rows().forEach(r -> rows.put(r.field(), r));
     assertThat(rows.get("basePrice").values()).containsExactly(1500L, 1300L);
     assertThat(rows.get("basePrice").difference()).isEqualTo(200L);
-    assertThat(((Number) rows.get("nutrition.energyKcal").difference()).doubleValue())
-        .isEqualTo(15.0); // 같은 기준(1개 40g)
+    assertThat(rows.get("nutrition.energyKcal").values()).containsExactly(210L, 195L);
+    assertThat(rows.get("nutrition.energyKcal").difference())
+        .as("기준량을 몰라 영양 차이는 계산하지 않는다")
+        .isNull();
     assertThat(rows.get("nutrition.sodiumMg").values()).containsExactly(null, null); // 모름 — 지어내지 않음
     assertThat(rows.get("originText").values()).containsExactly("국산", null);
     assertThat(rows.get("allergens").values()).containsExactly("우유, 대두", "우유, 대두");
@@ -293,6 +295,12 @@ class SemanticCategoryScopeIT extends com.pmart.common.test.PostgresContainerSup
     assertThat(unknown.status())
         .isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.NEED_TARGETS);
     assertThat(unknown.candidates()).containsKey("하마과자");
+    // 낱말에 든 상품이 여럿이면 고르지 않는다("초코바" → 가나·누가)
+    var vague = compare.compare("초코바랑 누가초코바 차이");
+    assertThat(vague.status())
+        .isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.NEED_TARGETS);
+    // 붙여 쓴 이름("가나초코바")은 nori 가 한 낱말로 보아 "초코바" 후보가 비어 나올 수 있다 — 그래도 고르지 않고 다시 묻는다
+    assertThat(vague.candidates()).containsKey("초코바");
     assertThat(compare.compare("가나초코바 차이").status())
         .isEqualTo(com.pmart.hybridquery.application.ProductCompare.Status.NEED_TARGETS);
   }

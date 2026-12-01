@@ -52,7 +52,8 @@ public class ProductCompare {
       Map<String, List<String>> candidates,
       String note) {}
 
-  static final String NOTE = "상품 정보에 있는 값만 비교했어요. 비어 있는 칸은 확인할 수 없는 정보예요. 가격은 할인 전 기본가예요.";
+  static final String NOTE =
+      "상품 정보에 있는 값만 비교했어요. 비어 있는 칸은 확인할 수 없는 정보예요. 가격은 할인 전 기본가예요." + " 영양 정보는 상품마다 기준량이 다를 수 있어요.";
 
   static final List<String> SOURCE =
       List.of(
@@ -151,18 +152,23 @@ public class ProductCompare {
     return out;
   }
 
-  /** 낱말(공백 무시)이 이름에 들어 있는 첫 상품 — 없으면 null(대상을 지어내지 않음). 이름에 든 상품이 여럿이면 가장 짧은 이름(가장 가까운 것). */
+  /**
+   * 이름이 낱말(공백 무시)과 똑같은 상품, 아니면 이름에 낱말이 든 상품이 <b>하나뿐</b>일 때 그것. 여럿이면 null — 고르지 않고 후보를 보여 다시
+   * 묻는다(2026-12-01 LAN 확인: "신라면" 에 신라면·신라면 건면이 걸렸는데 짧은 이름을 골라 건면을 비교했다).
+   */
   static @Nullable JsonNode pick(String term, List<JsonNode> hits) {
     String t = term.replaceAll("\\s+", "");
-    JsonNode best = null;
+    List<JsonNode> in = new ArrayList<>();
     for (JsonNode h : hits) {
       String name = h.path("name").asString("").replaceAll("\\s+", "");
-      if (name.contains(t)
-          && (best == null || name.length() < best.path("name").asString("").length())) {
-        best = h;
+      if (name.equals(t)) {
+        return h;
+      }
+      if (name.contains(t)) {
+        in.add(h);
       }
     }
-    return best;
+    return in.size() == 1 ? in.get(0) : null;
   }
 
   private List<Row> rows(List<JsonNode> ps) {
@@ -184,10 +190,9 @@ public class ProductCompare {
               return path.isEmpty() ? null : String.join(" > ", path);
             },
             false));
-    // 영양 — 기준 단위가 모두 같을 때만 차이 계산
-    List<String> bases =
-        ps.stream().map(p -> p.path("nutrition").path("basisUnit").asString(null)).toList();
-    boolean sameBasis = bases.stream().allMatch(b -> b != null && b.equals(bases.get(0)));
+    // 영양 — 값만 나란히, 차이는 계산하지 않는다: 사본에 기준 단위만 있고 기준량(100g·1봉 등)이 없어 같은 기준인지 알 수 없다
+    // (2026-12-01 LAN 확인 — 둘 다 "G" 인데 72kcal·417kcal)
+    boolean sameBasis = false;
     out.add(
         row(
             "nutrition.basisUnit",
