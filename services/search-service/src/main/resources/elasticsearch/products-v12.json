@@ -321,6 +321,9 @@
       },
       "semanticInputHash": {
         "type": "keyword"
+      },
+      "skuIds": {
+        "type": "keyword"
       }
     }
   }

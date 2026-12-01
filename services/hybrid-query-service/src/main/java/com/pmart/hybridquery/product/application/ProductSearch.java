@@ -61,7 +61,8 @@ public class ProductSearch {
       @Nullable Integer ratingCount,
       @Nullable Discount discount,
       @Nullable JsonNode nutrition,
-      @Nullable JsonNode allergens) {
+      @Nullable JsonNode allergens,
+      List<String> skuIds) {
 
     Hit withDiscount(@Nullable Discount d) {
       return new Hit(
@@ -81,7 +82,8 @@ public class ProductSearch {
           ratingCount,
           d,
           nutrition,
-          allergens);
+          allergens,
+          skuIds);
     }
   }
 
@@ -129,6 +131,7 @@ public class ProductSearch {
           "imageUrl",
           "categoryIds",
           "representativeSku",
+          "skuIds",
           "basePrice",
           "priceVersion",
           "saleState",
@@ -628,7 +631,8 @@ public class ProductSearch {
         h.ratingCount(),
         h.discount(),
         h.nutrition(),
-        h.allergens());
+        h.allergens(),
+        h.skuIds());
   }
 
   /** 검색어를 포함하는 상품명(중복 제거, 관련도 순). */
@@ -1024,6 +1028,17 @@ public class ProductSearch {
         null,
         // products-v9(0.11.0) 표시사항 값 — 없으면 null(모름)
         s.hasNonNull("nutrition") ? s.get("nutrition") : null,
-        s.hasNonNull("allergens") ? s.get("allergens") : null);
+        s.hasNonNull("allergens") ? s.get("allergens") : null,
+        skuIds(s));
+  }
+
+  /** 상품의 전체 SKU(색인 skuIds, C-4). 옛 문서에 없으면 대표 SKU 하나(그때까지는 대표 기준 검사와 같다). */
+  static List<String> skuIds(JsonNode s) {
+    List<String> out = new ArrayList<>();
+    s.path("skuIds").forEach(x -> out.add(x.asString()));
+    if (out.isEmpty() && s.hasNonNull("representativeSku")) {
+      out.add(s.get("representativeSku").asString());
+    }
+    return out;
   }
 }

@@ -129,11 +129,11 @@ public class ProductSearchController implements SearchApi {
                 .toList(),
             mfcId);
     // 옵션 완전성(지시서 §7.2) — 대표 SKU 가 사본에 없으면 품절·N개 남음을 단정하지 않는다
-    Map<String, String> representative = new java.util.HashMap<>();
+    Map<String, java.util.Set<String>> expected = new java.util.HashMap<>();
     java.util.stream.Stream.concat(r.items().stream(), similar.stream())
-        .filter(h -> h.representativeSku() != null)
-        .forEach(h -> representative.put(h.productId(), h.representativeSku()));
-    detailed = availability.withCompleteness(detailed, representative);
+        .filter(h -> !h.skuIds().isEmpty())
+        .forEach(h -> expected.put(h.productId(), new java.util.HashSet<>(h.skuIds())));
+    detailed = availability.withCompleteness(detailed, expected);
     Map<String, ListAvailability.Result> detail = detailed.results();
     // asOf·freshness(지시서 §7.4): 센터를 준 검색은 판매 가능 사본의 확인 시각·최신성. 센터 없는 검색은 지금 시각 CURRENT 그대로
     // (상품·가격 사본의 최신성 신호는 아직 없음 — 미연결 항목으로 보고)

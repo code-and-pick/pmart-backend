@@ -152,27 +152,52 @@ public class ProductAvailability {
     return new Detailed(unknown, f);
   }
 
-  /** 판매 가능 사본에서 상품 ID → 옵션(SKU) 목록. 쪽 상품 수는 100 이하라 한 번에 읽는다. */
+  /** 사본 한 쪽 크기·최대 쪽 수(상품 100개 × 옵션 50개까지 — 넘으면 완전하지 않아 실패). */
+  static final int COPY_PAGE = 1000;
+
+  static final int MAX_COPY_PAGES = 5;
+
+  /** 판매 가능 사본에서 상품 ID → 옵션(SKU) 목록. sku 순으로 쪽을 끝까지 읽는다(C-4). */
   Map<String, List<ListAvailability.Option>> fromCopy(List<String> productIds, String mfcId) {
     SearchIndex es = index;
     if (es == null) {
       throw new IllegalStateException("검색 색인 없음");
     }
-    Map<String, Object> request = new LinkedHashMap<>();
-    request.put("size", 2000);
-    request.put("_source", List.of("productId", "sku", "shippableAvailableQty", "handlingEnabled"));
-    request.put(
-        "query",
-        Map.of(
-            "bool",
-            Map.of(
-                "filter",
-                List.of(
-                    Map.of("term", Map.of("mfcId", mfcId)),
-                    Map.of("terms", Map.of("productId", productIds))))));
     Map<String, List<ListAvailability.Option>> out = new HashMap<>();
     Map<String, java.util.Set<String>> seen = new HashMap<>();
-    for (JsonNode h : es.search(SearchIndex.SKU_AVAILABILITY, request).path("hits").path("hits")) {
+    // 쪽 넘김(지시서 1011 C-4): 예전 고정 size=2000 한 번은 상품 100개 × 옵션 20개를 넘으면 뒤 옵션을 조용히 잃었다.
+    // sku 순 search_after 로 끝까지, 상한(MAX_COPY_PAGES 쪽)을 넘으면 완전하지 않으므로 실패(→ 호출자가 모름으로).
+    List<JsonNode> hitsAll = new ArrayList<>();
+    @Nullable String after = null;
+    for (int pageNo = 0; ; pageNo++) {
+      if (pageNo >= MAX_COPY_PAGES) {
+        throw new IllegalStateException("판매 가능 사본 쪽 상한 초과");
+      }
+      Map<String, Object> request = new LinkedHashMap<>();
+      request.put("size", COPY_PAGE);
+      request.put(
+          "_source", List.of("productId", "sku", "shippableAvailableQty", "handlingEnabled"));
+      request.put("sort", List.of(Map.of("sku", "asc")));
+      request.put(
+          "query",
+          Map.of(
+              "bool",
+              Map.of(
+                  "filter",
+                  List.of(
+                      Map.of("term", Map.of("mfcId", mfcId)),
+                      Map.of("terms", Map.of("productId", productIds))))));
+      if (after != null) {
+        request.put("search_after", List.of(after));
+      }
+      JsonNode page = es.search(SearchIndex.SKU_AVAILABILITY, request).path("hits").path("hits");
+      page.forEach(hitsAll::add);
+      if (page.size() < COPY_PAGE) {
+        break;
+      }
+      after = page.get(page.size() - 1).path("_source").path("sku").asString();
+    }
+    for (JsonNode h : hitsAll) {
       JsonNode d = h.path("_source");
       JsonNode sh = d.path("shippableAvailableQty");
       seen.computeIfAbsent(d.path("productId").asString(""), k -> new java.util.HashSet<>())
@@ -193,12 +218,13 @@ public class ProductAvailability {
       ThreadLocal.withInitial(Map::of);
 
   /**
-   * 옵션 집합 완전성(지시서 §7.2): 상품의 대표 SKU 가 사본에 없으면 옵션이 다 왔다고 볼 수 없다 — "모두 품절"(SOLD_OUT)을 단정하지 않고
-   * UNKNOWN, "N개 남음"은 일부 옵션의 합일 수 있어 비운다. 다른 옵션이 판매 가능이면 AVAILABLE 그대로(어느 하나라도 가능 → 가능).
+   * 옵션 집합 완전성(지시서 §7.2, 1011 C-4): 상품의 <b>기대 SKU 집합 전체</b>(색인 skuIds) 중 하나라도 사본에 없으면 옵션이 다 왔다고 볼 수
+   * 없다 — "모두 품절"(SOLD_OUT)을 단정하지 않고 UNKNOWN, "N개 남음"은 일부 옵션의 합일 수 있어 비운다. 다른 옵션이 판매 가능이면 AVAILABLE
+   * 그대로(현행 정책: 어느 하나라도 가능 → 가능 — "일부 옵션 판매 가능"이지 "모든 옵션 완비"는 아니다). 판매 집계 정책(대표 SKU 기준)은 바꾸지 않는다.
    *
-   * @param representative 상품 ID → 대표 SKU(색인 사본, 없으면 검사 안 함)
+   * @param expected 상품 ID → 기대 SKU 집합(없으면 검사 안 함)
    */
-  public Detailed withCompleteness(Detailed d, Map<String, String> representative) {
+  public Detailed withCompleteness(Detailed d, Map<String, java.util.Set<String>> expected) {
     Map<String, ListAvailability.Result> r = d.results();
     if (r == null || !copies) {
       return d;
@@ -206,12 +232,12 @@ public class ProductAvailability {
     Map<String, java.util.Set<String>> seen = lastSeen.get();
     lastSeen.remove();
     Map<String, ListAvailability.Result> out = new HashMap<>(r);
-    representative.forEach(
-        (productId, sku) -> {
+    expected.forEach(
+        (productId, skus) -> {
           ListAvailability.Result cur = out.get(productId);
           if (cur == null
-              || sku == null
-              || seen.getOrDefault(productId, java.util.Set.of()).contains(sku)) {
+              || skus.isEmpty()
+              || seen.getOrDefault(productId, java.util.Set.of()).containsAll(skus)) {
             return;
           }
           if (ListAvailability.SOLD_OUT.equals(cur.state()) || cur.lowStockQty() != null) {
