@@ -93,18 +93,41 @@ def es_all():
         after = hits[-1]["sort"]
 
 
-def es_discounts():
-    """검색 ES sku-discounts 사본 — 지금 걸린(끝 전·할인액 > 0) SKU → 문서."""
-    with open(os.path.join(LAN, ".secrets", "es-search-ops-read-password"), encoding="utf-8") as f:
-        pw = f.read().strip()
-    h = {"Authorization": "Basic " + base64.b64encode(f"pmart-ops-read:{pw}".encode()).decode(),
-         "Content-Type": "application/json"}
-    body = {"size": 5000, "query": {"range": {"unitDiscount": {"gt": 0}}}}
-    req = urllib.request.Request(ES + "/sku-discounts/_search", data=json.dumps(body).encode(), headers=h, method="POST")
-    with urllib.request.urlopen(req, timeout=60, context=CTX) as r:
-        now = int(time.time() * 1000)
-        return {x["_source"]["sku"]: x["_source"] for x in json.load(r)["hits"]["hits"]
-                if not isinstance(x["_source"].get("endsAtMs"), (int, float)) or x["_source"]["endsAtMs"] > now}
+def active_discounts(hits, now_ms):
+    """sku-discounts 문서(쪽을 끝까지 읽은 전부) → 지금 걸린 할인 SKU → 문서, 같은 SKU 가 둘 이상이면 중복 목록(덮어쓰지 않음).
+    지금 걸림 = 할인액 > 0 이고 끝 시각이 없거나 지금 뒤(2026-12-01 지시서 1011 §3.2 — 옛 es_discounts 는 size=5000 한 번만 읽었다)."""
+    out, dup = {}, {}
+    for h in hits:
+        src = h["_source"] if "_source" in h else h
+        if not (src.get("unitDiscount") or 0) > 0:
+            continue
+        end = src.get("endsAtMs")
+        if isinstance(end, (int, float)) and end <= now_ms:
+            continue
+        sku = src.get("sku")
+        if sku in out:
+            dup.setdefault(sku, [out[sku]]).append(src)
+            continue
+        out[sku] = src
+    return out, dup
+
+
+def compare_discounts(source, es, dup, skus):
+    """SKU 마다 원천(promotion) 할인 ↔ ES 할인. (sku, 분류, 원천 값, ES 값) 목록."""
+    res = []
+    for sku in skus:
+        if sku in dup:
+            res.append((sku, "VERIFICATION_UNAVAILABLE", "ES 에 같은 SKU 할인 문서가 여럿", len(dup[sku])))
+            continue
+        a, b = source.get(sku), es.get(sku)
+        if a and not b:
+            res.append((sku, "ES_DOCUMENT_MISSING", a.get("discountedUnitPrice"), None))
+        elif b and not a:
+            res.append((sku, "ES_UNEXPECTED_OR_STALE", None, b.get("salePrice")))
+        elif a and b and (a.get("discountedUnitPrice") != b.get("salePrice") or a.get("ratePercent") != b.get("ratePercent")):
+            res.append((sku, "ES_VALUE_OR_VERSION_MISMATCH", [a.get("discountedUnitPrice"), a.get("ratePercent")],
+                        [b.get("salePrice"), b.get("ratePercent")]))
+    return res
 
 
 _JAVA_WS = re.compile(r"[ \t\n\x0b\f\r]+")  # Java 정규식 \s(ASCII 공백만)
@@ -145,21 +168,26 @@ def semantic_hash(name, path, description):
     return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
 
 
-def es_paged(index, sort, query=None, source=True, size=1000):
+def es_paged(index, sort, query=None, source=True, size=1000, fetch=None):
     """색인 전체를 search_after 로 끝까지(2026-12-01 §3-5 — 고정 size 상한으로 잘리지 않게). 총수와 읽은 수를 같이 돌려준다."""
-    pw = open(os.path.join(LAN, ".secrets", "es-search-ops-read-password"), encoding="utf-8").read().strip()
-    h = {"Authorization": "Basic " + base64.b64encode(f"pmart-ops-read:{pw}".encode()).decode(),
-         "Content-Type": "application/json"}
-    ctx = ssl.create_default_context(cafile=os.path.join(LAN, "tls", "pmart-lan-root-ca.crt"))
+    h = ctx = None
+    if fetch is None:
+        pw = open(os.path.join(LAN, ".secrets", "es-search-ops-read-password"), encoding="utf-8").read().strip()
+        h = {"Authorization": "Basic " + base64.b64encode(f"pmart-ops-read:{pw}".encode()).decode(),
+             "Content-Type": "application/json"}
+        ctx = ssl.create_default_context(cafile=os.path.join(LAN, "tls", "pmart-lan-root-ca.crt"))
     out, after, total = [], None, None
     while True:
         body = {"size": size, "sort": sort, "track_total_hits": True, "_source": source,
                 "query": query or {"match_all": {}}}
         if after:
             body["search_after"] = after
-        req = urllib.request.Request(f"{ES}/{index}/_search", data=json.dumps(body).encode(), headers=h)
-        with urllib.request.urlopen(req, context=ctx, timeout=60) as r:
-            res = json.load(r)
+        if fetch is not None:
+            res = fetch(body)
+        else:
+            req = urllib.request.Request(f"{ES}/{index}/_search", data=json.dumps(body).encode(), headers=h)
+            with urllib.request.urlopen(req, context=ctx, timeout=60) as r:
+                res = json.load(r)
         total = res["hits"]["total"]["value"]
         hits = res["hits"]["hits"]
         out += hits
@@ -264,9 +292,12 @@ def main():
 
     # 5. ES
     es = es_all()
-    es_disc = es_discounts()
     disc_hits, disc_total = es_paged("sku-discounts", [{"sku": "asc"}], {"range": {"unitDiscount": {"gt": 0}}}, size=1000)
-    disc_capped = disc_total > 5000  # 옛 고정 size=5000 이 잘랐을 수 있는가
+    disc_capped = disc_total > 5000  # 옛 고정 size=5000 이 잘랐을 수 있는가(이제 비교에는 쓰지 않음 — 참고용)
+    es_disc, disc_dup = active_discounts(disc_hits, int(time.time() * 1000))
+    disc_findings = {}
+    for sku_, cls_, a_, b_ in compare_discounts(discounts, es_disc, disc_dup, skus):
+        disc_findings.setdefault(sku_, []).append((cls_, a_, b_))
     avail_hits, avail_total = es_paged("sku-availability", [{"mfcId": "asc"}, {"sku": "asc"}], size=1000)
     # 센터마다 _checkpoint 문서 하나(판매 가능 최신성 신호 — 상품 행 아님)는 따로 센다
     avail_checkpoints = sorted(h["_source"].get("mfcId") for h in avail_hits if h["_source"].get("sku") == "_checkpoint")
@@ -332,15 +363,10 @@ def main():
                 eq("basePrice", p.get("basePrice"))
                 eq("priceVersion", p.get("priceVersion") or p.get("version"))
             # 할인(지금 걸린 것 — 할인가·할인율)
-            src_d, es_d = discounts.get(sku), es_disc.get(sku)
-            if src_d and not es_d:
-                f("ES_DOCUMENT_MISSING", "sku-discounts", src_d.get("discountedUnitPrice"), None)
-            elif es_d and not src_d:
-                f("ES_UNEXPECTED_OR_STALE", "sku-discounts", None, es_d.get("salePrice"))
-            elif src_d and es_d and (src_d.get("discountedUnitPrice") != es_d.get("salePrice")
-                                     or src_d.get("ratePercent") != es_d.get("ratePercent")):
-                f("ES_VALUE_OR_VERSION_MISMATCH", "sku-discounts",
-                  [src_d.get("discountedUnitPrice"), src_d.get("ratePercent")], [es_d.get("salePrice"), es_d.get("ratePercent")])
+            # 할인 — 전체 SKU, 끝까지 읽은 ES 값으로(§3.2)
+            for x in allsku[pid]:
+                for cls_, a_, b_ in disc_findings.get(x, []):
+                    f(cls_, "sku-discounts" if x == sku else "sku-discounts(option)", a_, b_)
             # 전체 SKU × 대상 센터: 발행(내보내기) ↔ ES 판매 가능 사본(2026-12-01 §6.3). 0·NULL·없음은 다른 상태
             for x in allsku[pid]:
                 if x != sku:
@@ -414,7 +440,8 @@ def main():
         "centers": {"target": CENTERS, "excluded": centers_excluded},
         "availability": {"expectedPairs": len(expected_pairs), "exportRows": len(export), "esRows": avail_total,
                          "esRowsRead": len(avail_hits), "esCheckpoints": avail_checkpoints, "esOnlyStale": stale_avail},
-        "discounts": {"esTotal": disc_total, "esRead": len(disc_hits), "oldFixedSize5000Capped": disc_capped},
+        "discounts": {"esTotal": disc_total, "esRead": len(disc_hits), "esActive": len(es_disc), "esDuplicateSkus": len(disc_dup),
+                      "sourceActive": len(discounts), "comparedSkus": len(skus), "oldFixedSize5000Capped": disc_capped},
         # 이 도구가 검사하지 않는 것 — PASS 로 세지 않는다(§3-6)
         "notVerified": {
             "rankingSignals": "작업 A — 리뷰·주문 원천 → storefront → ES 3층 대조 전",

@@ -162,28 +162,124 @@ public class OllamaAnswer {
   }
 
   private Optional<String> accept(String question, JsonNode out, List<String> passages) {
-    String answer = out.path("answer").asString("").strip();
-    if (!out.path("grounded").asBoolean(true) || answer.isEmpty()) {
-      return dropped("근거 없음");
+    String reason = check(question, out, passages);
+    if (reason != null) {
+      if (meters != null) {
+        meters.counter("pmart.rag.generation.dropped", "reason", reason).increment();
+      }
+      return dropped(reason);
+    }
+    return Optional.of(out.path("answer").asString().strip());
+  }
+
+  /** 수와 단위(원·일·% 등) — 단위가 붙은 수는 근거에도 같은 단위로 있어야 한다(지시서 1011 §3.3-4). */
+  static final Pattern NUMBER_UNIT =
+      Pattern.compile(
+          "(\\d+(?:\\.\\d+)?)\\s*(원|일|%|퍼센트|개월|개|시간|분|kg|g|ml|mL|L|회|건|봉|팩|구|입|롤|도|년|주)");
+
+  /**
+   * 생성 답 검사(2026-12-01 지시서 1011 §3.3). 통과면 null, 아니면 비식별 사유 코드(지표 태그).
+   *
+   * <ul>
+   *   <li>grounded 는 필수 boolean — 명시적 true 만(없음·null·문자열·false 는 탈락. 전: 없으면 true 로 봤다)
+   *   <li>answer 는 비지 않은 문자열
+   *   <li>usedIds 는 비지 않은 배열이고 모두 넘겨준 근거(D1…Dn) 안 — 하나라도 밖이면 탈락(전: 모르는 ID 는 무시)
+   *   <li>답의 수는 인용한 근거에 있어야 하고, 단위가 붙은 수는 같은 단위로 있어야 한다(1,900원 ↔ 1,900개 같은 바꿔치기)
+   *   <li>질문 되풀이·질문형 답 탈락
+   * </ul>
+   *
+   * 인용한 근거 여러 개 사이에서 값을 서로 바꾼 경우(상품 A 가격을 B 에)는 이 검사로 다 잡지 못한다 — 수치 계산·비교는 코드가 만든 값으로 줘야 한다(§3.3-5,
+   * §8.2).
+   */
+  static String check(String question, JsonNode out, List<String> passages) {
+    JsonNode grounded = out.get("grounded");
+    if (grounded == null || !grounded.isBoolean()) {
+      return "grounded_missing";
+    }
+    if (!grounded.booleanValue()) {
+      return "not_grounded";
+    }
+    JsonNode a = out.get("answer");
+    if (a == null || !a.isString() || a.asString().isBlank()) {
+      return "empty_answer";
+    }
+    String answer = a.asString().strip();
+    JsonNode ids = out.get("usedIds");
+    if (ids == null || !ids.isArray() || ids.isEmpty()) {
+      return "no_citation";
     }
     StringBuilder cited = new StringBuilder();
-    for (JsonNode id : out.path("usedIds")) {
-      for (int i = 0; i < passages.size(); i++) {
-        if (("D" + (i + 1)).equals(id.asString(""))) {
-          cited.append(passages.get(i)).append('\n');
+    List<String> citedPassages = new java.util.ArrayList<>();
+    for (JsonNode id : ids) {
+      String v = id.isString() ? id.asString() : "";
+      int n = v.matches("D[1-9]\\d*") ? Integer.parseInt(v.substring(1)) : 0;
+      if (n < 1 || n > passages.size()) {
+        return "citation_out_of_range";
+      }
+      cited.append(passages.get(n - 1)).append('\n');
+      citedPassages.add(passages.get(n - 1));
+    }
+    String citedText = cited.toString();
+    if (!numbers(citedText).containsAll(numbers(answer))) {
+      return "number_not_in_evidence";
+    }
+    if (!numberUnits(citedText).containsAll(numberUnits(answer))) {
+      return "number_unit_mismatch";
+    }
+    if (swapsAcrossEvidence(answer, citedPassages)) {
+      return "number_from_other_evidence";
+    }
+    if (answer.endsWith("?") || letters(answer).equals(letters(question))) {
+      return "repeats_question";
+    }
+    return null;
+  }
+
+  /**
+   * 문장에 인용 근거 하나에만 있는 낱말(상품명 등)이 있으면 그 문장의 단위 붙은 수는 그 근거에 있어야 한다 — 근거 A 의 대상에 근거 B 의 값을 붙인
+   * 바꿔치기(§3.3-4). 근거가 하나면 검사할 것 없음. 한 문장에 두 대상을 나란히 쓰면 보수적으로 탈락할 수 있다(근거만 돌려준다).
+   */
+  static boolean swapsAcrossEvidence(String answer, List<String> cited) {
+    if (cited.size() < 2) {
+      return false;
+    }
+    for (String sentence : answer.split("(?<=[.!?。])\\s+|\\n")) {
+      Set<String> units = numberUnits(sentence);
+      if (units.isEmpty()) {
+        continue;
+      }
+      for (String raw : sentence.split("[^\\p{L}\\p{N}]+")) {
+        // 조사 떼기("신라면은" → "신라면") — 남는 낱말이 2자 이상일 때만
+        String w = raw.replaceFirst("(으로|에서|보다|은|는|이|가|을|를|의|도|와|과|로|에|만)$", "");
+        if (w.length() < 2) {
+          w = raw;
+        }
+        if (w.length() < 2 || w.chars().noneMatch(Character::isLetter)) {
+          continue;
+        }
+        String only = null;
+        int count = 0;
+        for (String c : cited) {
+          if (c.contains(w)) {
+            only = c;
+            count++;
+          }
+        }
+        if (count == 1 && !numberUnits(only).containsAll(units)) {
+          return true;
         }
       }
     }
-    if (cited.isEmpty()) {
-      return dropped("인용 없음");
+    return false;
+  }
+
+  static Set<String> numberUnits(String text) {
+    Set<String> out = new HashSet<>();
+    Matcher m = NUMBER_UNIT.matcher(text.replaceAll("(?<=\\d),(?=\\d{3})", ""));
+    while (m.find()) {
+      out.add(m.group(1) + m.group(2).toLowerCase(java.util.Locale.ROOT));
     }
-    if (!numbers(cited.toString()).containsAll(numbers(answer))) {
-      return dropped("근거에 없는 숫자");
-    }
-    if (answer.endsWith("?") || letters(answer).equals(letters(question))) {
-      return dropped("질문 되풀이");
-    }
-    return Optional.of(answer);
+    return out;
   }
 
   /** 본문에 생각 글(<think>…</think>)이 섞여 오면 걷어 낸다 — 생각 글은 답·검사에 쓰지 않는다. */
@@ -197,7 +293,7 @@ public class OllamaAnswer {
     return Optional.empty();
   }
 
-  private static Set<String> numbers(String text) {
+  static Set<String> numbers(String text) {
     Set<String> out = new HashSet<>();
     Matcher m = NUMBER.matcher(text.replaceAll("(?<=\\d),(?=\\d{3})", ""));
     while (m.find()) {
