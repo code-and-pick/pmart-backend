@@ -512,4 +512,34 @@ public class QueriesController implements QueriesApi {
     x.setAvailableQty(t.available());
     return x;
   }
+
+  /** 0.55.0 지시서 1011 C-3 — 판매 가능 지금 값(발행하지 않음). */
+  @Override
+  public ResponseEntity<
+          com.pmart.mfc.inventory.api.generated.model.ExportCurrentAvailability200Response>
+      exportCurrentAvailability(
+          String mfcId, @org.jspecify.annotations.Nullable String after, Integer size) {
+    int n = size == null ? 100 : size;
+    var rows = availabilityPublisher.current(mfcId, after, n);
+    var out =
+        new com.pmart.mfc.inventory.api.generated.model.ExportCurrentAvailability200Response()
+            .mfcId(mfcId)
+            .computedAt(java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC))
+            .nextCursor(rows.size() < n ? null : rows.get(rows.size() - 1).sku());
+    for (var r : rows) {
+      out.addItemsItem(
+          new com.pmart.mfc.inventory.api.generated.model
+                  .ExportCurrentAvailability200ResponseItemsInner()
+              .sku(r.sku())
+              .productId(r.productId())
+              .availableQty(r.availableQty())
+              .shippableAvailableQty(r.shippableAvailableQty())
+              .handlingEnabled(r.handlingEnabled())
+              .handlingRow(
+                  com.pmart.mfc.inventory.api.generated.model
+                      .ExportCurrentAvailability200ResponseItemsInner.HandlingRowEnum.fromValue(
+                      r.handlingRow())));
+    }
+    return ResponseEntity.ok(out);
+  }
 }

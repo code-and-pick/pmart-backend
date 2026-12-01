@@ -101,6 +101,57 @@ public class AvailabilityPublisher {
     }
   }
 
+  /** 지금 값 한 줄(C-3) — handlingRow: ON·OFF·NONE(설정 행 없음). */
+  public record CurrentRow(
+      String sku,
+      @Nullable String productId,
+      int availableQty,
+      @Nullable Integer shippableAvailableQty,
+      boolean handlingEnabled,
+      String handlingRow) {}
+
+  /**
+   * 지금 값 내보내기(지시서 1011 §4.2 C-3, 0.55.0) — 발행기와 같은 계산을 지금 하되 쓰거나 발행하지 않는다. sku_projection 의 SKU 를 키
+   * 커서(after 다음부터)로 size 개.
+   */
+  public List<CurrentRow> current(String mfcId, @Nullable String after, int size) {
+    Map<String, @Nullable String> products = new LinkedHashMap<>();
+    jdbc.query(
+        "SELECT sku, product_id FROM sku_projection WHERE (? IS NULL OR sku > ?) ORDER BY sku LIMIT ?",
+        rs -> {
+          products.put(rs.getString("sku"), rs.getString("product_id"));
+        },
+        after,
+        after,
+        size);
+    if (products.isEmpty()) {
+      return List.of();
+    }
+    List<String> skus = new ArrayList<>(products.keySet());
+    Map<String, Boolean> rows = new HashMap<>();
+    jdbc.query(
+        "SELECT sku, handling_enabled FROM center_sku_handling WHERE center_id = ? AND sku = ANY(?)",
+        rs -> {
+          rows.put(rs.getString("sku"), rs.getBoolean("handling_enabled"));
+        },
+        mfcId,
+        skus.toArray(new String[0]));
+    List<CurrentRow> out = new ArrayList<>();
+    for (StockQueryService.AvailabilityView v : queries.availability(mfcId, skus)) {
+      Boolean row = rows.get(v.sku());
+      out.add(
+          new CurrentRow(
+              v.sku(),
+              products.get(v.sku()),
+              v.balance().available(),
+              v.shippableAvailable(),
+              v.handlingEnabled(),
+              row == null ? "NONE" : row ? "ON" : "OFF"));
+    }
+    out.sort(java.util.Comparator.comparing(CurrentRow::sku));
+    return out;
+  }
+
   /** 한 센터: 다시 계산해 다른 것만 새 버전·사건. */
   public Published publish(String mfcId) {
     Published p =

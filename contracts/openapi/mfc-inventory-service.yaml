@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: mfc-inventory-service
-  version: 0.54.0
+  version: 0.55.0
   description: |
+    0.55.0(2026-12-01, 지시서 1011 §4.2 C-3): `GET /internal/availability-current-exports` — 판매 가능 값을 **지금 다시 계산한 값**(발행기와 같은 계산, 발행·사건 없음)과 취급 설정 행 유무(ON·OFF·NONE). 대조 도구가 지금 원천 → 마지막 발행(availability-exports) → ES 3단계로 비교한다.
     0.54.0(2026-11-30, 상품 검색 최신성 — 지시서 §7.4): 사건 `SkuAvailabilityCheckpoint` — 판매 가능 발행기가 주기마다 센터별 확인 신호(값이 안 바뀌어도). API 변화 없음.
     0.53.0(2026-11-30, IV-11 — 상품 검색 ES First, 사용자 "PC 3한테 요청하지말고 너가 바로 해"·"추천대로"): 사건 `SkuAvailabilityChanged`(센터×SKU 판매 가능 수량 — 30초마다 계산해 바뀐 것만)와 내보내기 `GET /internal/availability-exports?mfcId=&after=&size=`(마지막으로 낸 값, 백필용).
     MFC 재고 수량의 **단일 쓰기 주체**. (docs/architecture/service-map.md §5, ADR-0002)
@@ -1186,6 +1187,46 @@ paths:
                         handlingEnabled: { type: boolean }
                         version: { type: integer }
                         changedAt: { type: string, format: date-time }
+
+  /internal/availability-current-exports:
+    get:
+      tags: [queries]
+      summary: '[대조 도구→inventory] 판매 가능 지금 값 — 발행기와 같은 계산을 지금 한 값(발행하지 않음, 0.55.0)'
+      description: |
+        지시서 1011 §4.2 C-3. `availability-exports` 는 마지막으로 발행한 값이라 지금 원천과 다를 수 있다. 이것은 sku_projection 의 SKU 를
+        키 커서로 넘기며 발행기(AvailabilityPublisher)와 같은 계산(StockQueryService.availability)을 지금 하고, 그 센터·SKU 의 취급 설정 행이
+        있는지(handlingRow: ON·OFF·NONE — 행 없음은 OFF 와 다르다)를 함께 준다. 아무것도 쓰거나 발행하지 않는다. 출하 가능 수량을 모르면
+        null(0 으로 바꾸지 않는다).
+      x-added-in: '2026-12-01'
+      operationId: exportCurrentAvailability
+      parameters:
+        - { name: mfcId, in: query, required: true, schema: { $ref: '_common.yaml#/components/schemas/CenterId' } }
+        - { name: after, in: query, required: false, schema: { type: string } }
+        - { name: size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mfcId, computedAt, items]
+                properties:
+                  mfcId: { type: string }
+                  computedAt: { type: string, format: date-time }
+                  nextCursor: { type: [string, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, availableQty, handlingEnabled, handlingRow]
+                      properties:
+                        sku: { type: string }
+                        productId: { type: [string, 'null'] }
+                        availableQty: { type: integer }
+                        shippableAvailableQty: { type: [integer, 'null'] }
+                        handlingEnabled: { type: boolean }
+                        handlingRow: { type: string, enum: [ON, OFF, NONE], description: 취급 설정 행 — NONE 은 행이 없음(OFF 와 다름) }
 
   /internal/lot-availability:
     get:
