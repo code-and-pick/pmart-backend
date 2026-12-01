@@ -171,8 +171,9 @@ public class ProductSearchController implements SearchApi {
         .forEach(h -> expected.put(h.productId(), new java.util.HashSet<>(h.skuIds())));
     detailed = availability.withCompleteness(detailed, expected);
     Map<String, ListAvailability.Result> detail = detailed.results();
-    // asOf·freshness(지시서 §7.4): 센터를 준 검색은 판매 가능 사본의 확인 시각·최신성. 센터 없는 검색은 지금 시각 CURRENT 그대로
-    // (상품·가격 사본의 최신성 신호는 아직 없음 — 미연결 항목으로 보고)
+    // asOf·freshness(지시서 §7.4): 센터를 준 검색은 판매 가능 사본의 확인 시각·최신성. 센터 없는 검색은 응답 시각 CURRENT —
+    // 원본 DB 최신성 보장이 아니다(계약 0.17.2). 상품·가격 사본 지연은 운영 경보(Kafka 소비 지연)로 본다 — 별도 신선도 구조는
+    // 두지 않는다(2026-12-01 사용자 결정)
     ProductAvailability.Freshness fr = detailed.freshness();
     OffsetDateTime asOf =
         fr.asOf() != null

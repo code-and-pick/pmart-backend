@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.17.1
+  version: 0.17.2
   description: |
+    0.17.2(2026-12-01, 설명만 — 사용자 "(가)로 진행해줘"): `GET /search/products` 의 asOf 뜻을 바로 적음. 센터(mfcId)를 준 검색은 판매 가능 사본의 확인 시각, 센터 없는 검색은 **응답 시각**이며 원본 DB 의 최신성을 보장하지 않는다. 상품·가격 사본의 지연은 응답이 아니라 운영 경보(Kafka 소비 지연)로 본다. 요청·응답 모양 그대로.
     0.12.0(2026-12-01, ADR-0106 — 사용자 "진행해줘"): 검색 조회 전부를 rag-query 로 — `GET /search/suggestions`(인기 검색어 popular 포함)·`/search/filters`·`/search/category-images`·`/search/zero-result-keywords`(MD·OPERATOR_ADMIN)·`/me/recent-searches`(조회·전체 삭제)·`/me/recent-searches/{keyword}`(삭제). search-service 와 같은 경로·요청·응답(스키마는 search-service 계약을 가리킨다). LLM·임베딩·판정기 없음 — ES 를 바로 읽는다.
     0.11.0(2026-12-01, BR-115 ⑤ 상담 도우미 — 사용자 "응 옮겨"): `GET /rag-consult-guides` — 옛 ai-assistant `/assistant/consult-guides`(ADR-0093)를 새 RAG 로. 상담 접수 화면 옆 칸: 문의 종류·회원 조회 여부·주문 상태로 본인 확인 절과 정책 근거(운영자 문서 rag-operator 키워드 검색만 — LLM·벡터 없음, 저장 안 함). 응답 모양이 옛것과 다르다: 근거는 `ConsultEvidence`(옛 Citation 의 스냅숏·권위 칸 없음), `indexSnapshotId` 없음.
     0.10.0(2026-12-01) 고객 질문은 기록하지 않는다(사용자 "추천대로해줘" — 고객앱은 대화 이력·다시 보기를 쓰지 않음): 고객 응답의 answerId·sessionId 는 null, history 경로는 직원만(고객 403).
@@ -107,6 +108,8 @@ paths:
       summary: 상품 검색 (키워드·카테고리·필터·정렬. 현재 쇼핑 주소 기준 취급 표시)
       description: |
         결과의 판매 상태·가용·가격은 색인 시점 사본이며 asOf를 반환한다. 주소(mfcId)가 바뀌면 호출자는 재조회한다.
+        asOf 뜻(0.17.2): mfcId 를 주면 판매 가능 사본의 확인 시각·최신성(STALE·UNAVAILABLE 가능). mfcId 가 없으면 **응답 시각**(CURRENT)이며
+        상품·가격 사본이 원본 DB 의 최신 값이라는 보장이 아니다 — 사본 지연은 운영 경보(검색 색인 Kafka 소비 지연)로 본다.
         연속 검색은 가장 최신 요청 결과만 반영한다(호출자 책임).
       operationId: searchProducts
       x-pmart-note: '0.6.0(2026-11-30, ADR-0104 초안 — 상품 검색 rag-query 이전): search-service 와 같은 경로·요청·응답(스키마는 search-service.yaml 을 그대로 참조). 게이트웨이 전환 전에는 그림자 비교용(pmart.rag-query.products.enabled).'
