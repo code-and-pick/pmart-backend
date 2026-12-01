@@ -1,6 +1,6 @@
 # 검색 조회 기능 전체를 rag-query 로 — 계획 (2026-12-01)
 
-- 상태: **진행 중** — ADR-0106 승인(2026-12-01) — 사용자 2026-12-01 "진행할건데 일단 문서만 남겨놔"
+- 상태: **게이트웨이 전환 끝**(2026-12-01) — 남은 것: search-service 옛 조회 코드 정리(나중에 할 일) — 사용자 2026-12-01 "진행할건데 일단 문서만 남겨놔"
 - 근거 제안서: `docs/rag/product-search-es-first/proposal-2026-12-01-query-consolidation.md`(사용자 업로드 "PMart 검색 관련 조회 기능의 rag-query-service 통합 제안" 원문)
 - 관련: ADR-0104(상품 검색 → rag-query — **이 계획이 고친다**: 0104 는 "자동완성·필터·카테고리 이미지·최근 검색어는 search-service 그대로"), ADR-0103(업무 투영은 search-service·질문 진입점은 rag-query), 상품 검색 정리 `docs/rag/product-search-es-first/README.md`
 
@@ -45,3 +45,4 @@
 - 조건 확인: ES 권한 **바꿀 것 없음**(pmart_rag_product 에 products* 읽기·search-log*·search-recent* 읽기·쓰기·삭제 이미 있음). 설정 값(recent·popular)도 rag-query lan 에 이미 같은 값 — 공개 경로 3개(suggestions·filters·category-images)만 rag-query lan permit-paths 에 더함(설정 저장소 커밋 전). 자동완성은 Ollama 를 부르지 않는다(CorrectedSearch.suggestions — ES 만). 다만 rag-query 는 가상 스레드 없이 Tomcat 기본 스레드를 같이 쓴다 — 답 생성(최대 75초)이 몰리면 자동완성도 기다릴 수 있어, 무거운 경로 동시 처리 상한(값은 사용자 확인 필요)을 전환 전에 정한다.
 - 2026-12-01 단계 3 끝(사용자 "푸시하고 배포해줘"): main 186ff55a6·pmart-config a326e4f, rag-query `93c86305…`(pc4). 그림자 비교(search-service pc2:8105 ↔ rag-query pc4:8517 직접, asOf 빼고 응답 전체 비교) **20/20 같음** — 자동완성 11(검색어 없음·두·두부·계란·라면·우유·ㄷㅂ·사과·무항생제·땅콩·김치 — 키워드 10·인기 10), 필터 6(두부 6그룹 등), 카테고리 이미지 2(78개), 0건 검색어(MD, 33개). 최근 검색어는 고객 토큰이 없어 비교 못 함(같은 색인·같은 코드). 게이트웨이 전환은 사용자 확인 뒤.
 - 2026-12-01 답 생성 동시 처리 상한(사용자 "올라마 추천대로 해줘"): `pmart.rag-query.generation.max-concurrent: 4` — OllamaAnswer 세마포어, 자리가 없으면 기다리지 않고 근거만(생성 실패와 같게), 지표 `pmart.rag.generation.rejected`. 시험 OllamaAnswerLimitTest(둘째 호출이 1초 안에 빈 답). 단위 40·통합 17.
+- 2026-12-01 **게이트웨이 전환**(사용자 "전환해줘"·"푸시하고 게이트웨이 재시작해줘"; 전환 전 Vault 스냅샷 090048 링크·SHA 확인): pmart-config 621dbb3 — rag-query-product-search 에 suggestions·filters·category-images·zero-result-keywords, rag-query-me(최근 검색어). main e94447807(게이트웨이 시험 사본·라우팅 시험). 게이트웨이 재시작(pc4) 뒤 게이트웨이 경유 6경로 모두 200, 요청 수(http_server_requests)가 rag-query 에만 +1·search-service +0 확인. 그림자 비교는 21/21(최근 검색어는 bhj0310 고객 토큰으로 더함).
