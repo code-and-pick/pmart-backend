@@ -117,7 +117,8 @@ public class AvailabilityPublisher {
   public List<CurrentRow> current(String mfcId, @Nullable String after, int size) {
     Map<String, @Nullable String> products = new LinkedHashMap<>();
     jdbc.query(
-        "SELECT sku, product_id FROM sku_projection WHERE (? IS NULL OR sku > ?) ORDER BY sku LIMIT ?",
+        "SELECT sku, product_id FROM sku_projection WHERE (CAST(? AS varchar) IS NULL OR sku > CAST(? AS varchar))"
+            + " ORDER BY sku LIMIT ?",
         rs -> {
           products.put(rs.getString("sku"), rs.getString("product_id"));
         },

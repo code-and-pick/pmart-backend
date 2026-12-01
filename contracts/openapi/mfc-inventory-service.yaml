@@ -1226,7 +1226,7 @@ paths:
                         availableQty: { type: integer }
                         shippableAvailableQty: { type: [integer, 'null'] }
                         handlingEnabled: { type: boolean }
-                        handlingRow: { type: string, enum: [ON, OFF, NONE], description: 취급 설정 행 — NONE 은 행이 없음(OFF 와 다름) }
+                        handlingRow: { type: string, enum: ['ON', 'OFF', 'NONE'], description: 취급 설정 행 — NONE 은 행이 없음(OFF 와 다름) }
 
   /internal/lot-availability:
     get:

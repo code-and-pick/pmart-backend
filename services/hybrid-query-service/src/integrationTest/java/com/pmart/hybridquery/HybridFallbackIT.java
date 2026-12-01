@@ -260,7 +260,10 @@ class HybridFallbackIT extends com.pmart.common.test.PostgresContainerSupport {
   @Test
   void answerIsGeneratedOnlyForHybridAndChecked() {
     stubChat(
-        "{\"answer\":\"퇴사하면 접속할 수 없습니다.\",\"usedIds\":[\"D1\",\"D2\",\"D3\"],\"grounded\":true}");
+        "{\"answer\":\"퇴사하면 접속할 수 없습니다.\",\"usedIds\":[\"D1\"],\"grounded\":true}"); // 2026-12-01
+    // §3.3: 넘겨받지
+    // 않은 근거 ID 를
+    // 인용하면 탈락
     JsonNode es = ask("로그인 유지 시간은 최대 몇 시간이에요?");
     assertThat(es.path("exit").asString()).isEqualTo("ES");
     assertThat(noAnswer(es)).isTrue();

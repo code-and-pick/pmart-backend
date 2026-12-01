@@ -5110,4 +5110,58 @@ class StockReservationFlowIT extends PostgresKafkaContainerSupport {
     // 모르는 LOT 은 404
     assertThat(lotSaleHold("place", "LOT-NOPE", "QIN-3").status()).isEqualTo(404);
   }
+
+  /**
+   * 지금 값 내보내기(0.55.0, 지시서 1011 C-3): 발행 전에도 지금 계산한 값을 주고, 취급 설정 행 유무(ON·OFF·NONE)를 나눈다. 아무것도 발행하지
+   * 않는다.
+   */
+  @Test
+  void currentAvailabilityExportComputesWithoutPublishing() {
+    String on = newSku();
+    String none = newSku();
+    String off = newSku();
+    projection(on, "AMBIENT");
+    projection(none, "AMBIENT");
+    projection(off, "AMBIENT");
+    handlingOn(on);
+    jdbc.update(
+        "INSERT INTO center_sku_handling (center_id, sku, handling_enabled, changed_by, updated_at,"
+            + " row_version) VALUES (?,?,false,'it',now(),1)",
+        mfc,
+        off);
+    int before =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM outbox_event WHERE type = 'SkuAvailabilityChanged'",
+            Integer.class);
+    java.util.Map<String, JsonNode> rows = new java.util.HashMap<>();
+    String after = null;
+    while (true) {
+      Res r =
+          get(
+              ORCH,
+              "/internal/availability-current-exports?mfcId="
+                  + mfc
+                  + "&size=500"
+                  + (after == null ? "" : "&after=" + after));
+      assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+      for (JsonNode it : r.body().path("items")) {
+        rows.put(it.path("sku").asString(), it);
+      }
+      after = r.body().path("nextCursor").isNull() ? null : r.body().path("nextCursor").asString();
+      if (after == null) {
+        break;
+      }
+    }
+    assertThat(rows.get(on).path("handlingRow").asString()).isEqualTo("ON");
+    assertThat(rows.get(on).path("handlingEnabled").asBoolean()).isTrue();
+    assertThat(rows.get(off).path("handlingRow").asString()).isEqualTo("OFF");
+    assertThat(rows.get(none).path("handlingRow").asString()).isEqualTo("NONE");
+    assertThat(rows.get(on).path("availableQty").asInt()).isZero(); // 재고 없음
+    // 발행하지 않는다
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM outbox_event WHERE type = 'SkuAvailabilityChanged'",
+                Integer.class))
+        .isEqualTo(before);
+  }
 }
