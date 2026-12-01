@@ -406,6 +406,15 @@ class SearchFlowIT extends com.pmart.common.test.PostgresContainerSupport {
     assertThat(tofu.path("saleState").asString()).isEqualTo("ON_SALE");
     assertThat(tofu.path("carried").isNull() || tofu.path("carried").isMissingNode()).isTrue();
     assertThat(tofu.path("categoryPath").toString()).isEqualTo("[\"신선식품\",\"두부·계란\"]");
+    // 상품 전체 SKU(지시서 1011 C-4 — Logstash 가 사건의 skus 전부를 skuIds 로)
+    JsonNode raw =
+        mapper.readTree(
+            RestClient.create("http://" + ES.getHost() + ":" + ES.getMappedPort(9200))
+                .get()
+                .uri("/products/_doc/PRD-2")
+                .retrieve()
+                .body(String.class));
+    assertThat(raw.path("_source").path("skuIds").toString()).isEqualTo("[\"E-2\"]");
 
     // 센터 취급 여부(색인 carriedMfcIds, 대표 SKU 기준 — 2026-11-05). 취급 레코드 없음(E-2)은 OFF, 끈 E-3 도 미취급.
     // 기본(includeNotCarried=false)은 색인에서 거르므로 total 이 정확하고 다음 커서가 없다
