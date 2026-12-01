@@ -20,10 +20,12 @@ import hashlib
 import json
 import math
 import os
+import re
 import ssl
 import sys
 import time
 import urllib.parse
+import unicodedata
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,7 +38,16 @@ CONTENT = os.environ.get("PMART_CONTENT", "http://192.168.0.34:8102/api/v1")
 # 상품 상세는 게이트웨이 요청 제한을 피해 product-service 로 직접(같은 직원 토큰 검증)
 PRODUCT = os.environ.get("PMART_PRODUCT", "http://192.168.0.34:8101/api/v1")
 ES = os.environ.get("PMART_SEARCH_ES", "https://192.168.0.222:9200")
-CENTERS = ["MFC-BJG-01", "MFC-BNG-01", "MFC-CHC-01", "MFC-MOKPO-01", "MFC-SEJ-01"]
+# 대상 센터는 center-master 정본(GET /centers)에서 — 상품 취급 대상 = 운영 중(ACTIVE) MFC. CDC 등은 제외 사유를 남긴다(2026-12-01 §3-2)
+# 의도적으로 판매하지 않는 상품(사용자 결정) — 가격·취급 공백을 SOURCE_DATA_GAP 대신 INTENTIONALLY_EXCLUDED 로(근거 필수)
+INTENTIONAL = {
+    "PRD-219ca4ec-e604-4d67-bad2-c035422d89bf": "사용자 2026-12-01 \"의도적으로 판매하지 않는 상품으로 기록\" — 나랑드사이다 제로 1.5L(E-00000504) 가격·취급 미설정",
+}
+# 판매 중지 승인 대기(사용자 결정 (나), 반영 전) — 카테고리 공백은 그대로 SOURCE_DATA_GAP 로 남기고 메모만
+PENDING_STOP = {
+    "PRD-0737e3fa-2412-42d8-8289-95c132b7156d": "사용자 2026-12-01 (나) 판매 중지 — PRODUCT 승인 AP-e7f9b193 대기",
+    "PRD-ec6557bf-f8a5-4386-8a1f-87f35fe5fa87": "사용자 2026-12-01 (나) 판매 중지 — PRODUCT 승인 AP-aa2d1f63 대기",
+}
 EMBED_MODEL = os.environ.get("PMART_EMBED_MODEL", "qwen3-embedding:0.6b")  # search-service-lan.yml semantic.embedding-model
 TAG_MODEL = os.environ.get("PMART_TAG_MODEL", "qwen3:4b")  # semantic.tag-model
 PROMPT_VERSION = "p2"  # SemanticRules.PROMPT_VERSION
@@ -96,11 +107,65 @@ def es_discounts():
                 if not isinstance(x["_source"].get("endsAtMs"), (int, float)) or x["_source"]["endsAtMs"] > now}
 
 
+_JAVA_WS = re.compile(r"[ \t\n\x0b\f\r]+")  # Java 정규식 \s(ASCII 공백만)
+
+
+def _java_is_whitespace(ch):
+    # Character.isWhitespace: 공백 구분자(줄 바꿈 안 되는 공백 \u00a0·\u2007·\u202f 는 아님) + \t\n\x0b\f\r\x1c-\x1f
+    if ch in "\t\n\x0b\f\r\x1c\x1d\x1e\x1f":
+        return True
+    if ch in "\u00a0\u2007\u202f":
+        return False
+    return unicodedata.category(ch) in ("Zs", "Zl", "Zp")
+
+
+def java_clip(d, limit=400):
+    """SemanticRules.clip 과 같게(2026-12-01 지시서 §3-10): replaceAll("\\s+"," ").strip() 뒤 UTF-16 limit 단위로 자른다.
+    잘린 자리가 서로게이트 쌍 가운데면 Java 는 짝 없는 서로게이트를 남기고 getBytes(UTF-8) 가 '?' 로 바꾼다."""
+    t = _JAVA_WS.sub(" ", d or "")
+    i, j = 0, len(t)
+    while i < j and _java_is_whitespace(t[i]):
+        i += 1
+    while j > i and _java_is_whitespace(t[j - 1]):
+        j -= 1
+    t = t[i:j]
+    units = t.encode("utf-16-le")
+    if len(units) // 2 <= limit:
+        return t
+    cut = units[: limit * 2]
+    last = int.from_bytes(cut[-2:], "little")
+    if 0xD800 <= last <= 0xDBFF:  # 높은 서로게이트만 남음
+        return cut[:-2].decode("utf-16-le") + "?"
+    return cut.decode("utf-16-le")
+
+
 def semantic_hash(name, path, description):
-    d = " ".join((description or "").split())
-    d = d[:400]
+    d = java_clip(description)
     text = f"{name}\n{'>'.join(path)}\n{d}\n{EMBED_MODEL}\n{TAG_MODEL}\n{PROMPT_VERSION}"
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(text.encode("utf-8", errors="replace")).hexdigest()
+
+
+def es_paged(index, sort, query=None, source=True, size=1000):
+    """색인 전체를 search_after 로 끝까지(2026-12-01 §3-5 — 고정 size 상한으로 잘리지 않게). 총수와 읽은 수를 같이 돌려준다."""
+    pw = open(os.path.join(LAN, ".secrets", "es-search-ops-read-password"), encoding="utf-8").read().strip()
+    h = {"Authorization": "Basic " + base64.b64encode(f"pmart-ops-read:{pw}".encode()).decode(),
+         "Content-Type": "application/json"}
+    ctx = ssl.create_default_context(cafile=os.path.join(LAN, "tls", "pmart-lan-root-ca.crt"))
+    out, after, total = [], None, None
+    while True:
+        body = {"size": size, "sort": sort, "track_total_hits": True, "_source": source,
+                "query": query or {"match_all": {}}}
+        if after:
+            body["search_after"] = after
+        req = urllib.request.Request(f"{ES}/{index}/_search", data=json.dumps(body).encode(), headers=h)
+        with urllib.request.urlopen(req, context=ctx, timeout=60) as r:
+            res = json.load(r)
+        total = res["hits"]["total"]["value"]
+        hits = res["hits"]["hits"]
+        out += hits
+        if len(hits) < size:
+            return out, total
+        after = hits[-1]["sort"]
 
 
 def main():
@@ -142,9 +207,18 @@ def main():
         for c in r.get("items", []):
             cards[c["productId"]] = c
 
-    # 3. 가격(대표 SKU)
-    rep = {pid: ((detail[pid].get("skus") or [{}])[0].get("sku")) for pid in ids}
-    skus = sorted({s for s in rep.values() if s})
+    # 2-1. 대상 센터(center-master 정본) — 운영 중 MFC 만 상품 취급 대상, 나머지는 제외 사유
+    centers_all = get(GW + "/centers", H)
+    centers_all = centers_all.get("items", centers_all) if isinstance(centers_all, dict) else centers_all
+    CENTERS = sorted(c["centerId"] for c in centers_all if c.get("type") == "MFC" and c.get("state") == "ACTIVE")
+    centers_excluded = {c["centerId"]: (f"{c.get('type')}·{c.get('state')} — 상품 취급(MFC 재고) 대상 아님"
+                                        if c.get("type") != "MFC" else f"MFC {c.get('state')} — 운영 중 아님")
+                        for c in centers_all if c["centerId"] not in CENTERS}
+
+    # 3. 가격(전체 SKU — 대표 SKU 와 따로, 2026-12-01 §3-1). 대표 = 상세 skus[0](계약에 대표 표시 칸이 없다 — 정책 메모)
+    allsku = {pid: [x.get("sku") for x in (detail[pid].get("skus") or []) if x.get("sku")] for pid in ids}
+    rep = {pid: (allsku[pid][0] if allsku[pid] else None) for pid in ids}
+    skus = sorted({x for v in allsku.values() for x in v})
     prices, not_set = {}, set()
     for i in range(0, len(skus), 100):
         r = get(GW + "/prices?" + urllib.parse.urlencode({"skus": ",".join(skus[i:i + 100])}))
@@ -158,6 +232,7 @@ def main():
     INV = os.environ.get("PMART_INVENTORY", "http://192.168.0.222:8301/api/v1")
     handling = {}  # sku -> set(center) where enabled
     handling_rows = 0
+    export = {}  # (center, sku) -> 내보내기 행(발행기가 마지막에 계산한 값 — 소유 서비스의 지금 설정 자체는 아님)
     for c in CENTERS:
         cur = None
         while True:
@@ -167,6 +242,7 @@ def main():
             r = get(INV + "/internal/availability-exports?" + urllib.parse.urlencode(q))
             for it in r.get("items", []):
                 handling_rows += 1
+                export[(c, it["sku"])] = it
                 if it.get("handlingEnabled"):
                     handling.setdefault(it["sku"], set()).add(c)
             cur = r.get("nextCursor")
@@ -189,6 +265,14 @@ def main():
     # 5. ES
     es = es_all()
     es_disc = es_discounts()
+    disc_hits, disc_total = es_paged("sku-discounts", [{"sku": "asc"}], {"range": {"unitDiscount": {"gt": 0}}}, size=1000)
+    disc_capped = disc_total > 5000  # 옛 고정 size=5000 이 잘랐을 수 있는가
+    avail_hits, avail_total = es_paged("sku-availability", [{"mfcId": "asc"}, {"sku": "asc"}], size=1000)
+    # 센터마다 _checkpoint 문서 하나(판매 가능 최신성 신호 — 상품 행 아님)는 따로 센다
+    avail_checkpoints = sorted(h["_source"].get("mfcId") for h in avail_hits if h["_source"].get("sku") == "_checkpoint")
+    es_avail = {(h["_source"].get("mfcId"), h["_source"].get("sku")): h["_source"] for h in avail_hits
+                if h["_source"].get("sku") != "_checkpoint"}
+    expected_pairs = {(c, x) for c in CENTERS for x in skus}
 
     results = []
     for pid in ids:
@@ -257,8 +341,25 @@ def main():
                                      or src_d.get("ratePercent") != es_d.get("ratePercent")):
                 f("ES_VALUE_OR_VERSION_MISMATCH", "sku-discounts",
                   [src_d.get("discountedUnitPrice"), src_d.get("ratePercent")], [es_d.get("salePrice"), es_d.get("ratePercent")])
+            # 전체 SKU × 대상 센터: 발행(내보내기) ↔ ES 판매 가능 사본(2026-12-01 §6.3). 0·NULL·없음은 다른 상태
+            for x in allsku[pid]:
+                if x != sku:
+                    if x in not_set or x not in prices:
+                        f("SOURCE_DATA_GAP", "basePrice(option)", f"pricing 에 {x} 가격 없음", None)
+                for c in CENTERS:
+                    ex, ea = export.get((c, x)), es_avail.get((c, x))
+                    if ex is None and ea is None:
+                        f("VERIFICATION_UNAVAILABLE", "handling", f"{c}:{x} 내보내기·ES 둘 다 행 없음(설정 행 없음인지 발행 누락인지 내보내기로 구분 못 함)", None)
+                    elif ea is None:
+                        f("ES_DOCUMENT_MISSING", "sku-availability", f"{c}:{x}", None)
+                    elif ex is None:
+                        f("ES_UNEXPECTED_OR_STALE", "sku-availability", f"{c}:{x} 내보내기에 없음", ea.get("version"))
+                    else:
+                        for k in ("handlingEnabled", "availableQty", "shippableAvailableQty", "version"):
+                            if ex.get(k) != ea.get(k):
+                                f("ES_VALUE_OR_VERSION_MISMATCH", f"sku-availability.{k}", f"{c}:{x}={ex.get(k)!r}", ea.get(k))
             # 취급
-            want = sorted(handling.get(sku, set()))
+            want = sorted({c for x in allsku[pid] for c in handling.get(x, set())})
             got = sorted(doc.get("carriedMfcIds") or [])
             if not want and sku not in {s for s in handling}:
                 if not got:
@@ -284,8 +385,15 @@ def main():
                     want_m = f"{EMBED_MODEL}+{TAG_MODEL}"  # SemanticEnricher: 임베딩 모델 + "+" + 꼬리표 모델
                     if doc.get("semanticModel") != want_m:
                         f("VECTOR_STALE", "semanticModel", want_m, doc.get("semanticModel"))
-        results.append({"productId": pid, "saleState": d.get("saleState"), "sku": sku,
+        if pid in INTENTIONAL:
+            for x in findings:
+                if x["class"] == "SOURCE_DATA_GAP" and x["field"] in ("basePrice", "carriedMfcIds", "basePrice(option)"):
+                    x["class"], x["reason"] = "INTENTIONALLY_EXCLUDED", INTENTIONAL[pid]
+        if pid in PENDING_STOP:
+            findings.append({"class": "SOURCE_DATA_GAP", "field": "pendingDecision", "source": PENDING_STOP[pid], "search": None})
+        results.append({"productId": pid, "saleState": d.get("saleState"), "sku": sku, "skus": allsku[pid],
                         "name": (card or {}).get("name") or d.get("internalName"), "findings": findings})
+    stale_avail = sorted(f"{c}:{x}" for (c, x) in es_avail if (c, x) not in expected_pairs)
     extra = sorted(set(es) - set(ids))
     for pid in extra:
         results.append({"productId": pid, "findings": [{"class": "ES_UNEXPECTED_OR_STALE", "field": "_doc",
@@ -299,7 +407,23 @@ def main():
         "search": {"esDocs": len(es), "esOnly": len(extra)},
         "models": {"embedding": EMBED_MODEL, "tag": TAG_MODEL, "prompt": PROMPT_VERSION, "dims": DIMS},
         "byClass": {}, "byClassField": {}, "productsClean": 0,
+        "skus": {"total": len(skus), "singleSkuProducts": sum(1 for v in allsku.values() if len(v) == 1),
+                 "multiSkuProducts": sum(1 for v in allsku.values() if len(v) > 1),
+                 "noSkuProducts": sum(1 for v in allsku.values() if not v),
+                 "representativePolicy": "상세 skus[0](product 계약에 대표 표시 칸 없음)"},
+        "centers": {"target": CENTERS, "excluded": centers_excluded},
+        "availability": {"expectedPairs": len(expected_pairs), "exportRows": len(export), "esRows": avail_total,
+                         "esRowsRead": len(avail_hits), "esCheckpoints": avail_checkpoints, "esOnlyStale": stale_avail},
+        "discounts": {"esTotal": disc_total, "esRead": len(disc_hits), "oldFixedSize5000Capped": disc_capped},
+        # 이 도구가 검사하지 않는 것 — PASS 로 세지 않는다(§3-6)
+        "notVerified": {
+            "rankingSignals": "작업 A — 리뷰·주문 원천 → storefront → ES 3층 대조 전",
+            "aiTags": "작업 B — 태그 근거·태그↔벡터 입력 정합성 전(semanticHash 에 태그가 없다)",
+            "handlingOwnerCurrent": "내보내기는 발행기가 마지막에 계산한 값 — mfc-inventory 의 지금 취급 설정 표 자체와는 대조하지 않음",
+            "multiOption": "다중 SKU·옵션 지원 미완(product-content ContentQueries 는 SKU·옵션 1개일 때만 연결, hybrid-query 완전성은 대표 SKU 만) — 지금 LAN 은 전부 단일 SKU",
+        },
     }
+    summary["productsClean_note"] = "찾은 문제가 없는 상품 수 — notVerified 항목(정렬·태그 등)은 검사하지 않았다"
     for r in results:
         if not r["findings"]:
             summary["productsClean"] += 1

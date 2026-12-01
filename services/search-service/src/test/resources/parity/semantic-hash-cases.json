@@ -1,0 +1,105 @@
+{
+ "_comment": "product_audit.py semantic_hash ↔ SemanticRules.hash 같아야 한다(2026-12-01 지시서 §3-10). 만들기: deploy/lan/checks 의 java_clip",
+ "cases": [
+  {
+   "id": "ascii",
+   "name": "Tofu",
+   "categoryPath": [
+    "Fresh",
+    "Tofu"
+   ],
+   "description": "  soft   tofu\n\tfor soup  ",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "f6179fc05dc4bf3a9feaaf212081edf663151db55ca3248a0d442c8901a099a0"
+  },
+  {
+   "id": "korean",
+   "name": "국산콩 두부",
+   "categoryPath": [
+    "신선",
+    "두부"
+   ],
+   "description": "부드러운 두부입니다.\n찌개에 좋아요.",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "e69f7bffffb775e6dbf541682707f57a7b4e13c34b21dff0b07d471ae1ed89d3"
+  },
+  {
+   "id": "nbsp",
+   "name": "두부",
+   "categoryPath": [
+    "신선"
+   ],
+   "description": " 앞뒤 줄바꿈안되는공백  가운데 공백",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "8ca5553ac327c84ca1a3d9fe8931ebed49b6a5160181bbb220476bb0130e5eed"
+  },
+  {
+   "id": "ideographic",
+   "name": "두부",
+   "categoryPath": [
+    "신선"
+   ],
+   "description": "　전각 공백　",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "38a8044108c97270a961844eb1a153b8a02864ce42b4e574ed31a8f332536902"
+  },
+  {
+   "id": "none",
+   "name": "두부",
+   "categoryPath": [],
+   "description": null,
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "2f646ef268a959a068ff75cf88718a091e3f0878530c3c8423b43dd98be5a2e5"
+  },
+  {
+   "id": "long_ascii",
+   "name": "x",
+   "categoryPath": [
+    "a"
+   ],
+   "description": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "7e0848668a4943a946464fe1d5efc3991c4eeee1fa69beb0b661c8ded36ed529"
+  },
+  {
+   "id": "emoji_boundary",
+   "name": "x",
+   "categoryPath": [
+    "a"
+   ],
+   "description": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀bbbbbbbbbb",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "b37c88ffe02403c85b5307408798f04a95205518bd45f1392f1b52827ceb30c7"
+  },
+  {
+   "id": "emoji_before",
+   "name": "x",
+   "categoryPath": [
+    "a"
+   ],
+   "description": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀bbbbbbbbbb",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "8081c48c7e9c7794acbcb09c84c7d722b1f9cdbb5de2a6708da991950934c18e"
+  },
+  {
+   "id": "crlf_mix",
+   "name": "x",
+   "categoryPath": [
+    "a",
+    "b"
+   ],
+   "description": "줄1\r\n\r\n줄2\u000b\f끝",
+   "embeddingModel": "qwen3-embedding:0.6b",
+   "tagModel": "qwen3:4b",
+   "pythonHash": "20b5f3231c9b26ae5651047cf3fa2d9d10b33620644d6d8f9e6bd259a233a6f9"
+  }
+ ]
+}
