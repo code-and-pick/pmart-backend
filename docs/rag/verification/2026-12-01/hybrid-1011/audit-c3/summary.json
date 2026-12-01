@@ -1,0 +1,115 @@
+{
+ "startedAt": "2026-12-01T11:57:51+0900",
+ "source": {
+  "products": 505,
+  "pages": 6,
+  "duplicateIds": 0,
+  "published": 505,
+  "representativeSkus": 505,
+  "pricesSet": 504,
+  "pricesNotSet": 1,
+  "handlingRows": 2525,
+  "categoryNodes": 76,
+  "activeDiscounts": 0
+ },
+ "search": {
+  "esDocs": 505,
+  "esOnly": 0
+ },
+ "models": {
+  "embedding": "qwen3-embedding:0.6b",
+  "tag": "qwen3:4b",
+  "prompt": "p2",
+  "dims": 1024
+ },
+ "byClass": {
+  "INTENTIONALLY_EXCLUDED": 4,
+  "SOURCE_DATA_GAP": 11
+ },
+ "byClassField": {
+  "INTENTIONALLY_EXCLUDED:carriedMfcIds": 3,
+  "SOURCE_DATA_GAP:primaryCategoryId": 2,
+  "INTENTIONALLY_EXCLUDED:basePrice": 1,
+  "SOURCE_DATA_GAP:handlingRow": 9
+ },
+ "productsClean": 501,
+ "skus": {
+  "total": 505,
+  "singleSkuProducts": 505,
+  "multiSkuProducts": 0,
+  "noSkuProducts": 0,
+  "representativePolicy": "상세 skus[0](product 계약에 대표 표시 칸 없음)"
+ },
+ "centers": {
+  "target": [
+   "MFC-BJG-01",
+   "MFC-BNG-01",
+   "MFC-CHC-01",
+   "MFC-MOKPO-01",
+   "MFC-SEJ-01"
+  ],
+  "excluded": {
+   "CDC01": "CDC·ACTIVE — 상품 취급(MFC 재고) 대상 아님"
+  }
+ },
+ "availabilityCurrent": {
+  "available": true,
+  "rows": 2525,
+  "note": "지금 원천(mfc-inventory 계산) ↔ 마지막 발행 ↔ ES 3단계(C-3). available=false 면 0.55.0 배포 전 — 미검증"
+ },
+ "availability": {
+  "expectedPairs": 2525,
+  "exportRows": 2525,
+  "esRows": 2530,
+  "esRowsRead": 2530,
+  "esCheckpoints": [
+   "MFC-BJG-01",
+   "MFC-BNG-01",
+   "MFC-CHC-01",
+   "MFC-MOKPO-01",
+   "MFC-SEJ-01"
+  ],
+  "esOnlyStale": []
+ },
+ "prices": {
+  "esTotal": 504,
+  "esRead": 504,
+  "esDuplicateSkus": 0,
+  "sourceSet": 504,
+  "esOnly": []
+ },
+ "discounts": {
+  "esTotal": 0,
+  "esRead": 0,
+  "esActive": 0,
+  "esDuplicateSkus": 0,
+  "sourceActive": 0,
+  "comparedSkus": 505,
+  "oldFixedSize5000Capped": false
+ },
+ "notVerified": {
+  "rankingSignals": "작업 A — 리뷰·주문 원천 → storefront → ES 3층 대조 전",
+  "aiTags": "작업 B — 태그 근거·태그↔벡터 입력 정합성 전(semanticHash 에 태그가 없다)",
+  "handlingOwnerCurrent": "availabilityCurrent.available=false 일 때만 미검증 — 그 밖에는 지금 원천 ↔ 발행 ↔ ES 를 대조했다",
+  "multiOption": "다중 SKU·옵션 지원 미완(product-content ContentQueries 는 SKU·옵션 1개일 때만 연결, hybrid-query 완전성은 대표 SKU 만) — 지금 LAN 은 전부 단일 SKU"
+ },
+ "productsByClass": {
+  "INTENTIONALLY_EXCLUDED": 3,
+  "SOURCE_DATA_GAP": 4
+ },
+ "decisions": {
+  "PRD-219ca4ec-e604-4d67-bad2-c035422d89bf": {
+   "kind": "INTENTIONALLY_NOT_SOLD",
+   "state": "DECIDED"
+  },
+  "PRD-0737e3fa-2412-42d8-8289-95c132b7156d": {
+   "kind": "SALE_STOP",
+   "state": "APPLIED"
+  },
+  "PRD-ec6557bf-f8a5-4386-8a1f-87f35fe5fa87": {
+   "kind": "SALE_STOP",
+   "state": "APPLIED"
+  }
+ },
+ "productsClean_note": "찾은 문제가 없는 상품 수 — notVerified 항목(정렬·태그 등)은 검사하지 않았다"
+}
