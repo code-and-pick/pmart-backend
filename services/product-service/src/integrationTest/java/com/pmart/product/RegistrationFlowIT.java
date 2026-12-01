@@ -1107,6 +1107,25 @@ class RegistrationFlowIT extends PostgresKafkaContainerSupport {
   static final String ORDER = TestJwt.service("order-service");
   static final String CLERK = TestJwt.operator("clerk-1", List.of("CS"), List.of());
 
+  Res postVersioned(String path, Object body, int expectedVersion) {
+    var e =
+        http.post()
+            .uri(path)
+            .headers(
+                h -> {
+                  h.setBearerAuth(MD);
+                  h.set("Idempotency-Key", UUID.randomUUID().toString());
+                  h.set("X-Source-System", "backoffice-web");
+                  h.set("X-Expected-Version", String.valueOf(expectedVersion));
+                })
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .toEntity(String.class);
+    return new Res(
+        e.getStatusCode().value(), mapper.readTree(e.getBody() == null ? "{}" : e.getBody()));
+  }
+
   Res send(String token, String path, Object body) {
     var e =
         http.post()
@@ -1253,6 +1272,24 @@ class RegistrationFlowIT extends PostgresKafkaContainerSupport {
             productId);
     assertThat(mapper.readTree(changed).path("payload").path("state").asString())
         .isEqualTo("TEMP_OUT");
+
+    // 판매 상태 변경의 X-Expected-Version 은 상세의 rowVersion(2026-12-01) — 판매 상태를 한 번 바꾸면 승인 버전(version)과
+    // 달라진다.
+    // 전에는 상세에 rowVersion 이 없어 백오피스가 version 을 보냈고 409 였다
+    JsonNode detail = get("/products/" + productId).body();
+    int rowVersion = detail.path("rowVersion").asInt(-1);
+    int approved = detail.path("version").asInt(-1);
+    assertThat(rowVersion).isPositive().isNotEqualTo(approved);
+    assertThat(
+            postVersioned(path, Map.of("saleState", "ON_SALE", "reason", "재입고"), approved).status())
+        .isEqualTo(409);
+    Res back = postVersioned(path, Map.of("saleState", "ON_SALE", "reason", "재입고"), rowVersion);
+    assertThat(back.status()).isEqualTo(200);
+    assertThat(get("/products/" + productId).body().path("rowVersion").asInt())
+        .isEqualTo(rowVersion + 1);
+    // 지정 버전 조회에는 rowVersion 이 없다(그 버전의 스냅샷)
+    JsonNode old = get("/products/" + productId + "?version=" + approved).body();
+    assertThat(old.path("rowVersion").isNull() || old.path("rowVersion").isMissingNode()).isTrue();
 
     Res noApproval = post(path, Map.of("saleState", "SALE_STOPPED", "reason", "단종"));
     assertThat(noApproval.status()).isEqualTo(422);

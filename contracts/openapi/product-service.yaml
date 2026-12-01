@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: product-service
-  version: 0.6.0
+  version: 0.7.0
   description: |
     0.5.0(2026-11-20, 백오피스 PD-4 PN-1 — PC 2 요청 #274, 사용자 "진행해라"): `GET /products?q=` — 관리용 명칭 부분 일치(대소문자·띄어쓰기 무시), SKU 코드·바코드 완전 일치도. 고객용 상품명(PN-2)은 넣지 않음.
     기초상품·상품·SKU(E-/B- 8자리, 재사용 금지)·구성 낱개 수·카테고리(4단계·노드별 필터, ADR-0015)·바코드↔SKU·판매 단위·중량·물류 규격·전사 판매 상태·승인 버전의 정본. (docs/architecture/service-map.md §1, ADR-0001)
@@ -85,7 +85,7 @@ paths:
         - { name: productId, in: path, required: true, schema: { type: string } }
         - $ref: '_common.yaml#/components/parameters/IdempotencyKey'
         - $ref: '_common.yaml#/components/parameters/SourceSystem'
-        - $ref: '_common.yaml#/components/parameters/ExpectedVersion'
+        - $ref: '_common.yaml#/components/parameters/ExpectedVersion' # 상품 상세의 rowVersion(0.7.0) — 승인 버전 version 이 아님
       requestBody:
         required: true
         content:
@@ -806,6 +806,7 @@ components:
             categoryIds: { type: array, items: { type: string }, description: 노출 경로 전체 }
             skus: { type: array, items: { $ref: '#/components/schemas/SkuDetail' } }
             approvalId: { type: string, description: 이 버전을 확정한 approval 승인 ID }
+            rowVersion: { type: integer, description: '(0.7.0, 2026-12-01) 현재 조회(version 파라미터 없음)일 때만 — 상품 행 버전. 판매 상태 변경(sale-state-changes)의 X-Expected-Version 은 이 값이다(승인 버전 version 이 아님). 승인 반영·판매 상태 변경마다 1 씩 오른다' }
             publishedAt: { type: string, format: date-time }
     CategoryLevel:
       type: string

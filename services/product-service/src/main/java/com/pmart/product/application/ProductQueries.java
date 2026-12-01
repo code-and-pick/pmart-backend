@@ -45,6 +45,9 @@ public class ProductQueries {
     if (version == null) {
       // 판매 상태는 승인 버전과 별개로 바뀐다(판매 상태 변경 명령) — 현재 조회는 현재 상태
       snap.put("saleState", p.saleState());
+      // 판매 상태 변경의 X-Expected-Version 이 보는 값(상품 행 버전 — 승인 반영·판매 상태 변경마다 +1). version(승인 버전)과 다르다
+      // (2026-12-01 — 백오피스가 version 을 보내 판매 상태를 한 번 바꾼 뒤부터 409 였다)
+      snap.put("rowVersion", p.rowVersion());
     }
     List<Map<String, Object>> skus = new ArrayList<>();
     for (Object o : (List<Object>) snap.getOrDefault("skus", List.of())) {
