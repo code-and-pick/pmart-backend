@@ -48,6 +48,7 @@ import reactor.core.publisher.Mono;
           "pmart.gateway.upstream.customer-service",
           "pmart.gateway.upstream.notification-service",
           "pmart.gateway.upstream.search-service",
+          "pmart.gateway.upstream.rag-query-service", // 2026-12-01 ADR-0106 — 검색 조회·최근 검색어
           "pmart.gateway.upstream.rider-service",
           "pmart.gateway.upstream.delivery-tracking-service",
           "pmart.gateway.upstream.delivery-execution-service",
@@ -219,7 +220,11 @@ class GatewayRoutingSecurityTest {
 
   @Test
   void sharedSegmentsResolveToTheMostSpecificRoute() {
-    assertRoutedTo("/api/v1/me/recent-searches", "search-service-me");
+    // 2026-12-01 ADR-0106 — 최근 검색어·검색 조회는 rag-query, 동의어 관리는 search-service 그대로
+    assertRoutedTo("/api/v1/me/recent-searches", "rag-query-me");
+    assertRoutedTo("/api/v1/search/suggestions", "rag-query-product-search");
+    assertRoutedTo("/api/v1/search/filters", "rag-query-product-search");
+    assertRoutedTo("/api/v1/search/category-images", "rag-query-product-search");
     assertRoutedTo("/api/v1/me/notifications", "notification-service-me");
     assertRoutedTo("/api/v1/me/addresses", "customer-service-me");
     assertRoutedTo("/api/v1/me", "customer-service-me");
