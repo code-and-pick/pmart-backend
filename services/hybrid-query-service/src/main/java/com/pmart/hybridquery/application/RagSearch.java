@@ -214,9 +214,16 @@ public class RagSearch {
   private final @Nullable ClaimQuestions claimQuestions;
   private @Nullable ProductCompare compare;
 
+  private io.micrometer.core.instrument.@Nullable MeterRegistry meters;
+
   @org.springframework.beans.factory.annotation.Autowired(required = false)
   void setCompare(@Nullable ProductCompare compare) {
     this.compare = compare;
+  }
+
+  @org.springframework.beans.factory.annotation.Autowired(required = false)
+  void setMeters(io.micrometer.core.instrument.@Nullable MeterRegistry meters) {
+    this.meters = meters;
   }
 
   public RagSearch(
@@ -272,10 +279,17 @@ public class RagSearch {
    * ProductCompare}, 주문 목록·상태 {@link OrderQuestions}, 클레임 진행 {@link ClaimQuestions}, 그 밖은 문서 검색.
    */
   public Result searchFor(Asker who, String question, String docQuery) {
+    long t0 = System.nanoTime();
     String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
     QuestionIntent.Classified intent =
         QuestionIntent.classify(
             question, who.customer(), false, java.time.LocalDate.now(QuestionIntent.SEOUL_ZONE));
+    return observed(
+        intent.intent().name(), scope, t0, route(who, question, docQuery, scope, intent));
+  }
+
+  private Result route(
+      Asker who, String question, String docQuery, String scope, QuestionIntent.Classified intent) {
     if (compare != null && intent.intent() == QuestionIntent.Intent.PRODUCT_COMPARE) {
       return search(scope, docQuery).withComparison(compare.compare(question));
     }
@@ -303,11 +317,83 @@ public class RagSearch {
    * UNAVAILABLE.
    */
   public Result searchForOrder(Asker who, String question, String docQuery, String orderId) {
+    long t0 = System.nanoTime();
     String scope = who.customer() ? "CUSTOMER" : "OPERATOR";
     if (orderQuestions == null) {
-      return search(scope, docQuery).withOrders(OrderQuestions.unavailable());
+      return observed(
+          PICKED_ORDER,
+          scope,
+          t0,
+          search(scope, docQuery).withOrders(OrderQuestions.unavailable()));
     }
-    return orderQuestions.picked(who, scope, question, orderId, () -> search(scope, docQuery));
+    return observed(
+        PICKED_ORDER,
+        scope,
+        t0,
+        orderQuestions.picked(who, scope, question, orderId, () -> search(scope, docQuery)));
+  }
+
+  /** 고른 주문으로 물은 질문의 지표 intent 값(질문 종류 판별을 거치지 않는다). */
+  static final String PICKED_ORDER = "PICKED_ORDER";
+
+  /**
+   * 관측(지시서 1011 §10.2, 2026-12-01): 질문 원문·사용자 없이 종류·끝난 곳·판정만 지표로.
+   *
+   * <ul>
+   *   <li>{@code pmart.rag.request{intent,exit,scope}} — 전체 응답 시간(히스토그램 — p95 용)
+   *   <li>{@code pmart.rag.stage{stage}} — 단계별 시간(es·vector·embed·generate·orders·claims).
+   *       embed·generate 는 Ollama 를 쓰는 단계라 몰림(같은 Ollama 를 상품 벡터·꼬리표 작업과 같이 씀)을 여기서 본다
+   *   <li>{@code pmart.rag.outcome{exit,judgement,answered}} — 판정(ES 통과·coverage 부족·relGap 부족·주문)과
+   *       생성 답이 나왔는지
+   * </ul>
+   */
+  private Result observed(String intent, String scope, long t0, Result r) {
+    io.micrometer.core.instrument.MeterRegistry m = meters;
+    if (m == null) {
+      return r;
+    }
+    try {
+      io.micrometer.core.instrument.Timer.builder("pmart.rag.request")
+          .description("문서·주문 질문 응답 시간(질문 종류·끝난 곳별)")
+          .tag("intent", intent)
+          .tag("exit", r.exit().name())
+          .tag("scope", scope)
+          .publishPercentileHistogram()
+          .register(m)
+          .record(System.nanoTime() - t0, java.util.concurrent.TimeUnit.NANOSECONDS);
+      for (Map.Entry<String, Long> e : r.millis().entrySet()) {
+        if (e.getValue() == null || e.getValue() < 0) {
+          continue;
+        }
+        io.micrometer.core.instrument.Timer.builder("pmart.rag.stage")
+            .description("문서·주문 질문 단계별 시간(embed·generate = Ollama)")
+            .tag("stage", e.getKey())
+            .publishPercentileHistogram()
+            .register(m)
+            .record(e.getValue(), java.util.concurrent.TimeUnit.MILLISECONDS);
+      }
+      io.micrometer.core.instrument.Counter.builder("pmart.rag.outcome")
+          .description("문서·주문 질문 판정과 생성 답 여부")
+          .tag("exit", r.exit().name())
+          .tag("judgement", judgement(r.decision()))
+          .tag("answered", String.valueOf(r.answer() != null))
+          .register(m)
+          .increment();
+    } catch (RuntimeException e) {
+      log.warn("RAG 지표 기록 실패 — {}", e.getClass().getSimpleName());
+    }
+    return r;
+  }
+
+  /** 판정 이유(숫자가 든 글)를 지표용 몇 가지 값으로. */
+  static String judgement(Decision d) {
+    if (d == NO_DECISION || "ORDER".equals(d.reason())) {
+      return "ORDER";
+    }
+    if (d.acceptAtEs()) {
+      return "ES_ACCEPT";
+    }
+    return d.reason().startsWith("coverage") ? "LOW_COVERAGE" : "LOW_GAP";
   }
 
   /**

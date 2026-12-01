@@ -180,12 +180,13 @@ public class ProductSearchController implements SearchApi {
             : "UNAVAILABLE".equals(fr.state())
                 ? null
                 : OffsetDateTime.now(clock).withOffsetSameInstant(ZoneOffset.UTC);
-    // 응답 시간(지시서 §10.4 — 단계별 p50/p95): pmart.search.product.request{exit}, 버킷은 설정
-    // management.metrics.distribution.slo
+    // 응답 시간(지시서 §10.4 — 단계별 p50/p95): pmart.search.product.request{exit}. 버킷은 Micrometer 기본
+    // 히스토그램(2026-12-01 — 전에는 설정에 버킷이 없어 count·sum·max 만 나갔다)
     io.micrometer.core.instrument.MeterRegistry m = meters;
     if (m != null) {
       io.micrometer.core.instrument.Timer.builder("pmart.search.product.request")
           .description("상품 검색 응답 시간(끝난 단계별)")
+          .publishPercentileHistogram()
           .tag("exit", r.exit().split(":")[0])
           .register(m)
           .record(System.nanoTime() - started, java.util.concurrent.TimeUnit.NANOSECONDS);

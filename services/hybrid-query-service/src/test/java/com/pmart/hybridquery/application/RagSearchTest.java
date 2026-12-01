@@ -110,6 +110,78 @@ class RagSearchTest {
   }
 
   @Test
+  void metricsRecordIntentExitAndStagesWithoutQuestionText() {
+    // 관측(지시서 1011 §10.2): 질문 종류·끝난 곳·단계 시간·판정만 — 질문 원문은 태그에 넣지 않는다
+    var props =
+        new RagQueryProperties(
+            null,
+            null,
+            1.5,
+            20,
+            0.7,
+            0.1,
+            3,
+            0.58,
+            60,
+            Duration.ofSeconds(1),
+            null,
+            new RagQueryProperties.Orders(true, null, 0, null));
+    var orders = mock(com.pmart.hybridquery.infrastructure.EsOrders.class);
+    when(orders.search(
+            anyString(),
+            org.mockito.ArgumentMatchers.anyList(),
+            org.mockito.ArgumentMatchers.any(),
+            anyString(),
+            anyInt()))
+        .thenThrow(HttpClientErrorException.create(HttpStatus.FORBIDDEN, "x", null, null, null));
+    var s = new RagSearch(mock(EsRag.class), mock(VectorClient.class), props, null, orders);
+    var m = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+    s.setMeters(m);
+    s.searchFor(new RagSearch.Asker(true, "CUS-1", List.of(), List.of()), "내 주문 언제 와요?");
+    assertThat(
+            m.get("pmart.rag.request")
+                .tag("intent", "ORDER_STATUS")
+                .tag("exit", "ORDER")
+                .tag("scope", "CUSTOMER")
+                .timer()
+                .count())
+        .isEqualTo(1);
+    assertThat(m.get("pmart.rag.stage").tag("stage", "orders").timer().count()).isEqualTo(1);
+    assertThat(
+            m.get("pmart.rag.outcome")
+                .tag("judgement", "ORDER")
+                .tag("answered", "true")
+                .counter()
+                .count())
+        .isEqualTo(1);
+    assertThat(m.getMeters())
+        .allSatisfy(
+            meter ->
+                assertThat(meter.getId().getTags()).noneMatch(t -> t.getValue().contains("주문 언제")));
+  }
+
+  @Test
+  void judgementTagsAreFewFixedValues() {
+    var ev = new com.pmart.hybridquery.domain.SearchConfidenceEvaluator(0.7, 0.1);
+    var f =
+        new com.pmart.hybridquery.domain.SearchConfidenceEvaluator.Features(0, 0, 0, 0, 0, 0, 0);
+    assertThat(RagSearch.judgement(RagSearch.NO_DECISION)).isEqualTo("ORDER");
+    assertThat(RagSearch.judgement(ev.decide(f))).isEqualTo("LOW_COVERAGE");
+    assertThat(
+            RagSearch.judgement(
+                ev.decide(
+                    new com.pmart.hybridquery.domain.SearchConfidenceEvaluator.Features(
+                        1, 0, 0, 1, 0, 0, 0))))
+        .isEqualTo("LOW_GAP");
+    assertThat(
+            RagSearch.judgement(
+                ev.decide(
+                    new com.pmart.hybridquery.domain.SearchConfidenceEvaluator.Features(
+                        1, 1, 0.5, 1, 0, 0, 0))))
+        .isEqualTo("ES_ACCEPT");
+  }
+
+  @Test
   void esExitAnswersForStaffWithoutThinkingButNotForCustomers() {
     // ES 에서 끝나는 질문(핵심어 모두 맞음·점수 차 큼) — 직원은 생각 단계 없이 답, 고객은 모델을 부르지 않음(2026-11-30 "(다)")
     var props =
