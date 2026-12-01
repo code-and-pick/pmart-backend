@@ -800,4 +800,76 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
                 .value())
         .isEqualTo(403);
   }
+
+  JsonNode listOrders(String token, String query, int expectStatus) {
+    return RestClient.create()
+        .get()
+        .uri("http://localhost:" + port + "/api/v1/orders" + query)
+        .header("Authorization", "Bearer " + token)
+        .exchange(
+            (req, res) -> {
+              String body = new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8);
+              assertThat(res.getStatusCode().value()).as(body).isEqualTo(expectStatus);
+              return body.isEmpty() ? json.createObjectNode() : json.readTree(body);
+            });
+  }
+
+  /**
+   * 고객 전체 주문 목록(지시서 1011 §7) — order-service listOrders 와 같은 계약을 검색 사본으로: 본인·숨기지 않은 주문만, 확정 순, 쪽 넘김
+   * 커서는 고객· 조건에 묶임, 상태·상품명 부분 일치, 직원 403, 잘못된 기간 400.
+   */
+  @Test
+  void customerFullOrderListFromCopy() {
+    String a = TestJwt.customer("CUS-A");
+    JsonNode all = listOrders(a, "", 200);
+    assertThat(all.path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A", "ORD-A2"); // 숨긴 주문·남의 주문 없음, 최근 확정 순
+    JsonNode first = all.path("items").get(0);
+    assertThat(first.path("orderNumber").asString()).isEqualTo("11111111");
+    assertThat(first.path("itemCount").asInt()).isEqualTo(1);
+    assertThat(first.path("totalAmount").asInt()).isEqualTo(9900);
+    assertThat(first.path("representativeItem").path("productName").asString()).isEqualTo("매운 라면");
+    assertThat(first.path("lines").get(0).path("lineAmount").asInt()).isEqualTo(9900);
+    assertThat(
+            first.path("lines").get(0).has("freeQuantity")
+                && !first.path("lines").get(0).path("freeQuantity").isNull())
+        .as("무료 수량을 모르면 지어내지 않는다")
+        .isFalse();
+    assertThat(all.path("asOf").asString()).isEqualTo("2026-11-30T09:30:00Z");
+    assertThat(all.toString()).doesNotContain("customerId", "CUS-B", "우유");
+
+    // 쪽 넘김: 1건씩 — 중복·누락 없이
+    JsonNode p1 = listOrders(a, "?size=1", 200);
+    assertThat(p1.path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A");
+    String next = p1.path("page").path("nextCursor").asString();
+    JsonNode p2 = listOrders(a, "?size=1&cursor=" + next, 200);
+    assertThat(p2.path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A2");
+    assertThat(p2.path("page").path("nextCursor").isNull()).isTrue();
+    // 남의 커서·조건이 다른 커서는 400
+    listOrders(TestJwt.customer("CUS-B"), "?size=1&cursor=" + next, 400);
+    listOrders(a, "?size=1&status=COMPLETED&cursor=" + next, 400);
+
+    // 상태·상품명 부분 일치(대소문자·앞뒤 공백 무시)
+    assertThat(listOrders(a, "?status=COMPLETED", 200).path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A2");
+    assertThat(listOrders(a, "?q= 라면 ", 200).path("items")) // 앞뒤 공백 — RestClient 가 한 번 인코딩
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A");
+    // 기간(둘 다 포함): 11-29 하루 — ORD-A2(11-29 18시 서울) 만
+    assertThat(listOrders(a, "?from=2026-11-29&to=2026-11-29", 200).path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A2");
+    listOrders(a, "?from=2026-11-30&to=2026-11-29", 400);
+    listOrders(a, "?status=UNKNOWN_STATUS", 400);
+
+    // 주문 없음 — 빈 목록(200), 직원은 403
+    assertThat(listOrders(TestJwt.customer("CUS-NONE"), "", 200).path("items").size()).isZero();
+    listOrders(TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of()), "", 403);
+  }
 }

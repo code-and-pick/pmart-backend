@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.13.0
+  version: 0.14.0
   description: |
     0.12.0(2026-12-01, ADR-0106 — 사용자 "진행해줘"): 검색 조회 전부를 rag-query 로 — `GET /search/suggestions`(인기 검색어 popular 포함)·`/search/filters`·`/search/category-images`·`/search/zero-result-keywords`(MD·OPERATOR_ADMIN)·`/me/recent-searches`(조회·전체 삭제)·`/me/recent-searches/{keyword}`(삭제). search-service 와 같은 경로·요청·응답(스키마는 search-service 계약을 가리킨다). LLM·임베딩·판정기 없음 — ES 를 바로 읽는다.
     0.11.0(2026-12-01, BR-115 ⑤ 상담 도우미 — 사용자 "응 옮겨"): `GET /rag-consult-guides` — 옛 ai-assistant `/assistant/consult-guides`(ADR-0093)를 새 RAG 로. 상담 접수 화면 옆 칸: 문의 종류·회원 조회 여부·주문 상태로 본인 확인 절과 정책 근거(운영자 문서 rag-operator 키워드 검색만 — LLM·벡터 없음, 저장 안 함). 응답 모양이 옛것과 다르다: 근거는 `ConsultEvidence`(옛 Citation 의 스냅숏·권위 칸 없음), `indexSnapshotId` 없음.
@@ -579,6 +579,43 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/OrderBrief' } }
+        '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
+        '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
+
+  /orders:
+    get:
+      tags: [order-list]
+      summary: '고객 본인 주문 목록 — 검색 사본(order-search)에서, order-service listOrders 와 같은 계약(0.14.0)'
+      description: |
+        0.14.0(2026-12-01, 지시서 1011 §7). order-service `GET /orders`(listOrders 0.28.0) 와 **같은 파라미터·같은 줄 모양**(OrderSummary)을 검색 사본으로 준다 —
+        게이트웨이는 GET `/api/v1/orders` 하나만 이리로 보내고(주문 생성·상세·취소 등 명령·상세는 order-service 그대로), 앱은 바꾸지 않는다.
+        고객 토큰만(그 밖 403) — 고객 ID 는 토큰에서만(파라미터로 받지 않음). 본인·숨기지 않은 확정 주문만, 확정 시각 내림차순(같으면 orderId 내림차순).
+        기간 from·to 는 Asia/Seoul 날짜(확정 시각, 둘 다 포함), **둘 다 없으면 최근 3개월**, 하나만 주면 그쪽만, from > to 400.
+        q 는 어느 주문행이든 주문 당시 상품명 사본 부분 일치(대소문자 무시, 앞뒤 공백 제거, 비면 무시, 100자).
+        page.nextCursor 는 불투명 — 같은 고객·같은 status·from·to·q 에서만 쓸 수 있다(다르면 400). 기본 3개월 기간은 첫 쪽 날짜로 커서에 묶는다.
+        asOf = 이 쪽 문서 중 가장 늦은 색인 시각(사본이 최신인지 보는 기준). 사본을 못 읽으면 503(빈 목록과 구분).
+      x-added-in: '2026-12-01'
+      operationId: listOrders
+      x-pmart-user-types: [CUSTOMER]
+      parameters:
+        - $ref: '_common.yaml#/components/parameters/PageSize'
+        - $ref: '_common.yaml#/components/parameters/PageCursor'
+        - { name: status, in: query, schema: { $ref: 'order-service.yaml#/components/schemas/OrderStatus' } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: 'order-service.yaml#/components/schemas/OrderSummary' } }
+                  page: { $ref: '_common.yaml#/components/schemas/Page' }
+                  asOf: { type: [string, 'null'], format: date-time, description: '이 쪽 문서 중 가장 늦은 색인 시각' }
+        '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
         '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
         '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }
 

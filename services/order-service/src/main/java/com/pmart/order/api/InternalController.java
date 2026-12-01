@@ -44,14 +44,17 @@ public class InternalController implements InternalApi {
   private final WithdrawalEligibilityService withdrawals;
 
   private final com.pmart.order.application.OrderSearchExportService exports;
+  private final com.pmart.order.application.CenterNames centerNames;
 
   public InternalController(
       OrderService orders,
       com.pmart.order.application.StaffOrderService staff,
       com.pmart.order.application.TimeChangeService timeChanges,
       WithdrawalEligibilityService withdrawals,
-      com.pmart.order.application.OrderSearchExportService exports) {
+      com.pmart.order.application.OrderSearchExportService exports,
+      com.pmart.order.application.CenterNames centerNames) {
     this.exports = exports;
+    this.centerNames = centerNames;
     this.withdrawals = withdrawals;
     this.timeChanges = timeChanges;
     this.orders = orders;
@@ -202,6 +205,7 @@ public class InternalController implements InternalApi {
               .orderNumber(o.orderNumber())
               .accountId(o.accountId())
               .mfcId(o.mfcId())
+              .mfcName(centerNames.name(o.mfcId())) // 0.28.0 지시서 1011 §7
               .status(OrderStatus.fromValue(o.status()))
               .version(o.version())
               .deliveryMode(o.deliveryMode())
@@ -238,7 +242,9 @@ public class InternalController implements InternalApi {
                 .cancelledBeforeShipQty(l.cancelledBeforeShipQty())
                 .deliveredQty(l.deliveredQty())
                 .returnedQty(l.returnedQty())
-                .reshippedQty(l.reshippedQty()));
+                .reshippedQty(l.reshippedQty())
+                .freeQuantity(l.freeQuantity())
+                .offerPromotionId(l.offerPromotionId()));
       }
       out.addItemsItem(x);
     }

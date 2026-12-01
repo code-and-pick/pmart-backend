@@ -102,6 +102,55 @@ public class EsOrders {
     return out;
   }
 
+  /** 한 쪽(지시서 1011 §7). 문서와 정렬 값(다음 쪽 search_after). */
+  public record Hit(JsonNode source, JsonNode sort) {}
+
+  static final List<String> LIST_SOURCE =
+      List.of(
+          "orderId",
+          "orderNumber",
+          "status",
+          "confirmedAt",
+          "totalAmount",
+          "deliveryMode",
+          "mfcName",
+          "lines",
+          "indexedAt");
+
+  /**
+   * 고객 주문 목록 한 쪽 — 확정 시각 내림차순, 같으면 orderId 내림차순(안정 정렬), search_after. 확정 시각 없는 문서(확정 전)는 거른다. ES
+   * 장애는 예외(빈 목록으로 바꾸지 않는다).
+   *
+   * @param filter 범위·조건 필터(호출자가 고객 범위를 꼭 넣는다)
+   * @param after 앞 쪽 마지막 정렬 값(첫 쪽 null)
+   */
+  public List<Hit> page(
+      String alias, List<Map<String, Object>> filter, @Nullable List<Object> after, int size) {
+    List<Object> f = new ArrayList<>(filter);
+    f.add(Map.of("exists", Map.of("field", "confirmedAt")));
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("size", size);
+    body.put("_source", LIST_SOURCE);
+    body.put("query", Map.of("bool", Map.of("filter", f)));
+    body.put(
+        "sort", List.of(Map.of("confirmedAt", Map.of("order", "desc")), Map.of("orderId", "desc")));
+    if (after != null) {
+      body.put("search_after", after);
+    }
+    String raw =
+        es.post()
+            .uri("/" + alias + "/_search")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(mapper.writeValueAsString(body))
+            .retrieve()
+            .body(String.class);
+    List<Hit> out = new ArrayList<>();
+    for (JsonNode h : mapper.readTree(raw).path("hits").path("hits")) {
+      out.add(new Hit(h.path("_source"), h.path("sort")));
+    }
+    return out;
+  }
+
   public List<JsonNode> search(
       String alias,
       List<Map<String, Object>> scope,

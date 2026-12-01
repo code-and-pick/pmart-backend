@@ -96,6 +96,8 @@ public class OrderService {
   private final ObjectMapper mapper;
   private final Clock clock;
 
+  private final CenterNames centerNames;
+
   public OrderService(
       DraftStore drafts,
       OrderStore orders,
@@ -104,7 +106,9 @@ public class OrderService {
       EventPublisher events,
       EventEnvelopeCodec codec,
       ObjectMapper mapper,
-      Clock clock) {
+      Clock clock,
+      CenterNames centerNames) {
+    this.centerNames = centerNames;
     this.drafts = drafts;
     this.orders = orders;
     this.upstreams = upstreams;
@@ -1109,6 +1113,11 @@ public class OrderService {
     p.put("accountId", o.accountId());
     p.put("draftId", o.draftId());
     p.put("mfcId", o.mfcId());
+    // 센터 이름(고객 공개, BR-62) — 고객 주문 목록 검색 사본용(지시서 1011 §7). 모르면 칸 없음(지어내지 않음)
+    String mfcName = centerNames.name(o.mfcId());
+    if (mfcName != null) {
+      p.put("mfcName", mfcName);
+    }
     List<Map<String, Object>> ls = new ArrayList<>();
     for (LineRow l : lines) {
       Map<String, Object> m = new LinkedHashMap<>();
@@ -1124,6 +1133,17 @@ public class OrderService {
       }
       if (l.productName() != null) {
         m.put("productName", l.productName()); // 단말 표시용 사본(슬라이스 6a)
+      }
+      // 고객 주문 목록 ES 조회(지시서 1011 §7, 2026-12-01) — 목록 계약의 상품 ID·옵션 라벨·무료 수량을 검색 사본에
+      if (l.productId() != null) {
+        m.put("productId", l.productId());
+      }
+      if (l.optionLabel() != null) {
+        m.put("optionLabel", l.optionLabel());
+      }
+      m.put("freeQuantity", l.freeQuantity());
+      if (l.offerPromotionId() != null) {
+        m.put("offerPromotionId", l.offerPromotionId());
       }
       ls.add(m);
     }

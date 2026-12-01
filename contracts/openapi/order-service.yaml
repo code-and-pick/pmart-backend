@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: order-service
-  version: 0.27.0
+  version: 0.28.0
   description: |
+    0.28.0(2026-12-01, 지시서 1011 §7): 내부 `GET /internal/order-search-exports` 줄에 `freeQuantity`, 내보내기에 `mfcName`, OrderConfirmed 사건에 mfcName·줄 productId·optionLabel·freeQuantity(선택) — 고객 주문 목록을 검색 사본으로 조회하기 위함.
     0.27.0(2026-11-30, O-14 — ADR-0103 단계 D-1): 내부 `GET /internal/order-search-exports?after=&size=` — 검색 적재(백필)용 주문 내보내기. 주문 ID 순 키 커서, 한 쪽 = 한 읽기 트랜잭션, 쪽 크기 기본 100·최대 500(사용자 2026-11-30).
       받는 사람·전화·주소·좌표·출입·배송 메모·PG 거래번호·쇼핑 주소 ID 는 넣지 않는다(민감정보 최소화). 업무 명령·이벤트 재발행 없음.
     0.26.1(2026-11-26, ADR-0090 A4): 내부 `GET /internal/orders/{orderId}` 줄에 `freeQuantity`(수량 행사 무료분) — claim 이 묶음 단위 반품을 판정한다.
@@ -1147,6 +1148,7 @@ components:
       type: object
       required: [orderId, accountId, mfcId, status, version, deliveryMode, itemAmount, deliveryTip, bagFee, totalAmount, confirmedAt, hidden, lines, deliveryIds]
       properties:
+        mfcName: { type: [string, 'null'], description: '(0.28.0, 지시서 1011 §7) 센터 이름(고객 공개, center-master 10분 사본). 모르면 null' }
         orderId: { type: string }
         orderNumber: { type: [string, 'null'], description: 화면 주문번호 }
         accountId: { type: string }
@@ -1175,6 +1177,8 @@ components:
               productId: { type: [string, 'null'] }
               productName: { type: [string, 'null'], description: 주문 당시 상품명 }
               optionLabel: { type: [string, 'null'] }
+              freeQuantity: { type: integer, description: '(0.28.0, 지시서 1011 §7) 수량 행사 무료분 — quantity 중. 목록 paidQuantity = quantity − freeQuantity' }
+              offerPromotionId: { type: [string, 'null'], description: '(0.28.0) 수량 행사 ID — 없으면 null' }
               quantity: { type: integer }
               unitPrice: { type: integer }
               lineAmount: { type: integer }

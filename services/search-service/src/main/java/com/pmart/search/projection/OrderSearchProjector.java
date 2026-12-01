@@ -93,10 +93,17 @@ public final class OrderSearchProjector {
             }
           }
           copyText(p, doc, "confirmedAt");
+          copyText(p, doc, "mfcName"); // 지시서 1011 §7 — 고객 주문 목록
           for (JsonNode l : p.path("lines")) {
             ObjectNode line = line(doc, l.path("orderLineId").asString(""), mapper);
             copyText(l, line, "sku");
             copyText(l, line, "productName");
+            copyText(l, line, "productId");
+            copyText(l, line, "optionLabel");
+            copyText(l, line, "offerPromotionId");
+            if (l.path("freeQuantity").isNumber()) {
+              line.put("freeQuantity", l.path("freeQuantity").asInt());
+            }
             if (l.path("qty").isNumber()) {
               line.put("qty", l.path("qty").asInt());
             }
@@ -232,10 +239,17 @@ public final class OrderSearchProjector {
         }
       }
       copyText(x, doc, "confirmedAt");
+      copyText(x, doc, "mfcName"); // 지시서 1011 §7 — 고객 주문 목록
       for (JsonNode l : x.path("lines")) {
         ObjectNode line = line(doc, l.path("orderLineId").asString(""), mapper);
         copyText(l, line, "sku");
         copyText(l, line, "productName");
+        copyText(l, line, "productId");
+        copyText(l, line, "optionLabel");
+        copyText(l, line, "offerPromotionId");
+        if (l.path("freeQuantity").isNumber()) {
+          line.put("freeQuantity", l.path("freeQuantity").asInt());
+        }
         if (l.path("quantity").isNumber()) {
           line.put("qty", l.path("quantity").asInt());
         }
