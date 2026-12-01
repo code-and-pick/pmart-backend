@@ -26,9 +26,14 @@ public class ProductSnapshots {
   public Map<String, Object> build(String productId, int version, String approvalId, Instant at) {
     ProductRow p = catalog.findProduct(productId).orElseThrow();
     List<Map<String, Object>> skus = new ArrayList<>();
+    boolean first = true;
     for (SkuRow s : catalog.skusOf(productId)) {
       Map<String, Object> m = new LinkedHashMap<>();
       m.put("sku", s.sku());
+      // 대표 SKU(지시서 1011 C-1, 2026-12-01 사용자 결정 (가)) — 처음 등록한 SKU(serial_no 가장 작은 것). 지금 동작을 계약에
+      // 명시만 한다: 받는 쪽은 배열 순서 대신 이 표시를 본다.
+      m.put("representative", first);
+      first = false;
       m.put("unitType", s.unitType());
       m.put("unitsPerSku", s.unitsPerSku());
       m.put("weightG", s.weightG());

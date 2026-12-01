@@ -206,11 +206,16 @@
                     },
                     "additionalProperties": false,
                     "description": "SKU 내용량(2026-11-19 추가 — 선택 필드, BR-19). 판매 단위 전체에 든 양(g·mL 정수). 포장 무게 weightG 와 다르다. 없으면 단위 가격(100g당)을 내지 않는다"
+                  },
+                  "representative": {
+                    "type": "boolean",
+                    "description": "대표 SKU 표시(2026-12-01, 지시서 1011 C-1) — 상품마다 정확히 하나가 true(처음 등록한 SKU). 옛 사건에는 없다 → 받는 쪽은 없으면 첫 SKU 를 대표로."
                   }
                 },
                 "additionalProperties": true
               },
-              "minItems": 1
+              "minItems": 1,
+              "description": "대표는 representative 표시로 정한다(배열 순서에 기대지 않음)."
             },
             "categoryPaths": {
               "type": "array",

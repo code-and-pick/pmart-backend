@@ -394,6 +394,8 @@ class RegistrationFlowIT extends PostgresKafkaContainerSupport {
     }
     assertThat(publishedSku.path("dimensions").path("widthMm").asInt()).isEqualTo(160);
     assertThat(publishedSku.path("dimensionsSource").asString()).isEqualTo("ESTIMATED");
+    // 대표 SKU 표시(지시서 1011 C-1, 사용자 결정 (가)) — 처음 등록한 SKU 가 true
+    assertThat(publishedSku.path("representative").asBoolean()).isTrue();
     // 내용량(2026-11-19 BR-19): 묶음 값 그대로 조회·ProductVersionPublished 에 나간다
     assertThat(skuDetail.path("netContent").path("amount").asInt()).isEqualTo(1000);
     assertThat(skuDetail.path("netContent").path("unit").asString()).isEqualTo("G");
