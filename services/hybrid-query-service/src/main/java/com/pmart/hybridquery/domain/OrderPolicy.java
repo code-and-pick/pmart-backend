@@ -38,12 +38,21 @@ public final class OrderPolicy {
   /**
    * @param factsAsOf 주문 사실의 기준 시각(주문 사본 색인 시각) — 정책 근거의 기준은 evidence 각 조각의 판으로 따로
    */
+  /**
+   * @param claims 그 주문에 이미 접수된 취소·반품·교환(클레임 사본, 2026-12-01 — 없으면 빈 목록, 못 읽었으면 null)
+   */
   public record Result(
       ClaimType claimType,
       Facts facts,
       @Nullable String factsAsOf,
       List<String> questions,
-      String note) {}
+      String note,
+      @Nullable List<ClaimAnswer.Brief> claims) {
+
+    public Result withClaims(@Nullable List<ClaimAnswer.Brief> c) {
+      return new Result(claimType, facts, factsAsOf, questions, note, c);
+    }
+  }
 
   static final String NOTE = "반품·교환·환불 가능 여부는 신청할 때 확정돼요. 여기서는 주문 사실과 정책 문서를 함께 보여 드려요.";
   static final String NOTE_CANCEL = "취소할 수 있는지는 주문 상태에 따라 취소 신청에서 확정돼요.";
@@ -103,6 +112,6 @@ public final class OrderPolicy {
       // 시스템에 없는 고객 상황은 추측하지 않고 묻는다
       questions = List.of("상품을 개봉하거나 사용하셨나요?", "상품에 파손·오배송·품질 문제가 있나요?");
     }
-    return new Result(type, facts, order.path("indexedAt").asString(null), questions, note);
+    return new Result(type, facts, order.path("indexedAt").asString(null), questions, note, null);
   }
 }

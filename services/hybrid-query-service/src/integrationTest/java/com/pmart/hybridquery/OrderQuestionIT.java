@@ -89,6 +89,49 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
           .retrieve()
           .toBodilessEntity();
       alias(es, "order-search-v1", "order-search");
+      // 클레임 사본(2026-12-01 지시서 1011 클레임 연결) — CUS-A 반품(ORD-A2, VISIBLE), CUS-A 주문과 아직 안 이어진
+      // 것(PENDING_LINK),
+      // CUS-B 취소
+      es.put()
+          .uri("/claim-search-v1")
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(
+              Files.readAllBytes(
+                  Path.of(
+                      "../search-service/src/main/resources/elasticsearch/claim-search-v1.json")))
+          .retrieve()
+          .toBodilessEntity();
+      alias(es, "claim-search-v1", "claim-search");
+      claimDoc(
+          es,
+          "CLM-A2",
+          "ORD-A2",
+          "11112222",
+          "RETURN",
+          "IN_PROGRESS",
+          "CUS-A",
+          "VISIBLE",
+          "2026-11-30T05:00:00Z");
+      claimDoc(
+          es,
+          "CLM-AX",
+          "ORD-AX",
+          null,
+          "RETURN",
+          "OPENED",
+          null,
+          "PENDING_LINK",
+          "2026-11-30T06:00:00Z");
+      claimDoc(
+          es,
+          "CLM-B",
+          "ORD-B",
+          "22222222",
+          "CANCEL",
+          "CLOSED",
+          "CUS-B",
+          "VISIBLE",
+          "2026-11-30T07:00:00Z");
       put(
           es,
           "ORD-A",
@@ -165,6 +208,46 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     } catch (java.io.IOException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  static void claimDoc(
+      RestClient es,
+      String id,
+      String orderId,
+      String number,
+      String type,
+      String state,
+      String customer,
+      String visibility,
+      String openedAt) {
+    String access =
+        customer == null
+            ? "{\"centerIds\":[]}"
+            : "{\"customerId\":\"" + customer + "\",\"centerIds\":[\"MFC-1\"]}";
+    String doc =
+        """
+        {"claimId":"%s","claimSeq":1,"orderId":"%s",%s"type":"%s","state":"%s","reason":"DEFECT","version":2,
+         "openedAt":"%s","returnDeadlineAt":"2026-12-07T05:00:00Z","refundState":"IN_PROGRESS",
+         "lines":[{"orderLineId":"%s-L1","sku":"E-1","productName":"두부","requestedQty":1,"decision":"APPROVED"}],
+         "access":%s,"linked":%s,"visibility":"%s","indexedAt":"2026-11-30T09:40:00Z"}
+        """
+            .formatted(
+                id,
+                orderId,
+                number == null ? "" : "\"orderNumber\":\"" + number + "\",",
+                type,
+                state,
+                openedAt,
+                orderId,
+                access,
+                customer != null,
+                visibility);
+    es.put()
+        .uri("/claim-search/_doc/" + id + "?refresh=true")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(doc.getBytes(StandardCharsets.UTF_8))
+        .retrieve()
+        .toBodilessEntity();
   }
 
   static void faq(
@@ -894,5 +977,41 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     // 주문 없음 — 빈 목록(200), 직원은 403
     assertThat(listOrders(TestJwt.customer("CUS-NONE"), "", 200).path("items").size()).isZero();
     listOrders(TestJwt.operator("cs-1", List.of("CS_AGENT"), List.of()), "", 403);
+  }
+
+  /**
+   * 클레임 진행(2026-12-01 지시서 1011 클레임 연결 — 사용자 "추천대로"): 고객은 자기 것·VISIBLE 만(주문과 안 이어진 것·남의 것 없음), 0건은
+   * 정상 빈 목록. 고른 주문 + 정책 질문에는 그 주문의 클레임을 붙인다(가능 여부는 단정하지 않음).
+   */
+  @Test
+  void customerClaimProgressFromCopy() {
+    String a = TestJwt.customer("CUS-A");
+    JsonNode r = ask(a, "반품 신청한 거 어떻게 됐어요?");
+    assertThat(r.path("exit").asString()).isEqualTo("ORDER");
+    assertThat(r.path("claims").path("status").asString()).isEqualTo("READY");
+    assertThat(r.path("claims").path("items"))
+        .extracting(n -> n.path("claimId").asString())
+        .containsExactly("CLM-A2"); // PENDING_LINK·남의 것 없음
+    JsonNode c = r.path("claims").path("items").get(0);
+    assertThat(c.path("typeLabel").asString()).isEqualTo("반품");
+    assertThat(c.path("stateLabel").asString()).isEqualTo("진행 중");
+    assertThat(c.path("refundLabel").asString()).isEqualTo("환불 진행 중");
+    assertThat(r.path("answer").asString()).isEqualTo("주문번호 11112222 반품 1(두부): 진행 중, 환불 진행 중.");
+    assertThat(r.toString()).doesNotContain("CUS-B", "CLM-AX", "customerId");
+
+    // 클레임 없는 고객 — 빈 목록(문서 검색으로 넘기지 않음)
+    JsonNode none = ask(TestJwt.customer("CUS-NONE"), "환불 언제 돼요?");
+    assertThat(none.path("claims").path("items").size()).isZero();
+    assertThat(none.path("answer").asString()).isEqualTo("접수된 취소·반품·교환이 없어요.");
+
+    // 방법 질문은 클레임 진행이 아니다(문서)
+    JsonNode how = ask(a, "반품은 어떻게 하나요?");
+    assertThat(how.path("claims").isNull() || how.path("claims").isMissingNode()).isTrue();
+
+    // 고른 주문 + 정책 질문 — 그 주문의 클레임을 붙인다
+    JsonNode picked = askAbout(a, "이거 반품 할 수 있나요?", "ORD-A2");
+    assertThat(picked.path("orderPolicy").path("claims"))
+        .extracting(n -> n.path("claimId").asString())
+        .containsExactly("CLM-A2");
   }
 }

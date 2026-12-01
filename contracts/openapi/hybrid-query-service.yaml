@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.16.0
+  version: 0.17.0
   description: |
     0.12.0(2026-12-01, ADR-0106 — 사용자 "진행해줘"): 검색 조회 전부를 rag-query 로 — `GET /search/suggestions`(인기 검색어 popular 포함)·`/search/filters`·`/search/category-images`·`/search/zero-result-keywords`(MD·OPERATOR_ADMIN)·`/me/recent-searches`(조회·전체 삭제)·`/me/recent-searches/{keyword}`(삭제). search-service 와 같은 경로·요청·응답(스키마는 search-service 계약을 가리킨다). LLM·임베딩·판정기 없음 — ES 를 바로 읽는다.
     0.11.0(2026-12-01, BR-115 ⑤ 상담 도우미 — 사용자 "응 옮겨"): `GET /rag-consult-guides` — 옛 ai-assistant `/assistant/consult-guides`(ADR-0093)를 새 RAG 로. 상담 접수 화면 옆 칸: 문의 종류·회원 조회 여부·주문 상태로 본인 확인 절과 정책 근거(운영자 문서 rag-operator 키워드 검색만 — LLM·벡터 없음, 저장 안 함). 응답 모양이 옛것과 다르다: 근거는 `ConsultEvidence`(옛 Citation 의 스냅숏·권위 칸 없음), `indexSnapshotId` 없음.
@@ -783,6 +783,35 @@ components:
                       arrivalEnd: { type: [string, 'null'], format: date-time }
                       totalAmount: { type: [integer, 'null'] }
                       confirmedAt: { type: [string, 'null'], format: date-time }
+        claims:
+          description: |
+            (0.17.0, 2026-12-01 지시서 1011 클레임 연결) "반품 어떻게 됐어?" 같은 취소·반품·교환·환불 진행 질문일 때만(그 밖 null). 클레임 사본(claim-search)에서
+            회원 고객 본인·VISIBLE 만(주문과 아직 이어지지 않은 것·숨긴 주문의 것은 안 보임), 접수 최근 순 5건. 가능 여부는 단정하지 않는다. 0건은 READY·빈 목록.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [status, items]
+              properties:
+                status: { type: string, enum: [READY, NO_MATCH, UNAVAILABLE] }
+                asOf: { type: [string, 'null'], format: date-time }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [claimId, type, typeLabel, state, stateLabel]
+                    properties:
+                      claimId: { type: string }
+                      claimSeq: { type: [integer, 'null'] }
+                      orderNumber: { type: [string, 'null'] }
+                      type: { type: string, enum: [CANCEL, RETURN, EXCHANGE] }
+                      typeLabel: { type: string }
+                      state: { type: string }
+                      stateLabel: { type: string, description: '고객 문구(접수·확인 중·진행 중·완료·불가·회수비 결제 대기 …)' }
+                      openedAt: { type: [string, 'null'], format: date-time }
+                      returnDeadlineAt: { type: [string, 'null'], format: date-time, description: '반품 회수 기한(접수 + 7일, claim-service)' }
+                      refundState: { type: [string, 'null'] }
+                      refundLabel: { type: [string, 'null'] }
+                      productSummary: { type: [string, 'null'] }
         comparison:
           description: |
             (0.16.0, 지시서 1011 §8.2 — 사용자 결정 "코드 비교표만") 상품 비교 질문("신라면이랑 진라면 차이")일 때만, 그 밖 null. 모델 문장을 만들지 않는다.
@@ -844,6 +873,25 @@ components:
                 factsAsOf: { type: [string, 'null'], format: date-time, description: 주문 사본 색인 시각 }
                 questions: { type: array, items: { type: string }, description: '시스템에 없는 고객 상황(개봉·사용·하자)을 추측하지 않고 묻는 질문' }
                 note: { type: string }
+                claims:
+                  type: [array, 'null']
+                  description: '(0.17.0) 그 주문에 이미 접수된 취소·반품·교환(클레임 사본, 같은 범위). 못 읽었으면 null'
+                  items:
+                    type: object
+                    required: [claimId, type, typeLabel, state, stateLabel]
+                    properties:
+                      claimId: { type: string }
+                      claimSeq: { type: [integer, 'null'] }
+                      orderNumber: { type: [string, 'null'] }
+                      type: { type: string, enum: [CANCEL, RETURN, EXCHANGE] }
+                      typeLabel: { type: string }
+                      state: { type: string }
+                      stateLabel: { type: string, description: '고객 문구(접수·확인 중·진행 중·완료·불가·회수비 결제 대기 …)' }
+                      openedAt: { type: [string, 'null'], format: date-time }
+                      returnDeadlineAt: { type: [string, 'null'], format: date-time, description: '반품 회수 기한(접수 + 7일, claim-service)' }
+                      refundState: { type: [string, 'null'] }
+                      refundLabel: { type: [string, 'null'] }
+                      productSummary: { type: [string, 'null'] }
         answerId: { type: [string, 'null'], description: '(0.9.0) 화면용 질문의 기록 ID(다시 보기 GET /rag-answers/{answerId}). 내부 검색·기록 실패면 null' }
         sessionId: { type: [string, 'null'], description: '(0.9.0) 이 답이 들어간 대화' }
         answer: { type: [string, 'null'], description: '(0.3.0) exit HYBRID 에서 근거로 만든 답. (0.3.1) 직원 범위만. 그 밖·생성 실패·검사 탈락이면 null. (0.5.0) exit ORDER 면 정해진 문장 틀의 답(고객·직원 모두)' }

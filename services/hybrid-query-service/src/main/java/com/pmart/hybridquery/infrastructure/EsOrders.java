@@ -104,6 +104,29 @@ public class EsOrders {
     return out;
   }
 
+  /** 클레임 색인 별칭(2026-12-01 지시서 1011 클레임 연결). */
+  public static final String CLAIMS = "claim-search";
+
+  /** 클레임 — 범위·조건 필터, 접수 최근 순. ES 장애는 예외(빈 목록으로 바꾸지 않는다). */
+  public List<JsonNode> claims(List<Map<String, Object>> filter, int size) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("size", size);
+    body.put("query", Map.of("bool", Map.of("filter", filter)));
+    body.put("sort", List.of(Map.of("openedAt", Map.of("order", "desc", "missing", "_last"))));
+    String raw =
+        es.post()
+            .uri("/" + CLAIMS + "/_search")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(mapper.writeValueAsString(body))
+            .retrieve()
+            .body(String.class);
+    List<JsonNode> out = new ArrayList<>();
+    for (JsonNode h : mapper.readTree(raw).path("hits").path("hits")) {
+      out.add(h.path("_source"));
+    }
+    return out;
+  }
+
   /** 한 쪽(지시서 1011 §7). 문서와 정렬 값(다음 쪽 search_after). */
   public record Hit(JsonNode source, JsonNode sort) {}
 

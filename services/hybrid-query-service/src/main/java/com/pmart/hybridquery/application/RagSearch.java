@@ -77,6 +77,12 @@ public class RagSearch {
   public record Orders(OrderStatus status, List<OrderCard> items, @Nullable String asOf) {}
 
   /** 결과. */
+  /** 클레임(취소·반품·교환) 진행 — 2026-12-01 지시서 1011 클레임 연결. asOf = 사본 색인 시각(가장 늦은 것). */
+  public record Claims(
+      OrderStatus status,
+      List<com.pmart.hybridquery.domain.ClaimAnswer.Brief> items,
+      @Nullable String asOf) {}
+
   public record Result(
       Exit exit,
       List<SearchHit> evidence,
@@ -87,7 +93,8 @@ public class RagSearch {
       @Nullable String answer,
       @Nullable Orders orders,
       com.pmart.hybridquery.domain.OrderPolicy.@Nullable Result orderPolicy,
-      ProductCompare.@Nullable Comparison comparison) {
+      ProductCompare.@Nullable Comparison comparison,
+      @Nullable Claims claims) {
 
     public Result(
         Exit exit,
@@ -107,6 +114,7 @@ public class RagSearch {
           millis,
           answer,
           orders,
+          null,
           null,
           null);
     }
@@ -129,6 +137,7 @@ public class RagSearch {
           answer,
           null,
           null,
+          null,
           null);
     }
 
@@ -143,7 +152,8 @@ public class RagSearch {
           answer,
           o,
           orderPolicy,
-          comparison);
+          comparison,
+          claims);
     }
 
     /** 고른 주문 + 정책 질문의 사실 묶음(지시서 1011 §8.3). */
@@ -158,7 +168,8 @@ public class RagSearch {
           answer,
           orders,
           p,
-          comparison);
+          comparison,
+          claims);
     }
 
     /** 상품 비교표(지시서 1011 §8.2). */
@@ -173,6 +184,23 @@ public class RagSearch {
           answer,
           orders,
           orderPolicy,
+          c,
+          claims);
+    }
+
+    /** 클레임 진행(2026-12-01). */
+    Result withClaims(@Nullable Claims c) {
+      return new Result(
+          exit,
+          evidence,
+          decision,
+          vectorTop1Cosine,
+          embeddingCalls,
+          millis,
+          answer,
+          orders,
+          orderPolicy,
+          comparison,
           c);
     }
   }
@@ -249,6 +277,12 @@ public class RagSearch {
             question, who.customer(), false, java.time.LocalDate.now(QuestionIntent.SEOUL_ZONE));
     if (intent.intent() == QuestionIntent.Intent.ORDER_LIST) {
       return orderList(who, scope, intent.listQuery());
+    }
+    if (intent.intent() == QuestionIntent.Intent.CLAIM_STATUS) {
+      Result r = claimStatus(who, scope);
+      if (r != null) {
+        return r;
+      }
     }
     OrderQuestion.Route route = OrderQuestion.route(question, who.customer());
     if (!route.order()) {
@@ -380,6 +414,99 @@ public class RagSearch {
         new Orders(OrderStatus.READY, cards, asOf));
   }
 
+  /**
+   * 내 취소·반품·교환 진행(2026-12-01 지시서 1011 클레임 연결, CLAIM_STATUS). 범위는 {@link
+   * com.pmart.hybridquery.domain.ClaimAnswer#scope} — 클레임을 보지 않는 주체면 null(문서 검색으로). 0건은 정상 빈 목록,
+   * 장애는 UNAVAILABLE.
+   */
+  private @Nullable Result claimStatus(Asker who, String scope) {
+    var filter =
+        com.pmart.hybridquery.domain.ClaimAnswer.scope(who.customer(), who.subject(), who.roles());
+    if (filter.isEmpty() || orders == null) {
+      return null;
+    }
+    Map<String, Long> ms = new LinkedHashMap<>();
+    long t0 = System.nanoTime();
+    List<JsonNode> hits;
+    try {
+      hits = orders.claims(filter.get(), 5);
+    } catch (RuntimeException e) {
+      ms.put("claims", (System.nanoTime() - t0) / 1_000_000);
+      log.warn("RAG 클레임 조회 실패 scope={} — {}", scope, e.getClass().getSimpleName());
+      return new Result(
+              Exit.ORDER,
+              List.of(),
+              NO_DECISION,
+              null,
+              0,
+              ms,
+              com.pmart.hybridquery.domain.ClaimAnswer.UNAVAILABLE)
+          .withClaims(new Claims(OrderStatus.UNAVAILABLE, List.of(), null));
+    }
+    ms.put("claims", (System.nanoTime() - t0) / 1_000_000);
+    List<com.pmart.hybridquery.domain.ClaimAnswer.Brief> items =
+        hits.stream().map(RagSearch::claimBrief).toList();
+    log.info("RAG 검색 끝=CLAIM_STATUS scope={} 건수={} ms={}", scope, items.size(), ms);
+    return new Result(
+            Exit.ORDER,
+            List.of(),
+            NO_DECISION,
+            null,
+            0,
+            ms,
+            com.pmart.hybridquery.domain.ClaimAnswer.answer(items))
+        .withClaims(new Claims(OrderStatus.READY, items, latest(hits)));
+  }
+
+  /** 고른 주문의 클레임(같은 범위) — 못 읽으면 null(사실 묶음은 그대로). */
+  private @Nullable List<com.pmart.hybridquery.domain.ClaimAnswer.Brief> claimsOfOrder(
+      Asker who, String orderId) {
+    var filter =
+        com.pmart.hybridquery.domain.ClaimAnswer.scope(who.customer(), who.subject(), who.roles());
+    if (filter.isEmpty() || orders == null) {
+      return null;
+    }
+    try {
+      List<Map<String, Object>> f = new java.util.ArrayList<>(filter.get());
+      f.add(Map.of("term", Map.of("orderId", orderId)));
+      return orders.claims(f, 10).stream().map(RagSearch::claimBrief).toList();
+    } catch (RuntimeException e) {
+      log.warn("RAG 고른 주문 클레임 조회 실패 — {}", e.getClass().getSimpleName());
+      return null;
+    }
+  }
+
+  private static @Nullable String latest(List<JsonNode> hits) {
+    return hits.stream()
+        .map(h -> h.path("indexedAt").asString(null))
+        .filter(java.util.Objects::nonNull)
+        .max(String::compareTo)
+        .orElse(null);
+  }
+
+  static com.pmart.hybridquery.domain.ClaimAnswer.Brief claimBrief(JsonNode h) {
+    String type = h.path("type").asString("");
+    String state = h.path("state").asString("");
+    String refund = h.path("refundState").asString(null);
+    JsonNode lines = h.path("lines");
+    String first = lines.path(0).path("productName").asString(null);
+    String summary =
+        first == null ? null : lines.size() > 1 ? first + " 외 " + (lines.size() - 1) + "건" : first;
+    return new com.pmart.hybridquery.domain.ClaimAnswer.Brief(
+        h.path("claimId").asString(""),
+        h.path("claimSeq").isNumber() ? h.path("claimSeq").asInt() : null,
+        h.path("orderNumber").asString(null),
+        type,
+        com.pmart.hybridquery.domain.ClaimAnswer.TYPES.getOrDefault(type, type),
+        state,
+        com.pmart.hybridquery.domain.ClaimAnswer.STATES.getOrDefault(state, "확인 중"),
+        h.path("openedAt").asString(null),
+        h.path("returnDeadlineAt").asString(null),
+        refund,
+        refund == null ? null : com.pmart.hybridquery.domain.ClaimAnswer.REFUNDS.get(refund),
+        summary);
+  }
+
   private static OrderAnswer.Item item(JsonNode h) {
     return new OrderAnswer.Item(
         h.path("orderNumber").asString(null),
@@ -471,7 +598,8 @@ public class RagSearch {
         .withOrders(new Orders(OrderStatus.READY, cards, asOf))
         .withOrderPolicy(
             com.pmart.hybridquery.domain.OrderPolicy.of(
-                question, hits.get(0), cards.get(0).productSummary(), java.time.Instant.now()));
+                    question, hits.get(0), cards.get(0).productSummary(), java.time.Instant.now())
+                .withClaims(claimsOfOrder(who, orderId)));
   }
 
   private static OrderCard card(JsonNode h) {
