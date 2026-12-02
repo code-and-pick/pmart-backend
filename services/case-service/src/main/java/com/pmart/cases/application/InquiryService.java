@@ -153,10 +153,13 @@ public class InquiryService {
       }
       // 배송 지연 신고(0.23.0): 같은 주문 조회의 상태로 — 확정 뒤 ~ 배송 완료 전만
       if (!InquiryRules.deliveryIssueAllowed(cmd.deliveryIssue(), owned.get().status())) {
+        boolean misdelivered = InquiryRules.DELIVERY_MISDELIVERED.equals(cmd.deliveryIssue());
         throw new PmartException(
-            "ORDER_NOT_IN_PROGRESS",
+            misdelivered ? "ORDER_NOT_DELIVERED" : "ORDER_NOT_IN_PROGRESS",
             HttpStatus.UNPROCESSABLE_CONTENT,
-            "배송 지연 신고는 주문이 확정된 뒤 배송 완료 전까지만 남길 수 있습니다. 배송 완료 뒤 받지 못했다면 미수령(NOT_RECEIVED)으로 남겨 주세요.",
+            misdelivered
+                ? "다른 곳에 배달된 신고는 배달이 끝난 뒤에 남길 수 있습니다. 아직 배송 중이면 배송 지연(DELAYED)으로 남겨 주세요."
+                : "배송 지연 신고는 주문이 확정된 뒤 배송 완료 전까지만 남길 수 있습니다. 배송 완료 뒤 받지 못했다면 미수령(NOT_RECEIVED)으로 남겨 주세요.",
             false,
             List.of());
       }
@@ -198,9 +201,10 @@ public class InquiryService {
                           null,
                           center));
                   attach(id, customerId, cmd.photoIds(), 0);
-                  // R-16(ADR-0086): 받지 못함 + 전달 완료된 고객 배송 → 오배송 사건·선택 대기·채팅 안내(같은 트랜잭션)
+                  // R-16(ADR-0086): 받지 못함·(0.40.0) 다른 곳에 옴 + 전달 완료된 고객 배송 → 오배송 사건·선택 대기·채팅 안내(같은
+                  // 트랜잭션)
                   if (InquiryRules.CUSTOMER.equals(requesterType)
-                      && "NOT_RECEIVED".equals(cmd.deliveryIssue())
+                      && InquiryRules.opensMisdeliveryFlow(cmd.deliveryIssue())
                       && blankToNull(cmd.orderId()) != null
                       && !CsIntakeRules.ORIGIN_STAFF_INTAKE.equals(
                           InquiryRules.origin(cmd.origin()))) {

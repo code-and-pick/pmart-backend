@@ -243,8 +243,9 @@ class InquiriesIT extends PostgresKafkaContainerSupport {
     assertThat(notMine.status()).isEqualTo(422);
     assertThat(notMine.body().path("code").asString()).isEqualTo("ORDER_NOT_FOUND");
 
-    // 배송 신고(2026-11-17 사용자 "기존 문의로, 배송 연결"): 배송 분류·주문과 함께
-    Res issue =
+    // 배송 신고(2026-11-17 사용자 "기존 문의로, 배송 연결"): 배송 분류·주문과 함께.
+    // 0.40.0: 다른 곳에 옴은 배달이 끝난 뒤만 — 상태를 모르는 주문(ORD-MINE)은 422 ORDER_NOT_DELIVERED
+    Res early =
         send(
             "POST",
             meTok,
@@ -256,10 +257,31 @@ class InquiriesIT extends PostgresKafkaContainerSupport {
                 "deliveryIssue", "MISDELIVERED",
                 "body", "다른 집에 놓였어요"),
             null);
+    assertThat(early.status()).as(early.body().toString()).isEqualTo(422);
+    assertThat(early.body().path("code").asString()).isEqualTo("ORDER_NOT_DELIVERED");
+    order.stubFor(
+        WireMock.get(urlPathEqualTo("/api/v1/orders/ORD-DONE"))
+            .willReturn(
+                aResponse()
+                    .withStatus(200)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody("{\"orderId\":\"ORD-DONE\",\"status\":\"COMPLETED\"}")));
+    Res issue =
+        send(
+            "POST",
+            meTok,
+            "/inquiries",
+            Map.of(
+                "category", "DELIVERY",
+                "orderId", "ORD-DONE",
+                "deliveryId", "DLV-1",
+                "deliveryIssue", "MISDELIVERED",
+                "body", "다른 집에 놓였어요"),
+            null);
     assertThat(issue.status()).as(issue.body().toString()).isEqualTo(201);
     assertThat(issue.body().path("deliveryIssue").asString()).isEqualTo("MISDELIVERED");
     assertThat(issue.body().path("deliveryId").asString()).isEqualTo("DLV-1");
-    Res listed = send("GET", agent, "/inquiries?orderId=ORD-MINE", null, null);
+    Res listed = send("GET", agent, "/inquiries?orderId=ORD-DONE", null, null);
     assertThat(listed.body().path("items").findValuesAsString("deliveryIssue"))
         .contains("MISDELIVERED");
     // 주문 없이·다른 분류면 400

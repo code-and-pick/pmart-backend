@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: case-service
-  version: 0.40.1
+  version: 0.41.0
   description: |
+    **0.41.0(2026-12-02 — 사용자 "가+나로 진행")**: 고객 배송 신고 `MISDELIVERED`(다른 곳에 옴)를 배달이 끝난 주문(PARTIALLY_DELIVERED·COMPLETED)에서만 받고(그 밖 422 `ORDER_NOT_DELIVERED`),
+      `NOT_RECEIVED` 와 같은 R-16 오배송 흐름(오배송 접수 건 자동·선택 안내·5시간)으로 연다. 요청·응답 모양 그대로.
     **0.40.1(2026-11-24 — PC 1 #423 검토 후속)**: API 모양 변화 없음. 라이더 문의 접수 때 운행 센터를 읽는 rider `GET /riders/me` 호출을 연결 0.5초·응답 2초로 줄임(서비스 기본 1초·5초) — 넘으면 기다리지 않고 센터 없이 받는다.
     **0.40.0(2026-11-24 — R-17 웹 요청, 사용자 "b 로 하고 라이더는 운행 센터로")**: 직원 `GET /inquiries?centerId=`(보기 거르기, 권한 그대로) + 목록 줄 `centerId`.
       고객 문의 센터 = 주문 이행 센터(order mfcId — 받을 때 저장, 그 전 문의는 서버가 order 원장으로 한 번 채움), 라이더 문의 센터 = **접수 때 운행 센터**(rider `GET /riders/me` operating.mfcId — 라이더 본인 토큰,
@@ -830,6 +832,8 @@ paths:
         `deliveryId` 는 그대로 참고값(주문의 배송인지는 보지 않는다 — order 상세에 배송 ID 가 없다). 상담원 목록에서 `deliveryIssue=DELAYED` 로 거른다. 알림·사건함 사건은 새로 만들지 않는다(다른 문의와 같음).
         **0.39.0 R-16 오배송 문의(ADR-0086)**: `deliveryIssue: NOT_RECEIVED` + 주문 — 그 배송(`deliveryId`, 없으면 서버가 그 주문의 가장 최근 전달 완료 고객 배송을 고름)이 전달 완료된 FORWARD·RESHIPMENT 배송이면
         오배송 접수 건을 자동으로 열고 응답 `misdelivery`(AWAITING_CHOICE·deadlineAt)와 대화의 선택 안내가 생긴다 — 앱은 `POST /inquiries/{id}/misdelivery-choices` 로 고른다. 아니면 `misdelivery` 없음(상담원 문의).
+        **0.41.0(2026-12-02, 사용자 "가+나로 진행" — "일반 상담원 문의가 아니라 클레임으로 들어와야")**: `deliveryIssue: MISDELIVERED`(다른 곳에 옴)도 **NOT_RECEIVED 와 같은 오배송 흐름**(위와 같이 전달 완료 고객 배송이면 오배송 접수 건·선택 안내·5시간 기한).
+        MISDELIVERED 는 **배달이 끝난 주문**(order status PARTIALLY_DELIVERED·COMPLETED)일 때만 받는다 — 그 밖(배송 중·준비 중·상태 모름)은 422 `ORDER_NOT_DELIVERED`(아직 배송 중이면 DELAYED 로). 요청·응답 모양 그대로.
         본문(body)은 지금처럼 필수(1자 이상) — 앱이 기본 문구("상품을 받지 못했어요")를 넣어 바로 접수해도 된다.
         **라이더(0.13.0, 2026-11-16 — 라이더 앱 요청 §11-4, 사용자 "추천대로")**: 배송과 상관없는 문의(정산·계정·앱 오류·기타)를 라이더 토큰으로 남긴다.
         분류는 SETTLEMENT·ACCOUNT·APP_ERROR·OTHER 만(그 밖 400), orderId 는 받지 않는다(400 — 배송 건은 배송 화면 도움요청).

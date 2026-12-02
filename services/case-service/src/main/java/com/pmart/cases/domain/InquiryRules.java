@@ -53,13 +53,35 @@ public final class InquiryRules {
       Set.of(
           "CONFIRMED", "PREPARING", "PARTIALLY_HANDED_OVER", "IN_DELIVERY", "PARTIALLY_DELIVERED");
 
-  /** 배송 신고를 그 주문 상태에서 받을 수 있는가. DELAYED 만 상태를 본다(모르는 상태·없음 = 받지 않음). */
+  /** 다른 곳에 옴(오배송) 신고 — 0.40.0(2026-12-02 사용자 "가+나로 진행"): 배달이 끝난 뒤에만, NOT_RECEIVED 와 같은 오배송 흐름. */
+  public static final String DELIVERY_MISDELIVERED = "MISDELIVERED";
+
+  /** 받지 못함 — 배송 완료 뒤 오배송 흐름(R-16). */
+  public static final String DELIVERY_NOT_RECEIVED = "NOT_RECEIVED";
+
+  /** 오배송 신고(MISDELIVERED)를 받는 주문 상태 — 배달이 (일부라도) 끝난 뒤. */
+  public static final Set<String> MISDELIVERY_REPORTABLE_ORDER_STATUSES =
+      Set.of("PARTIALLY_DELIVERED", "COMPLETED");
+
+  /**
+   * 배송 신고를 그 주문 상태에서 받을 수 있는가 — DELAYED 는 배송 완료 전, MISDELIVERED 는 배달이 끝난 뒤(0.40.0). 모르는 상태·없음 = 받지
+   * 않음. NOT_RECEIVED·없음은 상태를 보지 않는다.
+   */
   public static boolean deliveryIssueAllowed(
       @Nullable String deliveryIssue, @Nullable String orderStatus) {
-    if (!DELIVERY_DELAYED.equals(deliveryIssue)) {
-      return true;
+    if (DELIVERY_DELAYED.equals(deliveryIssue)) {
+      return orderStatus != null && DELAY_REPORTABLE_ORDER_STATUSES.contains(orderStatus);
     }
-    return orderStatus != null && DELAY_REPORTABLE_ORDER_STATUSES.contains(orderStatus);
+    if (DELIVERY_MISDELIVERED.equals(deliveryIssue)) {
+      return orderStatus != null && MISDELIVERY_REPORTABLE_ORDER_STATUSES.contains(orderStatus);
+    }
+    return true;
+  }
+
+  /** 고객 오배송 흐름(오배송 사건 자동·선택 안내 — R-16)을 여는 신고인가: 받지 못함·다른 곳에 옴(0.40.0). */
+  public static boolean opensMisdeliveryFlow(@Nullable String deliveryIssue) {
+    return DELIVERY_NOT_RECEIVED.equals(deliveryIssue)
+        || DELIVERY_MISDELIVERED.equals(deliveryIssue);
   }
 
   /** 그 종류 문의에 답하는 역할 — 고객 = 상담원, 라이더 = 지원센터. */

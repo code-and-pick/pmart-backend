@@ -171,6 +171,35 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
     return send("POST", token, "/inquiries", body);
   }
 
+  /**
+   * 0.40.0(2026-12-02 사용자 "가+나로 진행" — "일반 상담원 문의가 아니라 클레임으로 들어와야"): 다른 곳에 옴(MISDELIVERED)도 배달이 끝난
+   * 고객 배송이면 받지 못함과 같은 오배송 사건·선택 안내.
+   */
+  @Test
+  void misdeliveredReportOpensSameMisdeliveryFlow() throws Exception {
+    String me = "CU-" + UUID.randomUUID().toString().substring(0, 8);
+    String meTok = TestJwt.customer(me);
+    String orderId = "ORD-M-" + UUID.randomUUID().toString().substring(0, 8);
+    String d = delivery(orderId, "FORWARD", true);
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("category", "DELIVERY");
+    body.put("orderId", orderId);
+    body.put("body", "저희 집이 아닌 곳에 놓였어요");
+    body.put("deliveryIssue", "MISDELIVERED");
+    Res created = send("POST", meTok, "/inquiries", body);
+    assertThat(created.status()).as(created.body().toString()).isEqualTo(201);
+    JsonNode md = created.body().path("misdelivery");
+    assertThat(md.path("state").asString()).isEqualTo("AWAITING_CHOICE");
+    assertThat(md.path("deliveryId").asString()).isEqualTo(d);
+    assertThat(md.path("options").toString()).contains("RESHIP", "REFUND");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT case_type FROM case_record WHERE case_id = ?",
+                String.class,
+                md.path("caseId").asString()))
+        .isEqualTo("MISDELIVERY");
+  }
+
   JsonNode confirmed(String caseId) {
     List<String> rows =
         jdbc.queryForList(
