@@ -385,6 +385,11 @@ public class MisdeliveryInquiryService {
               for (String closed : store.lockPendingOfClosedInquiries(50)) {
                 cancelOnInquiryClosed(closed, "case-service", now);
               }
+              // 0.46.1: 잇지 못한 채 도착한 재발송(0.44.0 배포 전에 생긴 재발송 배송 등)도 결과 답변·닫기
+              for (String arrived : store.noticeArrivedUnlinkedReships(now, 50)) {
+                answerAndClose(arrived, RESHIP_DELIVERED, now);
+                log.info("오배송 문의 {} — 다시 보낸 배송 도착(주문으로 찾음) 답변·닫음", arrived);
+              }
               for (String inquiryId : store.lockDue(now, 50)) {
                 // 0.42.0: 이미 닫힌 문의(이 고침 전에 닫혀 남은 것 포함)는 자동 환불하지 않고 정리
                 if (inquiries

@@ -262,6 +262,23 @@ public class MisdeliveryInquiryStore {
         Timestamp.from(createdAt));
   }
 
+  /**
+   * 0.46.1: 재발송 배송이 이 고침(잇기) 전에 생겨 잇지 못한 채 도착한 것 — 같은 주문의 MISDELIVERY_RESHIPMENT 배송이 고른 뒤 전달 완료됐는데
+   * 아직 결과 답변 전인 다시 보내기 선택. 안내 표시까지 같이 하고 문의 ID 를 준다(1분 작업, 트랜잭션 안).
+   */
+  public List<String> noticeArrivedUnlinkedReships(Instant at, int limit) {
+    return jdbc.queryForList(
+        "UPDATE inquiry_misdelivery SET result_noticed_at = ? WHERE inquiry_id IN ("
+            + "SELECT m.inquiry_id FROM inquiry_misdelivery m JOIN case_delivery_copy c"
+            + " ON c.order_id = m.order_id AND c.purpose = 'MISDELIVERY_RESHIPMENT'"
+            + " AND c.completed_at IS NOT NULL AND c.completed_at >= m.chosen_at"
+            + " WHERE m.resolution = 'RESHIP' AND m.cancelled_at IS NULL AND m.result_noticed_at IS NULL"
+            + " LIMIT ? FOR UPDATE OF m SKIP LOCKED) RETURNING inquiry_id",
+        String.class,
+        Timestamp.from(at),
+        limit);
+  }
+
   /** 재발송 배송 완료 → 아직 안내 안 한 문의 ID(안내 표시까지 같이). */
   public Optional<String> noticeReshipDelivered(String deliveryId, Instant at) {
     return jdbc

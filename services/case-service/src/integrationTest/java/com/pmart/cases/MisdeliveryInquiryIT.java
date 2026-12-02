@@ -513,6 +513,42 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
         () -> send("GET", meTok, "/inquiries/" + id2, null).body().path("status").asString(),
         st -> "CLOSED".equals(st));
     assertClosedBySystemWithOneAnswer(meTok, id2);
+
+    // ③ 0.46.1: 잇지 못한 재발송(DeliveryCreated 에 caseId 없음 — 잇기 배포 전에 생긴 배송) → 도착 뒤 1분 작업이 주문으로 찾아 답변·닫기
+    String o3 = "ORD-M-" + UUID.randomUUID().toString().substring(0, 8);
+    String d3 = delivery(o3, "FORWARD", true);
+    String id3 = notReceived(meTok, o3, d3).body().path("inquiryId").asString();
+    assertThat(
+            send(
+                    "POST",
+                    meTok,
+                    "/inquiries/" + id3 + "/misdelivery-choices",
+                    Map.of("resolution", "RESHIP"))
+                .status())
+        .isEqualTo(200);
+    String rs3 = "DLV-RS-" + UUID.randomUUID().toString().substring(0, 8);
+    Map<String, Object> c3 = new LinkedHashMap<>(created);
+    c3.put("deliveryId", rs3);
+    c3.put("orderId", o3);
+    c3.remove("caseId");
+    publish("DeliveryCreated", rs3, c3);
+    Map<String, Object> done3 = new LinkedHashMap<>(done);
+    done3.put("deliveryId", rs3);
+    done3.put("orderId", o3);
+    done3.put("deliveredAt", Instant.now().plusSeconds(1).toString());
+    publish("DeliveryCompleted", rs3, done3);
+    await(
+        () ->
+            jdbc.queryForList(
+                "SELECT 1 FROM case_delivery_copy WHERE delivery_id = ? AND completed_at IS NOT NULL",
+                rs3),
+        r -> !r.isEmpty());
+    assertThat(resultNotices(meTok, id3)).as("잇지 못했으니 이벤트로는 답변 없음").isEmpty();
+    misdelivery.autoResolveDue();
+    assertThat(resultNotices(meTok, id3).toString()).contains("다시 보내 드린 상품이 도착했어요");
+    assertClosedBySystemWithOneAnswer(meTok, id3);
+    misdelivery.autoResolveDue();
+    assertThat(resultNotices(meTok, id3)).as("한 번만").hasSize(1);
   }
 
   @Test
