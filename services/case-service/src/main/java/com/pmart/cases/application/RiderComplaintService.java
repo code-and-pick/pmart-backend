@@ -103,6 +103,19 @@ public class RiderComplaintService {
                             .orElseThrow(
                                 () -> unprocessable("INQUIRY_NOT_FOUND", "문의를 찾을 수 없습니다."));
                   }
+                  // BR-120(2026-12-02 사용자 "1번 — 서버 막기 + 화면 안내"): (문의 확인 뒤) 같은 배송·같은 종류는 한 번만 — 종류가
+                  // 다르면 받는다
+                  store
+                      .lockAndFindSame(deliveryId, cmd.complaintType())
+                      .ifPresent(
+                          existing -> {
+                            throw new PmartException(
+                                "RIDER_COMPLAINT_DUPLICATE",
+                                org.springframework.http.HttpStatus.CONFLICT,
+                                "이 배송에 같은 종류의 컴플레인이 이미 기록돼 있어요.",
+                                false,
+                                List.of(new PmartException.Detail("complaintId", existing)));
+                          });
                   Instant now = clock.instant();
                   ComplaintRow row =
                       new ComplaintRow(

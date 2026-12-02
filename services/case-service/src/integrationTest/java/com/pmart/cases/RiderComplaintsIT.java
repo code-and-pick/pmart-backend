@@ -215,6 +215,20 @@ class RiderComplaintsIT extends PostgresKafkaContainerSupport {
     other.put("complaintType", "REPORT");
     assertThat(send("POST", agent, "/rider-complaints", other, key).status()).isEqualTo(409);
 
+    // BR-120: 새 키라도 같은 배송·같은 종류 → 409 RIDER_COMPLAINT_DUPLICATE(있는 기록 ID), 다른 종류는 받는다
+    Res dup = send("POST", agent, "/rider-complaints", body, UUID.randomUUID().toString());
+    assertThat(dup.status()).as(dup.body().toString()).isEqualTo(409);
+    assertThat(dup.body().path("code").asString()).isEqualTo("RIDER_COMPLAINT_DUPLICATE");
+    assertThat(dup.body().toString()).contains(complaintId);
+    Res otherType = send("POST", agent, "/rider-complaints", other, UUID.randomUUID().toString());
+    assertThat(otherType.status()).as(otherType.body().toString()).isEqualTo(201);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM rider_complaint WHERE delivery_id = ?",
+                Integer.class,
+                delivery))
+        .isEqualTo(2);
+
     // 상세: RIDER_OPS 도 본다
     String riderOps = TestJwt.operator("ro-1", List.of("RIDER_OPS"), List.of());
     Res detail = get(riderOps, "/rider-complaints/" + complaintId);

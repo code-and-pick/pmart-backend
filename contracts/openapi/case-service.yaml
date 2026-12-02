@@ -1,8 +1,10 @@
 openapi: 3.1.0
 info:
   title: case-service
-  version: 0.44.0
+  version: 0.45.0
   description: |
+    **0.45.0(2026-12-02 — BR-120, 사용자 "1번(서버 막기 + 화면 안내)")**: `POST /rider-complaints` 가 같은 deliveryId + 같은 complaintType 컴플레인이 이미 있으면
+      409 `RIDER_COMPLAINT_DUPLICATE`(details field complaintId = 있는 기록). 종류가 다르면 받는다(한 배송에 오배송·파손이 같이 있을 수 있음). 같은 Idempotency-Key 재전송은 처음 결과 그대로.
     **0.44.0(2026-12-02 — 사용자 "결과는 나로")**: 고객 오배송 문의의 결과를 문의 대화에 시스템 안내로 한 번 남긴다 — 새 `systemKind` **MISDELIVERY_RESULT**.
       다시 보내기: 그 사건의 재발송 배송(delivery-dispatch DeliveryCreated purpose MISDELIVERY_RESHIPMENT·caseId)이 전달 완료(DeliveryCompleted)되면 "다시 보내 드린 상품이 도착했어요."
       환불: 고른 뒤 그 주문의 상품 환불 의도(claim RefundIntentCreated kind ITEMS)가 payment RefundResult SUCCESS 가 되면 "N원 환불을 마쳤어요."(실패·모름은 안내 없음).

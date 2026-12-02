@@ -78,6 +78,25 @@ public class RiderComplaintStore {
         .findFirst();
   }
 
+  /**
+   * BR-120(2026-12-02): 같은 배송·같은 종류 컴플레인 — 있으면 그 ID. 동시에 두 번 눌러도 하나만 남게 트랜잭션 잠금(배송+종류)을 먼저 잡는다(호출자
+   * 트랜잭션 안).
+   */
+  public Optional<String> lockAndFindSame(String deliveryId, String complaintType) {
+    jdbc.queryForList(
+        "SELECT pg_advisory_xact_lock(hashtext(?))",
+        "rider-complaint:" + deliveryId + ":" + complaintType);
+    return jdbc
+        .queryForList(
+            "SELECT complaint_id FROM rider_complaint WHERE delivery_id = ? AND complaint_type = ?"
+                + " ORDER BY recorded_at LIMIT 1",
+            String.class,
+            deliveryId,
+            complaintType)
+        .stream()
+        .findFirst();
+  }
+
   /** 문의의 사건 ID(문의에서 넘어온 컴플레인 연결). 없는 문의면 빈 값. */
   public Optional<String> inquiryCaseId(String inquiryId) {
     return jdbc
