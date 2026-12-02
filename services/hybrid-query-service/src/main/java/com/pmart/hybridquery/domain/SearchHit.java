@@ -35,6 +35,23 @@ public record SearchHit(
     this(chunkId, documentId, sectionPath, heading, documentType, raw, score, null);
   }
 
+  /**
+   * FAQ 조각이면 {@code GET /rag-faqs/{faqId}} 와 같은 ID(BR-117, 계약 0.18.0 — 2026-12-02 사용자 "BR 117
+   * 진행해줘"), 아니면 null. FaqCatalog 와 같은 규칙({@link FaqRules}: 분류 = 파일 이름, 질문 = 절 제목에서 지위 태그를 뗀 것). 벡터
+   * 결과는 documentType 이 null 이라 문서 경로(…/faq/…)로도 본다.
+   */
+  @com.fasterxml.jackson.annotation.JsonProperty("faqId")
+  public @Nullable String faqId() {
+    boolean faq =
+        "FAQ".equals(documentType)
+            || (documentType == null && documentId != null && documentId.contains("faq/"));
+    if (!faq || heading == null || heading.isBlank()) {
+      return null;
+    }
+    String category = FaqRules.category(documentId);
+    return category == null ? null : FaqRules.faqId(category, FaqRules.question(heading));
+  }
+
   public SearchHit withScore(double s) {
     return new SearchHit(chunkId, documentId, sectionPath, heading, documentType, raw, s, content);
   }
