@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: case-service
-  version: 0.41.0
+  version: 0.42.0
   description: |
+    **0.42.0(2026-12-02 — 사용자 "가로 정리하고 서버도 고쳐줘")**: 오배송 문의(R-16)가 **고르기 전에 닫히면**(고객·상담원 `POST /inquiries/{id}/closures`) 선택 대기를 취소하고
+      오배송 접수 건(MISDELIVERY)을 결과 NO_ACTION_REQUIRED 로 닫는다(CaseClosed, 행위자 SYSTEM) — 5시간 자동 REFUND 가 닫힌 문의에 걸리지 않고, 같은 배송의 다음 신고가 새 오배송 흐름을 연다.
+      취소된 선택 대기는 문의 상세 `misdelivery`·목록 `misdeliveryState` 에서 빠진다(null). 이 고침 전에 닫혀 남은 것은 1분 주기 작업이 기한 전이라도 같이 정리. 요청·응답 모양 그대로.
     **0.41.0(2026-12-02 — 사용자 "가+나로 진행")**: 고객 배송 신고 `MISDELIVERED`(다른 곳에 옴)를 배달이 끝난 주문(PARTIALLY_DELIVERED·COMPLETED)에서만 받고(그 밖 422 `ORDER_NOT_DELIVERED`),
       `NOT_RECEIVED` 와 같은 R-16 오배송 흐름(오배송 접수 건 자동·선택 안내·5시간)으로 연다. 요청·응답 모양 그대로.
     **0.40.1(2026-11-24 — PC 1 #423 검토 후속)**: API 모양 변화 없음. 라이더 문의 접수 때 운행 센터를 읽는 rider `GET /riders/me` 호출을 연결 0.5초·응답 2초로 줄임(서비스 기본 1초·5초) — 넘으면 기다리지 않고 센터 없이 받는다.

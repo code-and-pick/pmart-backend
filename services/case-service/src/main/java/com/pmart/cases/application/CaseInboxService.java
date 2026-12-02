@@ -1163,6 +1163,36 @@ public class CaseInboxService {
   }
 
   /**
+   * 고르기 전에 그 고객 문의가 닫혀 오배송 접수 건을 닫는다(0.42.0, 2026-12-02 사용자 "가로 정리하고 서버도 고쳐줘" — 호출자 트랜잭션). 고르기 전이라
+   * MisdeliveryConfirmed 를 낸 적이 없어 회수·재발송·환불은 시작되지 않았다 — 결과 NO_ACTION_REQUIRED. 이미 닫혔으면 그대로. 닫히면 같은
+   * 배송의 다음 신고가 새 오배송 흐름을 연다.
+   */
+  public void closeUnchosenCustomerMisdelivery(
+      String caseId, String inquiryId, String actorId, Instant now) {
+    CaseRow c = store.find(caseId).orElse(null);
+    if (c == null || "CLOSED".equals(c.state())) {
+      return;
+    }
+    String summary = "고객이 고르기 전에 문의(" + inquiryId + ")가 닫혀 오배송 처리 없이 닫음";
+    store.close(caseId, actorId, "NO_ACTION_REQUIRED", summary, now);
+    store.history(caseId, now, actorId, "CLOSED", c.state(), "CLOSED", "NO_ACTION_REQUIRED");
+    CaseRow after = store.find(caseId).orElseThrow();
+    Map<String, Object> m = basePayload(after);
+    m.put("assignee", after.assigneeId());
+    m.put("outcome", "NO_ACTION_REQUIRED");
+    m.put("closedAt", now.toString());
+    events.publish(
+        "CaseClosed",
+        1,
+        AGGREGATE,
+        caseId,
+        after.version(),
+        new EventEnvelope.Actor(EventEnvelope.ActorType.SYSTEM, "case-service"),
+        m);
+    log.info("오배송 접수 건 {} 닫힘 — 고르기 전 문의 {} 닫힘", caseId, inquiryId);
+  }
+
+  /**
    * 고객 선택(또는 상담원 대신·기한 자동)을 사건에 남기고 {@code MisdeliveryConfirmed} 를 낸다(호출자 트랜잭션). 이후는 기존 길 —
    * dispatch 회수 배차, orchestration 재발송 사가 RESHIP·REFUND.
    */

@@ -252,13 +252,37 @@ public class MisdeliveryInquiryService {
     }
   }
 
+  /**
+   * 고르기 전에 문의가 닫혔으면 선택 대기를 취소하고 오배송 접수 건을 닫는다(0.42.0 — 호출자 트랜잭션, 문의 닫기와 같이). 이미 골랐거나 오배송 문의가 아니면
+   * 아무것도 하지 않는다.
+   *
+   * @return 취소했나
+   */
+  public boolean cancelOnInquiryClosed(String inquiryId, String actorId, Instant now) {
+    Optional<ChoiceRow> c = store.cancelPending(inquiryId, "INQUIRY_CLOSED", now);
+    c.ifPresent(r -> cases.closeUnchosenCustomerMisdelivery(r.caseId(), inquiryId, actorId, now));
+    return c.isPresent();
+  }
+
   public int autoResolveDue() {
     Integer n =
         tx.execute(
             s -> {
               Instant now = clock.instant();
               int done = 0;
+              // 0.42.0: 이미 닫힌 문의의 선택 대기는 기한 전이라도 먼저 정리(다음 신고가 막히지 않게)
+              for (String closed : store.lockPendingOfClosedInquiries(50)) {
+                cancelOnInquiryClosed(closed, "case-service", now);
+              }
               for (String inquiryId : store.lockDue(now, 50)) {
+                // 0.42.0: 이미 닫힌 문의(이 고침 전에 닫혀 남은 것 포함)는 자동 환불하지 않고 정리
+                if (inquiries
+                    .find(inquiryId)
+                    .map(r -> InquiryRules.CLOSED.equals(r.status()))
+                    .orElse(false)) {
+                  cancelOnInquiryClosed(inquiryId, "case-service", now);
+                  continue;
+                }
                 ChoiceRow c = store.find(inquiryId).orElseThrow();
                 apply(
                     c,

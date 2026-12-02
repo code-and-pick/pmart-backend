@@ -50,6 +50,7 @@ public class InquiryCloseService {
   private final InquirySatisfactionStore satisfaction;
   private final CaseStore cases;
   private final InquiryService inquiryService;
+  private final MisdeliveryInquiryService misdelivery;
   private final RequestIdempotency idempotency;
   private final Clock clock;
 
@@ -59,6 +60,7 @@ public class InquiryCloseService {
       InquirySatisfactionStore satisfaction,
       CaseStore cases,
       InquiryService inquiryService,
+      MisdeliveryInquiryService misdelivery,
       RequestIdempotency idempotency,
       Clock clock) {
     this.inquiries = inquiries;
@@ -66,6 +68,7 @@ public class InquiryCloseService {
     this.satisfaction = satisfaction;
     this.cases = cases;
     this.inquiryService = inquiryService;
+    this.misdelivery = misdelivery;
     this.idempotency = idempotency;
     this.clock = clock;
   }
@@ -161,6 +164,10 @@ public class InquiryCloseService {
               row.status(),
               InquiryRules.CLOSED,
               byType); // 사유는 inquiry_closure.reason 에(500자) — 이력 메모(500자)에 붙이면 넘칠 수 있다(0.19.1)
+          // 0.42.0: 오배송 선택 대기 중이면 취소하고 오배송 접수 건도 닫는다(5시간 자동 환불·다음 신고 막힘 방지)
+          if (misdelivery.cancelOnInquiryClosed(inquiryId, p.subject(), now)) {
+            log.info("inquiry {} 오배송 선택 대기 취소 — 고르기 전에 닫힘", inquiryId);
+          }
           log.info("inquiry {} closed by {}", inquiryId, byType);
           return inquiryId;
         });

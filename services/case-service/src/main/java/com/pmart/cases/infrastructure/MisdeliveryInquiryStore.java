@@ -142,15 +142,43 @@ public class MisdeliveryInquiryStore {
 
   public Optional<ChoiceRow> find(String inquiryId) {
     return jdbc
-        .query("SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ?", this::choice, inquiryId)
+        .query(
+            "SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ? AND cancelled_at IS NULL",
+            this::choice,
+            inquiryId)
         .stream()
         .findFirst();
+  }
+
+  /**
+   * 고르기 전 선택 대기를 취소(0.42.0 — 문의가 닫힘). 안 고른·안 취소한 줄만.
+   *
+   * @return 취소했으면 그 줄(오배송 접수 건을 닫으려고), 없으면 빈 값
+   */
+  public Optional<ChoiceRow> cancelPending(String inquiryId, String reason, Instant at) {
+    Optional<ChoiceRow> row =
+        jdbc
+            .query(
+                "SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ? AND resolution IS NULL"
+                    + " AND cancelled_at IS NULL FOR UPDATE",
+                this::choice,
+                inquiryId)
+            .stream()
+            .findFirst();
+    row.ifPresent(
+        r ->
+            jdbc.update(
+                "UPDATE inquiry_misdelivery SET cancelled_at = ?, cancel_reason = ? WHERE inquiry_id = ?",
+                Timestamp.from(at),
+                reason,
+                inquiryId));
+    return row;
   }
 
   public Optional<ChoiceRow> lock(String inquiryId) {
     return jdbc
         .query(
-            "SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ? FOR UPDATE",
+            "SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ? AND cancelled_at IS NULL FOR UPDATE",
             this::choice,
             inquiryId)
         .stream()
@@ -163,7 +191,7 @@ public class MisdeliveryInquiryStore {
       return out;
     }
     jdbc.query(
-        "SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ANY (?::varchar[])",
+        "SELECT * FROM inquiry_misdelivery WHERE inquiry_id = ANY (?::varchar[]) AND cancelled_at IS NULL",
         rs -> {
           ChoiceRow r = choice(rs, 0);
           out.put(r.inquiryId(), r);
@@ -172,10 +200,21 @@ public class MisdeliveryInquiryStore {
     return out;
   }
 
+  /** 0.42.0: 문의가 이미 닫혔는데 안 고르고 남은 선택 대기(기한과 상관없이 — 정리 대상, 잠금). */
+  public List<String> lockPendingOfClosedInquiries(int limit) {
+    return jdbc.queryForList(
+        "SELECT m.inquiry_id FROM inquiry_misdelivery m JOIN cs_inquiry i ON i.inquiry_id = m.inquiry_id"
+            + " WHERE m.resolution IS NULL AND m.cancelled_at IS NULL AND i.status = 'CLOSED'"
+            + " ORDER BY m.deadline_at LIMIT ? FOR UPDATE OF m SKIP LOCKED",
+        String.class,
+        limit);
+  }
+
   /** 기한이 지났는데 안 고른 것(잠금, 다른 인스턴스가 잡은 것은 건너뜀). */
   public List<String> lockDue(Instant now, int limit) {
     return jdbc.queryForList(
-        "SELECT inquiry_id FROM inquiry_misdelivery WHERE resolution IS NULL AND deadline_at <= ?"
+        "SELECT inquiry_id FROM inquiry_misdelivery WHERE resolution IS NULL AND cancelled_at IS NULL"
+            + " AND deadline_at <= ?"
             + " ORDER BY deadline_at LIMIT ? FOR UPDATE SKIP LOCKED",
         String.class,
         Timestamp.from(now),

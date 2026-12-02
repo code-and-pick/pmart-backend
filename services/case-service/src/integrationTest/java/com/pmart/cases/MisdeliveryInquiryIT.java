@@ -295,6 +295,67 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
     assertThat(send("GET", meTok, "/inquiries/" + id, null).body().path("replies")).isEmpty();
   }
 
+  /**
+   * 0.42.0(2026-12-02 사용자 "가로 정리하고 서버도 고쳐줘" — LAN Q-1202-0005 의 사건이 문의를 닫은 뒤에도 선택 대기로 남아 다음 신고를 막고
+   * 5시간 뒤 자동 환불될 뻔함): 고르기 전에 문의를 닫으면 선택 대기 취소·오배송 접수 건 닫힘·자동 환불 없음, 같은 배송의 다음 신고는 새 오배송 흐름. 이 고침 전에
+   * 닫혀 남은 것도 정리 작업이 기한 전에 정리.
+   */
+  @Test
+  void closingBeforeChoosingCancelsChoiceClosesCaseAndAllowsNewReport() throws Exception {
+    String me = "CU-" + UUID.randomUUID().toString().substring(0, 8);
+    String meTok = TestJwt.customer(me);
+    String orderId = "ORD-M-" + UUID.randomUUID().toString().substring(0, 8);
+    String d = delivery(orderId, "FORWARD", true);
+
+    Res first = notReceived(meTok, orderId, d);
+    String id = first.body().path("inquiryId").asString();
+    String case1 = first.body().path("misdelivery").path("caseId").asString();
+    Res closed = send("POST", meTok, "/inquiries/" + id + "/closures", Map.of());
+    assertThat(closed.status()).as(closed.body().toString()).isIn(200, 201);
+    assertThat(
+            closed.body().path("misdelivery").isMissingNode()
+                || closed.body().path("misdelivery").isNull())
+        .as("취소된 선택 대기는 보이지 않는다")
+        .isTrue();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM case_record WHERE case_id = ?", String.class, case1))
+        .isEqualTo("CLOSED");
+    jdbc.update(
+        "UPDATE inquiry_misdelivery SET deadline_at = now() - interval '1 minute' WHERE inquiry_id = ?",
+        id);
+    misdelivery.autoResolveDue();
+    assertThat(
+            jdbc.queryForList(
+                "SELECT 1 FROM outbox_event WHERE type = 'MisdeliveryConfirmed' AND aggregateid = ?",
+                case1))
+        .as("닫힌 문의는 자동 환불하지 않는다")
+        .isEmpty();
+
+    // 같은 배송으로 다시 신고 — 새 오배송 흐름
+    Res again = notReceived(meTok, orderId, d);
+    assertThat(again.status()).as(again.body().toString()).isEqualTo(201);
+    String case2 = again.body().path("misdelivery").path("caseId").asString();
+    assertThat(again.body().path("misdelivery").path("state").asString())
+        .isEqualTo("AWAITING_CHOICE");
+    assertThat(case2).isNotBlank().isNotEqualTo(case1);
+
+    // 이 고침 전에 닫혀 남은 것: 문의만 CLOSED(선택 대기·사건 열림) → 정리 작업이 기한 전이라도 정리
+    String id2 = again.body().path("inquiryId").asString();
+    jdbc.update("UPDATE cs_inquiry SET status = 'CLOSED' WHERE inquiry_id = ?", id2);
+    misdelivery.autoResolveDue();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT state FROM case_record WHERE case_id = ?", String.class, case2))
+        .isEqualTo("CLOSED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT cancel_reason FROM inquiry_misdelivery WHERE inquiry_id = ?",
+                String.class,
+                id2))
+        .isEqualTo("INQUIRY_CLOSED");
+  }
+
   @Test
   void autoRefundAfterDeadlineStaffMayChooseAndUndeliveredStaysAgentInquiry() throws Exception {
     String me = "CU-" + UUID.randomUUID().toString().substring(0, 8);
