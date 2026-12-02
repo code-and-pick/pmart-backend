@@ -29,5 +29,5 @@ spring:
       bindings:
         deliveryEvents-in-0: # delivery-execution DeliveryCompleted → 품목별 리뷰 자격
           destination: delivery.delivery.v1
-        claimEvents-in-0: # claim-service ClaimOpened·ClaimClosed → 취소·반품 신청 품목 리뷰 막기(BR-119, 2026-12-02)
+        claimEvents-in-0: # claim-service ClaimOpened·ClaimClosed → 취소·반품 신청 품목 리뷰 막기(BR-119, 2026-12-02 — 코드와 함께 배포)
           destination: order.claim.v1
