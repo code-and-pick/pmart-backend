@@ -168,6 +168,46 @@ public class ReviewService {
 
   // ---------------------------------------------------------------- 자격(inbox 트랜잭션 안)
 
+  /**
+   * 클레임 사건(order.claim.v1, BR-119 2026-12-02): {@code ClaimOpened} 취소·반품 → 그 줄들의 리뷰를 막는다(교환은 막지
+   * 않음), {@code ClaimClosed} 환불 없이 끝남 → 다시 연다. 그 밖 사건은 버린다.
+   */
+  public void onClaimEvent(EventEnvelope e) {
+    JsonNode p = e.payload();
+    String claimId = text(p, "claimId");
+    if (claimId == null) {
+      throw new IllegalArgumentException("claimId 없음"); // 계약 위반 → DLT
+    }
+    Instant at = now();
+    if ("ClaimOpened".equals(e.eventType())) {
+      String type = text(p, "type");
+      if (!ReviewRules.claimBlocksReview(type)) {
+        return;
+      }
+      List<String> lines = new ArrayList<>();
+      for (JsonNode l : p.path("lines")) {
+        String lineId = text(l, "orderLineId");
+        if (lineId != null) {
+          lines.add(lineId);
+        }
+      }
+      String orderId = text(p, "orderId");
+      int n = store.openClaimBlock(claimId, orderId == null ? "" : orderId, type, lines, at);
+      log.info("클레임 {}({}) 접수 → 리뷰 막은 품목 {}건", claimId, type, n);
+    } else if ("ClaimClosed".equals(e.eventType())) {
+      String outcome = text(p, "outcome");
+      if (outcome == null) {
+        throw new IllegalArgumentException("outcome 없음");
+      }
+      int n = store.closeClaimBlock(claimId, outcome, at);
+      log.info(
+          "클레임 {} 종결 {} → {}",
+          claimId,
+          outcome,
+          ReviewRules.claimCloseReopensReview(outcome) ? "리뷰 다시 엶 " + n + "건" : "계속 막음");
+    }
+  }
+
   /** 배송 완료 → 품목마다 자격. 주문을 못 찾으면(시험 배송 등) 건너뛴다. order 장애는 예외 → 재시도·DLT. */
   public void onDeliveryCompleted(EventEnvelope e) {
     JsonNode p = e.payload();
@@ -231,8 +271,11 @@ public class ReviewService {
       items.add(
           new EligibilityItem(
               v.e(),
-              ReviewRules.eligibilityState(
-                  v.reviewState(), v.reviewCreatedAt(), v.e().deliveredAt(), now),
+              // 취소·반품 신청으로 막힌 품목(BR-119)은 SQL 상태식만 안다 — 그 값을 그대로, 아니면 지금처럼 계산
+              ReviewRules.BLOCKED_CLAIM.equals(v.computedState())
+                  ? ReviewRules.BLOCKED_CLAIM
+                  : ReviewRules.eligibilityState(
+                      v.reviewState(), v.reviewCreatedAt(), v.e().deliveredAt(), now),
               v.reviewId(),
               shown.get(i)));
     }
@@ -262,6 +305,9 @@ public class ReviewService {
             .eligibility(lineId)
             .filter(x -> x.accountId().equals(c.subject()) && x.productId() != null)
             .orElseThrow(() -> rejected("NOT_ELIGIBLE", "리뷰를 쓸 수 있는 배송 완료 품목이 아닙니다."));
+    if (store.claimBlocked(lineId)) { // BR-119: 취소·반품 신청이 들어간 품목은 새로 못 쓴다
+      throw rejected("REVIEW_BLOCKED_BY_CLAIM", "취소·반품 신청한 상품은 리뷰를 쓸 수 없어요.");
+    }
     // 반품 확인(트랜잭션 밖 — order 장애면 503, 지어내지 않음). 받은 수량 전부 반품이면 새로 못 쓴다(사용자 결정).
     Upstreams.Order order = upstreams.order(e.orderId());
     Upstreams.OrderLine ol = order == null ? null : order.line(lineId);

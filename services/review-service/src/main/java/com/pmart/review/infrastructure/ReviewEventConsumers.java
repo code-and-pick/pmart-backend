@@ -19,4 +19,15 @@ class ReviewEventConsumers {
     return consumers.of(
         e -> "DeliveryCompleted".equals(e.eventType()), reviews::onDeliveryCompleted);
   }
+
+  /**
+   * {@code claimEvents-in-0} = order.claim.v1 — {@code ClaimOpened}·{@code ClaimClosed} 만(BR-119
+   * 2026-12-02, 취소·반품 신청 품목 리뷰 막기). 처음 켤 때 earliest — 보관 기간 안의 클레임으로 막힌 품목을 채운다.
+   */
+  @Bean
+  PmartEventConsumer claimEvents(EventConsumers consumers, ReviewService reviews) {
+    return consumers.of(
+        e -> "ClaimOpened".equals(e.eventType()) || "ClaimClosed".equals(e.eventType()),
+        reviews::onClaimEvent);
+  }
 }

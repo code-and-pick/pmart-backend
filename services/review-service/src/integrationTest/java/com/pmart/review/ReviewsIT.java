@@ -257,6 +257,125 @@ class ReviewsIT extends PostgresKafkaContainerSupport {
         .join();
   }
 
+  void claim(String eventType, String claimId, String orderId, Map<String, Object> extra) {
+    Map<String, Object> p = new LinkedHashMap<>();
+    p.put("claimId", claimId);
+    p.put("orderId", orderId);
+    p.putAll(extra);
+    kafka
+        .send(
+            "order.claim.v1",
+            claimId,
+            EventEnvelopeFixtures.envelope(eventType)
+                .from("claim-service")
+                .aggregate("Claim", claimId, "ClaimOpened".equals(eventType) ? 1 : 2)
+                .payload(p)
+                .buildJson())
+        .join();
+  }
+
+  /**
+   * BR-119(2026-12-02 사용자 "위 제안대로 진행해. 교환은 리뷰 남기고"): 반품 신청이 들어간 품목은 REV_BLOCKED_CLAIM·작성 422·알림 수에서
+   * 빠짐, 교환은 그대로, 환불 없이 끝나면(RETURN_CANCELLED) 다시 열림, 환불 완료면 계속 막힘.
+   */
+  @Test
+  void claimedLineCannotBeReviewedUntilClaimEndsWithoutRefund() throws Exception {
+    String orderId = "ORD-RV-" + newId();
+    String me = "ACC-rv-" + newId();
+    String token = TestJwt.customer(me);
+    stubOrder(orderId, me, "PRD-" + newId(), 0);
+    delivered(orderId, Instant.now().minus(Duration.ofHours(2)), orderId + "-L1", orderId + "-L2");
+    await(
+        () -> count("SELECT count(*) FROM review_eligibility WHERE order_id = ?", orderId),
+        n -> n == 2);
+    String status = "/internal/orders/" + orderId + "/review-status?accountId=" + me;
+
+    // 교환은 막지 않는다
+    String ex = "CLM-EX-" + newId();
+    claim(
+        "ClaimOpened",
+        ex,
+        orderId,
+        Map.of(
+            "type",
+            "EXCHANGE",
+            "reason",
+            "DAMAGED",
+            "lines",
+            List.of(Map.of("claimLineId", ex + "-1", "orderLineId", orderId + "-L2", "qty", 1))));
+    // L1 일부 수량 반품 신청 → L1 전체 막힘
+    String rt = "CLM-RT-" + newId();
+    claim(
+        "ClaimOpened",
+        rt,
+        orderId,
+        Map.of(
+            "type",
+            "RETURN",
+            "reason",
+            "CHANGE_OF_MIND",
+            "lines",
+            List.of(Map.of("claimLineId", rt + "-1", "orderLineId", orderId + "-L1", "qty", 1))));
+    Res el =
+        await(
+            () -> send("GET", token, "/me/review-eligibilities?orderId=" + orderId, null),
+            r -> r.body().path("items").toString().contains("REV_BLOCKED_CLAIM"));
+    Map<String, String> states = new LinkedHashMap<>();
+    el.body()
+        .path("items")
+        .forEach(i -> states.put(i.path("orderLineId").asString(), i.path("state").asString()));
+    assertThat(states)
+        .containsEntry(orderId + "-L1", "REV_BLOCKED_CLAIM")
+        .containsEntry(orderId + "-L2", "REV_ELIGIBLE");
+    assertThat(count("SELECT count(*) FROM review_claim_block WHERE claim_id = ?", ex)).isZero();
+    assertThat(el.body().path("counts").path("writable").asInt()).isEqualTo(1);
+    Res denied =
+        send("POST", token, "/reviews", Map.of("orderLineId", orderId + "-L1", "rating", 4));
+    assertThat(denied.status()).isEqualTo(422);
+    assertThat(denied.body().path("code").asString()).isEqualTo("REVIEW_BLOCKED_BY_CLAIM");
+    assertThat(send("GET", null, status, null).body().path("openLineCount").asInt()).isEqualTo(1);
+
+    // 환불 없이 끝남(상담원 취소) → 다시 열림
+    claim(
+        "ClaimClosed",
+        rt,
+        orderId,
+        Map.of(
+            "type", "RETURN", "outcome", "RETURN_CANCELLED", "closedAt", Instant.now().toString()));
+    await(() -> send("GET", null, status, null).body().path("openLineCount").asInt(), n -> n == 2);
+    assertThat(
+            send("POST", token, "/reviews", Map.of("orderLineId", orderId + "-L1", "rating", 5))
+                .status())
+        .isEqualTo(201);
+
+    // 환불 완료로 끝난 반품은 계속 막힘(L2 에 새 반품)
+    String rf = "CLM-RF-" + newId();
+    claim(
+        "ClaimOpened",
+        rf,
+        orderId,
+        Map.of(
+            "type",
+            "RETURN",
+            "reason",
+            "DAMAGED",
+            "lines",
+            List.of(Map.of("claimLineId", rf + "-1", "orderLineId", orderId + "-L2", "qty", 1))));
+    claim(
+        "ClaimClosed",
+        rf,
+        orderId,
+        Map.of(
+            "type", "RETURN", "outcome", "RETURN_REFUNDED", "closedAt", Instant.now().toString()));
+    await(
+        () ->
+            count(
+                "SELECT count(*) FROM review_claim_block WHERE claim_id = ? AND outcome IS NOT NULL",
+                rf),
+        n -> n == 1);
+    assertThat(send("GET", null, status, null).body().path("openLineCount").asInt()).isZero();
+  }
+
   static <T> T await(Supplier<T> s, Predicate<T> ok) throws InterruptedException {
     Instant until = Instant.now().plus(Duration.ofSeconds(30));
     T v = s.get();

@@ -33,7 +33,8 @@ public class ReviewStore {
       EligibilityRow e,
       @Nullable String reviewId,
       @Nullable String reviewState,
-      @Nullable Instant reviewCreatedAt) {}
+      @Nullable Instant reviewCreatedAt,
+      @Nullable String computedState) {}
 
   public record ReviewRow(
       String reviewId,
@@ -174,10 +175,21 @@ public class ReviewStore {
         .findFirst();
   }
 
-  /** 계약 상태를 시각으로 계산하는 식(자리표시자 둘 다 now). LOCKED·EXPIRED 는 저장하지 않는다. */
+  /**
+   * 반품·환불·취소 신청으로 막힌 품목(BR-119 — review_claim_block 에 blocking 행이 있다). 리뷰가 없는 품목에만 쓴다(이미 쓴 리뷰는
+   * 그대로).
+   */
+  private static final String BLOCKED =
+      "EXISTS (SELECT 1 FROM review_claim_block b WHERE b.order_line_id = e.order_line_id AND"
+          + " b.blocking)";
+
+  /** 계약 상태를 시각으로 계산하는 식(자리표시자 둘 다 now). LOCKED·EXPIRED·REV_BLOCKED_CLAIM 은 저장하지 않는다. */
   private static final String STATE_EXPR =
       "CASE WHEN r.review_id IS NULL THEN"
-          + " CASE WHEN e.delivered_at + interval '14 days' >= ? THEN 'REV_ELIGIBLE' ELSE 'EXPIRED' END"
+          + " CASE WHEN "
+          + BLOCKED
+          + " THEN 'REV_BLOCKED_CLAIM'"
+          + " WHEN e.delivered_at + interval '14 days' >= ? THEN 'REV_ELIGIBLE' ELSE 'EXPIRED' END"
           + " WHEN r.state = 'DELETED' THEN 'DELETED'"
           + " WHEN r.state = 'HIDDEN' THEN 'LOCKED'"
           + " WHEN r.created_at + interval '3 days' > ? THEN 'PUBLISHED' ELSE 'LOCKED' END";
@@ -207,7 +219,8 @@ public class ReviewStore {
                 eligibilityRow(rs),
                 rs.getString("r_id"),
                 rs.getString("r_state"),
-                instant(rs, "r_created_at")),
+                instant(rs, "r_created_at"),
+                rs.getString("computed_state")),
         args.toArray());
   }
 
@@ -508,13 +521,84 @@ public class ReviewStore {
   public OrderStatus orderStatus(String orderId, String accountId, Instant writableSince) {
     return jdbc.queryForObject(
         "SELECT count(*) AS eligible, count(r.review_id) AS reviewed,"
-            + " count(*) FILTER (WHERE r.review_id IS NULL AND e.delivered_at >= ?) AS open"
+            + " count(*) FILTER (WHERE r.review_id IS NULL AND e.delivered_at >= ? AND NOT "
+            + BLOCKED
+            + ") AS open"
             + " FROM review_eligibility e LEFT JOIN review r ON r.order_line_id = e.order_line_id"
             + " WHERE e.order_id = ? AND e.account_id = ?",
         (rs, i) -> new OrderStatus(rs.getInt("eligible"), rs.getInt("reviewed"), rs.getInt("open")),
         ts(writableSince),
         orderId,
         accountId);
+  }
+
+  // ---------------------------------------------------------------- 클레임 막기(BR-119)
+
+  /** 이 품목이 지금 반품·환불·취소 신청으로 막혀 있나. */
+  public boolean claimBlocked(String orderLineId) {
+    Boolean b =
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM review_claim_block WHERE order_line_id = ? AND blocking)",
+            Boolean.class,
+            orderLineId);
+    return Boolean.TRUE.equals(b);
+  }
+
+  /**
+   * 클레임 접수 → 줄마다 막기(같은 클레임·줄은 한 번). 이미 닫힌 클레임이면(닫힘이 먼저 왔음) 그 결과대로 blocking 을 정한다.
+   *
+   * @return 막은 줄 수
+   */
+  public int openClaimBlock(
+      String claimId, String orderId, String claimType, List<String> orderLineIds, Instant at) {
+    var closed =
+        jdbc.query(
+            "SELECT outcome, closed_at FROM review_claim_closed WHERE claim_id = ?",
+            (rs, i) -> new Object[] {rs.getString(1), instant(rs, "closed_at")},
+            claimId);
+    String outcome = closed.isEmpty() ? null : (String) closed.get(0)[0];
+    Instant closedAt = closed.isEmpty() ? null : (Instant) closed.get(0)[1];
+    boolean blocking =
+        outcome == null || !com.pmart.review.domain.ReviewRules.claimCloseReopensReview(outcome);
+    int n = 0;
+    for (String line : orderLineIds) {
+      n +=
+          jdbc.update(
+              "INSERT INTO review_claim_block (claim_id, order_line_id, order_id, claim_type,"
+                  + " blocking, opened_at, closed_at, outcome) VALUES (?,?,?,?,?,?,?,?)"
+                  + " ON CONFLICT (claim_id, order_line_id) DO NOTHING",
+              claimId,
+              line,
+              orderId,
+              claimType,
+              blocking,
+              ts(at),
+              closedAt == null ? null : ts(closedAt),
+              outcome);
+    }
+    return n;
+  }
+
+  /**
+   * 클레임 종결 → 환불 없이 끝났으면 다시 연다(blocking false), 환불됐으면 그대로. 종결 사실은 따로 남긴다(접수보다 먼저 와도).
+   *
+   * @return 다시 연 줄 수
+   */
+  public int closeClaimBlock(String claimId, String outcome, Instant at) {
+    jdbc.update(
+        "INSERT INTO review_claim_closed (claim_id, outcome, closed_at) VALUES (?,?,?)"
+            + " ON CONFLICT (claim_id) DO NOTHING",
+        claimId,
+        outcome,
+        ts(at));
+    boolean reopen = com.pmart.review.domain.ReviewRules.claimCloseReopensReview(outcome);
+    return jdbc.update(
+        "UPDATE review_claim_block SET blocking = ?, closed_at = ?, outcome = ?"
+            + " WHERE claim_id = ? AND closed_at IS NULL",
+        !reopen,
+        ts(at),
+        outcome,
+        claimId);
   }
 
   // ---------------------------------------------------------------- 사진

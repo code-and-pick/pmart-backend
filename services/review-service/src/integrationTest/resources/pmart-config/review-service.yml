@@ -24,8 +24,10 @@ spring:
   # 구독(Spring Cloud Stream, ADR-0035). 처음 켤 때 소비 그룹은 earliest(보관 7일 안의 배송 완료로 자격을 채운다)
   cloud:
     function:
-      definition: deliveryEvents
+      definition: deliveryEvents;claimEvents
     stream:
       bindings:
         deliveryEvents-in-0: # delivery-execution DeliveryCompleted → 품목별 리뷰 자격
           destination: delivery.delivery.v1
+        claimEvents-in-0: # claim-service ClaimOpened·ClaimClosed → 취소·반품 신청 품목 리뷰 막기(BR-119, 2026-12-02)
+          destination: order.claim.v1

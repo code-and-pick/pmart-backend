@@ -63,6 +63,25 @@ public final class ReviewRules {
     return now.isBefore(editableUntil(createdAt));
   }
 
+  /** 반품·환불·취소 신청이 들어간 품목(BR-119, 2026-12-02 사용자) — 계약 상태. 리뷰가 아직 없는 품목만(이미 쓴 리뷰는 그대로). */
+  public static final String BLOCKED_CLAIM = "REV_BLOCKED_CLAIM";
+
+  /** 이 클레임 종류가 리뷰를 막는가 — 취소·반품(환불 포함)만, 교환은 새 물건을 받으므로 막지 않는다(사용자 "교환은 리뷰 남기고"). */
+  public static boolean claimBlocksReview(@Nullable String claimType) {
+    return "CANCEL".equals(claimType) || "RETURN".equals(claimType);
+  }
+
+  /**
+   * 클레임이 이 결과로 닫히면 다시 연다 — 환불 없이 끝나 고객이 물건을 그대로 가진 경우(철회·거절·상담원 취소·회수비 미결제·기한 만료·인계돼 취소 불가). 환불된
+   * 결과(CANCELLED_REFUNDED·RETURN_REFUNDED·RETURN_SHORT_CLOSED)와 모르는 값은 계속 막는다.
+   */
+  public static boolean claimCloseReopensReview(@Nullable String outcome) {
+    return outcome != null
+        && java.util.Set.of(
+                "REJECTED_HANDED_OVER", "RETURN_FEE_UNPAID", "RETURN_CANCELLED", "RETURN_EXPIRED")
+            .contains(outcome);
+  }
+
   /** 받은 수량이 모두 반품되었는가(반품 수량을 모르면 아니다). */
   public static boolean fullyReturned(int deliveredQty, @Nullable Integer returnedQty) {
     return returnedQty != null && deliveredQty > 0 && returnedQty >= deliveredQty;

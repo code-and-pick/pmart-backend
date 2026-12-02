@@ -1,9 +1,15 @@
 openapi: 3.1.0
 info:
   title: review-service
-  version: 0.9.0
+  version: 0.10.0
   x-stage: 2
   description: |
+    0.10.0(2026-12-02, BR-119 — 사용자 "위 제안대로 진행해. 교환은 리뷰 남기고"): **취소·반품(환불 포함) 신청이 들어간 품목은 리뷰를 막는다** — claim-service
+    `ClaimOpened`(type CANCEL·RETURN, order.claim.v1)의 주문 줄. 일부 수량만 신청해도 그 품목 전체. 교환(EXCHANGE)은 막지 않는다. 리뷰를 아직 안 쓴 품목만 —
+    자격 목록 state `REV_BLOCKED_CLAIM`(쓸 수 있는 수 counts.writable·orderWritableCount 에서 빠짐), 작성 `POST /reviews` 422 `REVIEW_BLOCKED_BY_CLAIM`,
+    주문 리뷰 내부 조회(리뷰 요청 알림) `writable` 에서 빠짐 — 주문의 모든 품목이 막히면 0. `ClaimClosed` 가 환불 없이 끝나면(REJECTED_HANDED_OVER·
+    RETURN_FEE_UNPAID·RETURN_CANCELLED·RETURN_EXPIRED) 다시 연다. 환불 완료(CANCELLED_REFUNDED·RETURN_REFUNDED·RETURN_SHORT_CLOSED)면 계속 막는다.
+    이미 쓴 리뷰는 그대로(숨기거나 지우지 않음).
     0.9.0(2026-11-26, 고객앱 상품 페이지 R4 — 사용자 "리뷰 '재구매' 표시 … 반영되게"·"그대로 해줘"): 상품 리뷰 목록 항목 `repurchased` — 작성자가 그 상품을
     서로 다른 주문 2번 이상 배송 완료로 받았는지(자기 표 review_eligibility 로, order 를 부르지 않음 — 2026-11-16 전 배송은 없음). 토큰 없이도 나온다(작성자 개인정보 아님 — 표시만).
     0.8.0(2026-11-24, 통합 백오피스 "리뷰 신고 눌러서 상세 확인" — 사용자 "보이는데 눌러서 상세확인 같은걸 할 수 없다고", 신고자는 "안 보여 줌"): 운영자
@@ -100,7 +106,7 @@ paths:
         '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
         '409': { $ref: '_common.yaml#/components/responses/Conflict' }
         '422':
-          description: NOT_ELIGIBLE (배송완료 사실 없음·남의 품목·받은 수량 전부 반품) / ELIGIBILITY_EXPIRED (14일 경과) / ALREADY_REVIEWED / REWRITE_AFTER_DELETE_FORBIDDEN / PHOTO_NOT_FOUND (내가 올린 사진이 아니거나 다른 리뷰에 쓰임)
+          description: NOT_ELIGIBLE (배송완료 사실 없음·남의 품목·받은 수량 전부 반품) / REVIEW_BLOCKED_BY_CLAIM (0.10.0 — 취소·반품 신청이 들어간 품목) / ELIGIBILITY_EXPIRED (14일 경과) / ALREADY_REVIEWED / REWRITE_AFTER_DELETE_FORBIDDEN / PHOTO_NOT_FOUND (내가 올린 사진이 아니거나 다른 리뷰에 쓰임)
           content:
             application/problem+json:
               schema: { $ref: '_common.yaml#/components/schemas/ErrorResponse' }
@@ -552,7 +558,8 @@ components:
         resolutionNote: { type: [string, 'null'], description: 처리 메모(직원만 봄) }
     ReviewState:
       type: string
-      enum: [REV_ELIGIBLE, SUBMIT_PENDING, PUBLISHED, LOCKED, DELETED, EXPIRED]
+      enum: [REV_ELIGIBLE, SUBMIT_PENDING, PUBLISHED, LOCKED, DELETED, EXPIRED, REV_BLOCKED_CLAIM]
+      description: '(0.10.0 BR-119) REV_BLOCKED_CLAIM = 리뷰를 아직 안 쓴 품목에 취소·반품 신청이 들어감 — 쓸 수 없음(앱 안내 "취소·반품 신청한 상품은 리뷰를 쓸 수 없어요"). 환불 없이 끝나면 다시 REV_ELIGIBLE. 자격 목록에만 나온다'
     Eligibility:
       type: object
       properties:
