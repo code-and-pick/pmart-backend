@@ -128,7 +128,8 @@ public class ConsultGuide {
           break;
         }
         if ((identity != null && identity.chunkId().equals(h.chunkId()))
-            || picked.containsKey(h.chunkId())) {
+            || picked.containsKey(h.chunkId())
+            || preamble(h)) {
           continue;
         }
         picked.put(h.chunkId(), h);
@@ -136,6 +137,15 @@ public class ConsultGuide {
       }
     }
     return picked;
+  }
+
+  /**
+   * 문서 첫머리 조각(절이 없는 — 절 경로가 문서 제목뿐: 제목·시행일만 있음)은 근거로 쓰지 않는다(2026-12-02 사용자 "1번" — 배송 문의 상담 도우미에
+   * "PMart 미수령·오배송 처리 안내" 카드가 "시행일: 2026년 11월 20일" 한 줄만 보였다). 그 자리는 같은 검색어의 다음 후보가 채운다.
+   */
+  static boolean preamble(SearchHit h) {
+    String path = h.sectionPath();
+    return path == null || !path.contains(">");
   }
 
   static List<String> queriesFor(Map<String, List<String>> categories, String cat) {

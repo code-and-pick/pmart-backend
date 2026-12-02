@@ -11,7 +11,27 @@ import org.junit.jupiter.api.Test;
 class ConsultGuideTest {
 
   static SearchHit hit(String id) {
-    return new SearchHit(id, "doc/" + id, "절 " + id, "제목", "POLICY", 1.0, 1.0);
+    return new SearchHit(id, "doc/" + id, "문서 > 절 " + id, "제목", "POLICY", 1.0, 1.0);
+  }
+
+  /** 2026-12-02 사용자 "1번": 절 없는 문서 첫머리 조각(제목·시행일뿐)은 건너뛰고 다음 후보로 채운다. */
+  @Test
+  void skipsDocumentPreambleAndFillsWithNext() {
+    SearchHit preamble =
+        new SearchHit(
+            "pre",
+            "customer/customer_app/10-not-received-misdelivery.md",
+            "PMart 미수령·오배송 처리 안내",
+            "PMart 미수령·오배송 처리 안내",
+            null,
+            1.0,
+            1.0);
+    Map<String, List<SearchHit>> results =
+        Map.of("q1", List.of(preamble, hit("a"), hit("b"), hit("c")));
+    var picked = ConsultGuide.pick(List.of("q1"), results::get, null, 2, 5);
+    assertThat(picked.keySet()).containsExactly("a", "b");
+    assertThat(ConsultGuide.preamble(preamble)).isTrue();
+    assertThat(ConsultGuide.preamble(hit("a"))).isFalse();
   }
 
   @Test
