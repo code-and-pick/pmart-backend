@@ -1,6 +1,7 @@
 package com.pmart.cases.application;
 
 import com.pmart.cases.domain.InquiryRules;
+import com.pmart.cases.infrastructure.InquiryClosureStore;
 import com.pmart.cases.infrastructure.InquiryStore;
 import com.pmart.cases.infrastructure.InquiryStore.InquiryRow;
 import com.pmart.cases.infrastructure.MisdeliveryInquiryStore;
@@ -57,11 +58,16 @@ public class MisdeliveryInquiryService {
   public static final String KIND_REQUEST = "MISDELIVERY_CHOICE_REQUEST";
   public static final String KIND_CHOSEN = "MISDELIVERY_CHOSEN";
 
-  /** 결과 안내(0.44.0) — 다시 보낸 상품 도착·환불 끝. */
-  public static final String KIND_RESULT = "MISDELIVERY_RESULT";
+  /**
+   * 결과 답변(0.46.0 — 2026-12-02 사용자 "자동으로 문의 닫기 하고싶어서 답을 남기라고"): 다시 보낸 상품 도착·환불 끝이면 고객이 보는 답변을 남기고
+   * 문의를 닫는다(0.44.0 시스템 글 대신 — 고객앱에 안 보였다). 답변·닫은 사람 = 이 서비스.
+   */
+  public static final String RESULT_ACTOR = "case-service";
+
+  static final String RESULT_CLOSE_REASON = "오배송 처리 끝(자동)";
 
   static final String PURPOSE_RESHIPMENT = "MISDELIVERY_RESHIPMENT";
-  static final String RESHIP_DELIVERED = "다시 보내 드린 상품이 도착했어요. 불편을 드려 죄송해요.";
+  static final String RESHIP_DELIVERED = "다시 보내 드린 상품이 도착했어요. 이용에 불편을 드려 죄송합니다. 문의는 이것으로 마칠게요.";
 
   private final MisdeliveryInquiryStore store;
   private final InquiryStore inquiries;
@@ -70,6 +76,9 @@ public class MisdeliveryInquiryService {
   private final RequestIdempotency idempotency;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final com.pmart.common.messaging.EventPublisher events;
+  private final InquiryClosureStore closures;
+  private final com.pmart.cases.infrastructure.CaseStore caseStore;
 
   public MisdeliveryInquiryService(
       MisdeliveryInquiryStore store,
@@ -78,7 +87,13 @@ public class MisdeliveryInquiryService {
       CaseProperties props,
       RequestIdempotency idempotency,
       TransactionTemplate tx,
-      Clock clock) {
+      Clock clock,
+      com.pmart.common.messaging.EventPublisher events,
+      InquiryClosureStore closures,
+      com.pmart.cases.infrastructure.CaseStore caseStore) {
+    this.events = events;
+    this.closures = closures;
+    this.caseStore = caseStore;
     this.store = store;
     this.inquiries = inquiries;
     this.cases = cases;
@@ -122,9 +137,8 @@ public class MisdeliveryInquiryService {
           .noticeReshipDelivered(deliveryId, now)
           .ifPresent(
               inquiryId -> {
-                inquiries.addSystemMessage(
-                    inquiryId, "IMS-" + UUID.randomUUID(), KIND_RESULT, RESHIP_DELIVERED, now);
-                log.info("오배송 문의 {} — 다시 보낸 배송 {} 도착 안내", inquiryId, deliveryId);
+                answerAndClose(inquiryId, RESHIP_DELIVERED, now);
+                log.info("오배송 문의 {} — 다시 보낸 배송 {} 도착 답변·닫음", inquiryId, deliveryId);
               });
     }
   }
@@ -159,16 +173,53 @@ public class MisdeliveryInquiryService {
         .noticeRefunded(intentId, now)
         .ifPresent(
             inquiryId -> {
-              inquiries.addSystemMessage(
-                  inquiryId, "IMS-" + UUID.randomUUID(), KIND_RESULT, refundedText(amount), now);
-              log.info("오배송 문의 {} — 환불 끝 안내", inquiryId);
+              answerAndClose(inquiryId, refundedText(amount), now);
+              log.info("오배송 문의 {} — 환불 끝 답변·닫음", inquiryId);
             });
   }
 
   static String refundedText(long amount) {
-    return amount > 0
-        ? String.format("%,d원 환불을 마쳤어요. 결제하신 수단으로 돌려 드렸어요.", amount)
-        : "환불을 마쳤어요. 결제하신 수단으로 돌려 드렸어요.";
+    String tail = " 결제하신 수단으로 돌려 드렸어요. 이용에 불편을 드려 죄송합니다. 문의는 이것으로 마칠게요.";
+    return (amount > 0 ? String.format("%,d원 환불을 마쳤어요.", amount) : "환불을 마쳤어요.") + tail;
+  }
+
+  /**
+   * 결과 답변 + 자동 닫기(0.46.0). 이미 닫힌 문의는 그대로 둔다. 답변은 상담원 답변과 같이 상태 ANSWERED·고객 InquiryAnswered 알림, 닫기는
+   * closedByType STAFF(사유 "오배송 처리 끝(자동)", 닫은 사람 case-service — 직원에게만 보임).
+   */
+  void answerAndClose(String inquiryId, String body, Instant now) {
+    Optional<InquiryRow> locked = inquiries.lock(inquiryId);
+    if (locked.isEmpty() || InquiryRules.CLOSED.equals(locked.get().status())) {
+      return;
+    }
+    InquiryRow row = locked.get();
+    inquiries.addReply(
+        inquiryId, "RPL-" + UUID.randomUUID(), RESULT_ACTOR, body, InquiryRules.ANSWERED, now);
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("inquiryId", inquiryId);
+    m.put("caseId", row.caseId());
+    m.put("customerId", row.customerId());
+    if (row.orderId() != null) {
+      m.put("orderId", row.orderId());
+    }
+    m.put("answeredAt", now.toString());
+    EventEnvelope.Actor system =
+        new EventEnvelope.Actor(EventEnvelope.ActorType.SYSTEM, RESULT_ACTOR);
+    events.publish("InquiryAnswered", 1, "Case", row.caseId(), row.version() + 1L, system, m);
+    Instant closedAt = now.plusMillis(1).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+    closures.close(
+        inquiryId,
+        row.caseId(),
+        new InquiryClosureStore.ClosureRow(
+            inquiryId, RESULT_ACTOR, InquiryCloseService.STAFF, RESULT_CLOSE_REASON, closedAt));
+    caseStore.history(
+        row.caseId(),
+        closedAt,
+        RESULT_ACTOR,
+        "INQUIRY_CLOSED",
+        InquiryRules.ANSWERED,
+        InquiryRules.CLOSED,
+        InquiryCloseService.STAFF);
   }
 
   // ---------------------------------------------------------------- 문의 받을 때

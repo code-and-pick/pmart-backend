@@ -381,23 +381,39 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
         .join();
   }
 
+  /** 고객이 보는 답변(0.46.0 — 결과는 답변으로). */
   List<JsonNode> resultNotices(String token, String inquiryId) {
     List<JsonNode> out = new java.util.ArrayList<>();
-    send("GET", token, "/inquiries/" + inquiryId + "/messages", null)
-        .body()
-        .path("items")
-        .forEach(
-            m -> {
-              if ("MISDELIVERY_RESULT".equals(m.path("systemKind").asString())) {
-                out.add(m);
-              }
-            });
+    send("GET", token, "/inquiries/" + inquiryId, null).body().path("replies").forEach(out::add);
     return out;
   }
 
+  void assertClosedBySystemWithOneAnswer(String token, String inquiryId) {
+    JsonNode v = send("GET", token, "/inquiries/" + inquiryId, null).body();
+    assertThat(v.path("status").asString()).isEqualTo("CLOSED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT count(*) FROM outbox_event WHERE type = 'InquiryAnswered'"
+                    + " AND payload->'payload'->>'inquiryId' = ?",
+                Integer.class,
+                inquiryId))
+        .as("고객 답변 알림 한 번")
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT closed_by FROM inquiry_closure WHERE inquiry_id = ?",
+                String.class,
+                inquiryId))
+        .isEqualTo("case-service");
+    assertThat(send("GET", token, "/inquiries/" + inquiryId + "/messages", null).body().toString())
+        .as("시스템 결과 글은 더 남기지 않는다")
+        .doesNotContain("MISDELIVERY_RESULT");
+  }
+
   /**
-   * 0.44.0(2026-12-02 사용자 "결과는 나로"): 고른 뒤 결과 — 다시 보낸 배송 도착(DeliveryCompleted), 환불
-   * 끝(RefundIntentCreated → RefundResult SUCCESS) — 을 문의 대화에 시스템 안내로 한 번 남긴다.
+   * 0.44.0·0.46.0(2026-12-02 사용자 "결과는 나로" → "자동으로 문의 닫기 하고싶어서 답을 남기라고"): 고른 뒤 결과 — 다시 보낸 배송
+   * 도착(DeliveryCompleted), 환불 끝(RefundIntentCreated → RefundResult SUCCESS) — 이면 고객 답변 하나 + 문의 자동
+   * 닫기.
    */
   @Test
   void resultIsPostedToInquiryWhenReshipmentArrivesOrRefundSucceeds() throws Exception {
@@ -448,7 +464,11 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
     Thread.sleep(500);
     n1 = resultNotices(meTok, id1);
     assertThat(n1).hasSize(1);
-    assertThat(n1.get(0).toString()).contains("다시 보내 드린 상품이 도착했어요");
+    assertThat(n1.get(0).toString()).contains("다시 보내 드린 상품이 도착했어요", "문의는 이것으로 마칠게요");
+    await(
+        () -> send("GET", meTok, "/inquiries/" + id1, null).body().path("status").asString(),
+        st -> "CLOSED".equals(st));
+    assertClosedBySystemWithOneAnswer(meTok, id1);
 
     // ② 환불 → 환불 의도 → 환불 성공
     String o2 = "ORD-M-" + UUID.randomUUID().toString().substring(0, 8);
@@ -489,6 +509,10 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
     List<JsonNode> n2 = await(() -> resultNotices(meTok, id2), r -> !r.isEmpty());
     assertThat(n2).hasSize(1);
     assertThat(n2.get(0).toString()).contains("25,020원 환불을 마쳤어요");
+    await(
+        () -> send("GET", meTok, "/inquiries/" + id2, null).body().path("status").asString(),
+        st -> "CLOSED".equals(st));
+    assertClosedBySystemWithOneAnswer(meTok, id2);
   }
 
   @Test
