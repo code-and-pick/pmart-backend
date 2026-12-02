@@ -196,7 +196,13 @@ public class InboundClient {
    * (0.24.0, BR-52 R2·R12·R13) 회수품 일 하나 — RETURN_RECEIPT(반납 도착 대기, taskId = arrivalId) /
    * RETURN_INSPECT(검수 대기 반입, taskId = returnReceiptId). at = 도착·반입 시각(같은 유형 순서).
    */
-  public record ReturnWorkView(String taskId, String taskType, @Nullable Instant at) {}
+  public record ReturnWorkView(
+      String taskId, String taskType, @Nullable Instant at, @Nullable String excludedWorkerId) {
+
+    public ReturnWorkView(String taskId, String taskType, @Nullable Instant at) {
+      this(taskId, taskType, at, null);
+    }
+  }
 
   /** 반납 도착 대기(WAITING, 오래된 순 최대 200) — 원문 그대로(상세용). */
   public List<JsonNode> waitingReturnArrivals(String mfcId) {
@@ -231,9 +237,15 @@ public class InboundClient {
     for (JsonNode r : n.path("items")) {
       if ("PENDING".equals(r.path("inspectionState").asString(""))
           && "APPLIED".equals(r.path("inventoryApplyStatus").asString(""))) {
+        // 반입한 사람은 검수할 수 없다(mfc-quality 422 SELF_APPROVAL) — 그 사람에게는 주지 않는다(2026-12-02 사용자
+        // "본인이 한거 검수 못하는거 배정안되게 막아야")
+        String receivedBy = r.path("receivedBy").asString("");
         out.add(
             new ReturnWorkView(
-                r.path("returnReceiptId").asString(""), "RETURN_INSPECT", at(r, "receivedAt")));
+                r.path("returnReceiptId").asString(""),
+                "RETURN_INSPECT",
+                at(r, "receivedAt"),
+                receivedBy.isBlank() ? null : receivedBy));
       }
     }
     return out;

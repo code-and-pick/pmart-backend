@@ -1637,6 +1637,60 @@ class AssignmentPlanIT extends PostgresKafkaContainerSupport {
     assertThat(got.body().path("taskType").asString()).isEqualTo("RETURN_INSPECT");
   }
 
+  /**
+   * 2026-12-02 사용자 "본인이 한거 검수 못하는거 배정안되게 막아야": 회수품을 반입한 사람(receivedBy)은 검수할 수 없다(mfc-quality
+   * SELF_APPROVAL) — 다음 작업 받기는 그 사람에게 주지 않고(다른 사람은 받음), 센터 관리자 수동 배정은 422 SELF_INSPECTION.
+   */
+  @Test
+  void returnInspectionIsNotGivenToTheReceiver() {
+    String s = UUID.randomUUID().toString().substring(0, 6);
+    tasks(List.of(), "READY", "ASSIGNED", "IN_PROGRESS");
+    moveOrders(List.of());
+    countWork(List.of());
+    stubJson(
+        WireMock.get(urlPathEqualTo("/api/v1/return-arrivals"))
+            .withQueryParam("mfcId", WireMock.equalTo(MFC))
+            .withQueryParam("state", WireMock.equalTo("WAITING")),
+        Map.of("items", List.of()));
+    stubJson(
+        WireMock.get(urlPathEqualTo("/api/v1/inbound-tasks"))
+            .withQueryParam("mfcId", WireMock.equalTo(MFC))
+            .withQueryParam("state", WireMock.equalTo("READY")),
+        Map.of("items", List.of()));
+    String receiver = "rcv-" + s;
+    String rr = "RR-SELF-" + s;
+    Map<String, Object> row = new LinkedHashMap<>(receipt(rr, "PENDING", Instant.now()));
+    row.put("receivedBy", receiver);
+    stubJson(
+        WireMock.get(urlPathEqualTo("/api/v1/return-receipts"))
+            .withQueryParam("mfcId", WireMock.equalTo(MFC))
+            .withQueryParam("inspectionState", WireMock.equalTo("PENDING")),
+        Map.of("items", List.of(row)));
+    Map<String, Object> detail = new LinkedHashMap<>(row);
+    detail.put("toLocationCode", "RTN-A-01");
+    detail.put("lines", List.of(Map.of("sku", "E-9", "qty", 1, "lotId", "LOT-SELF")));
+    stubJson(WireMock.get(urlPathEqualTo("/api/v1/return-receipts/" + rr)), detail);
+
+    register(receiver, List.of("INSPECT", "RETURN_INSPECT"));
+    Res mine = pull(receiver, "INSPECTION");
+    assertThat(mine.status()).as(mine.body().toString()).isEqualTo(409);
+    assertThat(mine.body().path("code").asString()).isEqualTo("NO_TASK_AVAILABLE");
+    Res manual =
+        send(
+            "POST",
+            SUP,
+            "/assignments",
+            Map.of("mfcId", MFC, "taskId", rr, "taskType", "RETURN_INSPECT", "workerId", receiver));
+    assertThat(manual.status()).as(manual.body().toString()).isEqualTo(422);
+    assertThat(manual.body().path("code").asString()).isEqualTo("SELF_INSPECTION");
+
+    String other = "oth-" + s;
+    register(other, List.of("INSPECT", "RETURN_INSPECT"));
+    Res got = pull(other, "INSPECTION");
+    assertThat(got.status()).as(got.body().toString()).isEqualTo(201);
+    assertThat(got.body().path("taskId").asString()).isEqualTo(rr);
+  }
+
   static Map<String, Object> receipt(String id, String inspection, Instant at) {
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("returnReceiptId", id);

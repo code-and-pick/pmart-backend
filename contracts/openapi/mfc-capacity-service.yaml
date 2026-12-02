@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: mfc-capacity-service
-  version: 0.37.0
+  version: 0.37.1
   description: |
+    0.37.1(2026-12-02, 사용자 "본인이 한거 검수 못하는거 배정안되게 막아야"): 회수품 검수(RETURN_INSPECT)는 **반입한 사람(mfc-inbound 반입 `receivedBy`)에게 주지 않는다** —
+    다음 작업 받기·대기 목록·고른 작업 맡기 후보에서 빠지고(다른 사람이 받는다), 센터 관리자 수동 배정 `POST /assignments` 는 422 `SELF_INSPECTION`. mfc-quality 검수가 반입자를
+    422 SELF_APPROVAL 로 거절해 배정만 들고 막히던 것. 반입 조회가 안 되면 수동 배정은 막지 않는다(검수 때 mfc-quality 가 막음). 요청·응답 모양 그대로.
     0.37.0(2026-11-27, mfc-app — 사용자 "대기 목록에서 선택"): `GET /mfcs/{mfcId}/workers/{workerId}/available-tasks`(next-tasks 와 같은 후보·순서, 위 20개, 내 작업 맨 위)·`POST …/task-claims`(고른 작업 맡기).
     MFC 작업 여력(CapacitySnapshot)·CapacityHold·작업자/장비/근무/자격·작업 배정(assignment_version)·OR-Tools 계획·수령창/수용량(ReceivingCapability)·하차면 예약·운영 제한의 정본. (docs/architecture/service-map.md §5, ADR-0008)
     비정본: 재고 R(mfc-inventory; CapacityHold와 독립), 고객 도착 슬롯(delivery-capacity), 작업 실행(mfc-fulfillment/inbound).

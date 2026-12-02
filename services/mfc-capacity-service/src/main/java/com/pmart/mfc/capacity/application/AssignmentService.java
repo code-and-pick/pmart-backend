@@ -544,6 +544,8 @@ public class AssignmentService {
     // 입고·회수품 반입·검수: 담당은 이 서비스 배정만이 안다 — 다른 사람이 들고 있으면 배정 때 잠금(lockActive)에서 걸러진다
     java.util.stream.Stream.concat(receives.stream(), returns.stream())
         .filter(r -> duty.contains(r.taskType()))
+        // 회수품 검수는 반입한 사람에게 주지 않는다(2026-12-02 — mfc-quality SELF_APPROVAL 로 막혀 들고만 있게 됨)
+        .filter(r -> !workerId.equals(r.excludedWorkerId()))
         .forEach(
             r ->
                 candidates.add(
@@ -907,6 +909,22 @@ public class AssignmentService {
     }
   }
 
+  /** 회수품 검수 수동 배정 거절 — 반입한 사람(2026-12-02). */
+  public static final String SELF_INSPECTION = "SELF_INSPECTION";
+
+  /** 반입한 사람(mfc-inbound 반입 조회). 못 읽으면 빈 문자열 — 막지 않고 검수 때 mfc-quality 가 막는다. */
+  private String receivedBy(String returnReceiptId) {
+    if (inbound == null || !inbound.configured()) {
+      return "";
+    }
+    try {
+      return inbound.returnReceipt(returnReceiptId).path("receivedBy").asString("");
+    } catch (RuntimeException ex) {
+      log.warn("반입 조회 실패 — 반입자 검사 없이 배정: {}", ex.getMessage());
+      return "";
+    }
+  }
+
   public Assigned assign(String requestId, String sourceSystem, AssignCommand cmd) {
     String supervisor = requireSupervisor(cmd.mfcId());
     if (!TASK_TYPES.contains(cmd.taskType())) {
@@ -923,6 +941,15 @@ public class AssignmentService {
           reject,
           org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT,
           "작업자 " + cmd.workerId() + " 에게 이 작업을 배정할 수 없습니다: " + reject,
+          false,
+          List.of());
+    }
+    if (RETURN_INSPECT.equals(cmd.taskType()) && receivedBy(cmd.taskId()).equals(cmd.workerId())) {
+      // 반입한 사람은 검수할 수 없다(mfc-quality 422 SELF_APPROVAL) — 배정부터 막는다(2026-12-02 사용자 결정)
+      throw new PmartException(
+          SELF_INSPECTION,
+          org.springframework.http.HttpStatus.UNPROCESSABLE_CONTENT,
+          "회수품을 반입한 사람에게는 검수를 배정할 수 없습니다.",
           false,
           List.of());
     }
