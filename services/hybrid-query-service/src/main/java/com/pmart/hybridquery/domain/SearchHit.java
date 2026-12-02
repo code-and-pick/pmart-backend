@@ -40,6 +40,18 @@ public record SearchHit(
    * 진행해줘"), 아니면 null. FaqCatalog 와 같은 규칙({@link FaqRules}: 분류 = 파일 이름, 질문 = 절 제목에서 지위 태그를 뗀 것). 벡터
    * 결과는 documentType 이 null 이라 문서 경로(…/faq/…)로도 본다.
    */
+  /**
+   * 고객 앱 안내 문서(APP_GUIDE)면 같은 내용의 앱 화면 이름(BR-118, 계약 0.19.0 — {@link AppScreens}), 아니면 null. 벡터 결과는
+   * documentType 이 null 이라 문서 경로로만 본다.
+   */
+  @com.fasterxml.jackson.annotation.JsonProperty("appScreen")
+  public @Nullable String appScreen() {
+    if (documentType != null && !"APP_GUIDE".equals(documentType)) {
+      return null;
+    }
+    return AppScreens.of(documentId);
+  }
+
   @com.fasterxml.jackson.annotation.JsonProperty("faqId")
   public @Nullable String faqId() {
     boolean faq =
