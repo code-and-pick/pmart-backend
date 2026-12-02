@@ -86,10 +86,24 @@ class CaseEventConsumers {
     return consumers.of(e -> SAGA_TYPES.contains(e.eventType()), cases::onOrderException);
   }
 
-  /** R-3: order.payment.v1 — {@code PaymentMismatch}·{@code PaymentResultUnknown}(상신된 것만 사건). */
+  /**
+   * R-3: order.payment.v1 — {@code PaymentMismatch}·{@code PaymentResultUnknown}(상신된 것만 사건), {@code
+   * RefundResult}(0.44.0 오배송 환불 끝 안내).
+   */
   @Bean
-  PmartEventConsumer paymentEvents(EventConsumers consumers, CaseInboxService cases) {
-    return consumers.of(e -> PAYMENT_TYPES.contains(e.eventType()), cases::onOrderException);
+  PmartEventConsumer paymentEvents(
+      EventConsumers consumers,
+      CaseInboxService cases,
+      com.pmart.cases.application.MisdeliveryInquiryService misdelivery) {
+    return consumers.of(
+        e -> PAYMENT_TYPES.contains(e.eventType()) || "RefundResult".equals(e.eventType()),
+        e -> {
+          if ("RefundResult".equals(e.eventType())) {
+            misdelivery.onRefundResult(e); // 0.44.0 — 오배송 문의 환불 끝 안내
+          } else {
+            cases.onOrderException(e);
+          }
+        });
   }
 
   /**
@@ -97,11 +111,19 @@ class CaseEventConsumers {
    * ClaimClosed}(2026-11-18 — 열린 그 사건에 "반품 끝남" 이력만).
    */
   @Bean
-  PmartEventConsumer claimEvents(EventConsumers consumers, CaseInboxService cases) {
+  PmartEventConsumer claimEvents(
+      EventConsumers consumers,
+      CaseInboxService cases,
+      com.pmart.cases.application.MisdeliveryInquiryService misdelivery) {
     return consumers.of(
-        e -> "ReturnRecoveryFailed".equals(e.eventType()) || "ClaimClosed".equals(e.eventType()),
+        e ->
+            "ReturnRecoveryFailed".equals(e.eventType())
+                || "ClaimClosed".equals(e.eventType())
+                || "RefundIntentCreated".equals(e.eventType()),
         e -> {
-          if ("ClaimClosed".equals(e.eventType())) {
+          if ("RefundIntentCreated".equals(e.eventType())) {
+            misdelivery.onRefundIntent(e); // 0.44.0 — 오배송 문의 환불 선택에 잇기
+          } else if ("ClaimClosed".equals(e.eventType())) {
             cases.onClaimClosed(e); // 2026-11-18 — 열린 반품 회수 실패 사건에 이력만
           } else {
             cases.onReturnRecoveryFailed(e);

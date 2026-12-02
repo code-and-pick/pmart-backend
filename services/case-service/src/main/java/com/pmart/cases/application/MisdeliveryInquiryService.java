@@ -57,6 +57,12 @@ public class MisdeliveryInquiryService {
   public static final String KIND_REQUEST = "MISDELIVERY_CHOICE_REQUEST";
   public static final String KIND_CHOSEN = "MISDELIVERY_CHOSEN";
 
+  /** 결과 안내(0.44.0) — 다시 보낸 상품 도착·환불 끝. */
+  public static final String KIND_RESULT = "MISDELIVERY_RESULT";
+
+  static final String PURPOSE_RESHIPMENT = "MISDELIVERY_RESHIPMENT";
+  static final String RESHIP_DELIVERED = "다시 보내 드린 상품이 도착했어요. 불편을 드려 죄송해요.";
+
   private final MisdeliveryInquiryStore store;
   private final InquiryStore inquiries;
   private final CaseInboxService cases;
@@ -100,6 +106,10 @@ public class MisdeliveryInquiryService {
           text(p, "purpose"),
           text(p, "mfcId"),
           now);
+      String caseId = text(p, "caseId");
+      if (PURPOSE_RESHIPMENT.equals(text(p, "purpose")) && caseId != null) {
+        store.linkReshipDelivery(caseId, deliveryId); // 0.44.0 — 도착하면 결과 안내
+      }
     } else if ("DeliveryCompleted".equals(e.eventType())) {
       String at = text(p, "deliveredAt");
       store.deliveryCompleted(
@@ -108,7 +118,57 @@ public class MisdeliveryInquiryService {
           text(p, "riderId"),
           at == null ? e.occurredAt() : Instant.parse(at),
           now);
+      store
+          .noticeReshipDelivered(deliveryId, now)
+          .ifPresent(
+              inquiryId -> {
+                inquiries.addSystemMessage(
+                    inquiryId, "IMS-" + UUID.randomUUID(), KIND_RESULT, RESHIP_DELIVERED, now);
+                log.info("오배송 문의 {} — 다시 보낸 배송 {} 도착 안내", inquiryId, deliveryId);
+              });
     }
+  }
+
+  // ---------------------------------------------------------------- 결과 안내(0.44.0)
+
+  /**
+   * order.claim.v1 RefundIntentCreated(kind ITEMS) → 그 주문에서 환불을 고른 오배송 문의에 환불 의도를 잇는다(InboxGuard
+   * 안). 2026-12-02 사용자 "결과는 나로" — 결과를 상담원이 따로 달지 않아도 고객이 문의 대화에서 본다.
+   */
+  public void onRefundIntent(EventEnvelope e) {
+    JsonNode p = e.payload();
+    String orderId = text(p, "orderId");
+    String intentId = text(p, "refundIntentId");
+    if (orderId == null || intentId == null || !"ITEMS".equals(text(p, "kind"))) {
+      return;
+    }
+    String at = text(p, "createdAt");
+    store.linkRefundIntent(orderId, intentId, at == null ? e.occurredAt() : Instant.parse(at));
+  }
+
+  /** order.payment.v1 RefundResult SUCCESS → 이어 둔 환불이면 문의 대화에 "환불 끝" 안내(한 번). 실패·모름은 안내하지 않는다. */
+  public void onRefundResult(EventEnvelope e) {
+    JsonNode p = e.payload();
+    String intentId = text(p, "refundIntentId");
+    if (intentId == null || !"SUCCESS".equals(text(p, "result"))) {
+      return;
+    }
+    Instant now = clock.instant();
+    long amount = p.path("amount").asLong(0);
+    store
+        .noticeRefunded(intentId, now)
+        .ifPresent(
+            inquiryId -> {
+              inquiries.addSystemMessage(
+                  inquiryId, "IMS-" + UUID.randomUUID(), KIND_RESULT, refundedText(amount), now);
+              log.info("오배송 문의 {} — 환불 끝 안내", inquiryId);
+            });
+  }
+
+  static String refundedText(long amount) {
+    return amount > 0
+        ? String.format("%,d원 환불을 마쳤어요. 결제하신 수단으로 돌려 드렸어요.", amount)
+        : "환불을 마쳤어요. 결제하신 수단으로 돌려 드렸어요.";
   }
 
   // ---------------------------------------------------------------- 문의 받을 때

@@ -1,8 +1,12 @@
 openapi: 3.1.0
 info:
   title: case-service
-  version: 0.43.0
+  version: 0.44.0
   description: |
+    **0.44.0(2026-12-02 — 사용자 "결과는 나로")**: 고객 오배송 문의의 결과를 문의 대화에 시스템 안내로 한 번 남긴다 — 새 `systemKind` **MISDELIVERY_RESULT**.
+      다시 보내기: 그 사건의 재발송 배송(delivery-dispatch DeliveryCreated purpose MISDELIVERY_RESHIPMENT·caseId)이 전달 완료(DeliveryCompleted)되면 "다시 보내 드린 상품이 도착했어요."
+      환불: 고른 뒤 그 주문의 상품 환불 의도(claim RefundIntentCreated kind ITEMS)가 payment RefundResult SUCCESS 가 되면 "N원 환불을 마쳤어요."(실패·모름은 안내 없음).
+      답변이 아니라 문의 상태·답변 알림은 그대로(상담원 답변은 따로). 새 구독 없음(이미 받는 토픽 delivery.delivery.v1·order.claim.v1·order.payment.v1). V27.
     **0.43.0(2026-12-02 — 사용자 "응", 같은 주문 같은 이유 문의가 계속 쌓임)**: 고객 `POST /inquiries` 가 같은 주문에 **같은 배송 신고 묶음**(늦어요 DELAYED / 못 받았어요·다른 곳에 옴 NOT_RECEIVED·MISDELIVERED)으로
       아직 열린(닫히지 않은) 문의가 있으면 409 `DUPLICATE_OPEN_INQUIRY`(details field inquiryId = 열린 문의) — 앱은 그 문의로 안내. 앞 문의가 닫힌 뒤에는 다시 받는다.
       배송 신고가 아닌 문의·상담원 접수는 막지 않는다. 같은 Idempotency-Key 재시도는 처음 결과 그대로. 요청·응답 모양 그대로.
@@ -2074,7 +2078,7 @@ components:
         seq: { type: integer, format: int64, description: 대화 안 순번(오름차순) — 다음 조회의 after }
         senderType: { type: string, enum: [RIDER, SUPPORT, CUSTOMER, SYSTEM], description: '0.39.0 CUSTOMER 고객이 이어 씀 · SYSTEM 시스템 안내(오배송 선택 등)' }
         senderId: { type: [string, 'null'], description: '보낸 사람 ID — 직원에게만(남긴 본인에게는 자기 것만, 상담원 ID 는 null). SYSTEM 은 null' }
-        systemKind: { type: [string, 'null'], enum: [MISDELIVERY_CHOICE_REQUEST, MISDELIVERY_CHOSEN, null], x-added-in: '2026-11-24', description: '(0.39.0) SYSTEM 메시지 종류 — MISDELIVERY_CHOICE_REQUEST 아래에 고르기 버튼(상세 misdelivery 가 AWAITING_CHOICE 일 때만)' }
+        systemKind: { type: [string, 'null'], enum: [MISDELIVERY_CHOICE_REQUEST, MISDELIVERY_CHOSEN, MISDELIVERY_RESULT, null], x-added-in: '2026-11-24', description: '(0.39.0) SYSTEM 메시지 종류 — MISDELIVERY_CHOICE_REQUEST 아래에 고르기 버튼(상세 misdelivery 가 AWAITING_CHOICE 일 때만)' }
         body: { type: string }
         createdAt: { type: string, format: date-time }
 

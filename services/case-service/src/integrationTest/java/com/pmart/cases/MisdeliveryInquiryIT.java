@@ -368,6 +368,129 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
         .isEqualTo("INQUIRY_CLOSED");
   }
 
+  void publishTo(String topic, String type, String from, String key, Map<String, Object> payload) {
+    kafka
+        .send(
+            topic,
+            key,
+            EventEnvelopeFixtures.envelope(type)
+                .from(from)
+                .aggregate(type, key, 1)
+                .payload(payload)
+                .buildJson())
+        .join();
+  }
+
+  List<JsonNode> resultNotices(String token, String inquiryId) {
+    List<JsonNode> out = new java.util.ArrayList<>();
+    send("GET", token, "/inquiries/" + inquiryId + "/messages", null)
+        .body()
+        .path("items")
+        .forEach(
+            m -> {
+              if ("MISDELIVERY_RESULT".equals(m.path("systemKind").asString())) {
+                out.add(m);
+              }
+            });
+    return out;
+  }
+
+  /**
+   * 0.44.0(2026-12-02 사용자 "결과는 나로"): 고른 뒤 결과 — 다시 보낸 배송 도착(DeliveryCompleted), 환불
+   * 끝(RefundIntentCreated → RefundResult SUCCESS) — 을 문의 대화에 시스템 안내로 한 번 남긴다.
+   */
+  @Test
+  void resultIsPostedToInquiryWhenReshipmentArrivesOrRefundSucceeds() throws Exception {
+    String me = "CU-" + UUID.randomUUID().toString().substring(0, 8);
+    String meTok = TestJwt.customer(me);
+
+    // ① 다시 보내기 → 재발송 배송 도착
+    String o1 = "ORD-M-" + UUID.randomUUID().toString().substring(0, 8);
+    String d1 = delivery(o1, "FORWARD", true);
+    Res r1 = notReceived(meTok, o1, d1);
+    String id1 = r1.body().path("inquiryId").asString();
+    String case1 = r1.body().path("misdelivery").path("caseId").asString();
+    assertThat(
+            send(
+                    "POST",
+                    meTok,
+                    "/inquiries/" + id1 + "/misdelivery-choices",
+                    Map.of("resolution", "RESHIP"))
+                .status())
+        .isEqualTo(200);
+    String rs = "DLV-RS-" + UUID.randomUUID().toString().substring(0, 8);
+    Map<String, Object> created = new LinkedHashMap<>();
+    created.put("deliveryId", rs);
+    created.put("orderId", o1);
+    created.put("shipmentId", "SHP-" + rs);
+    created.put("type", "RESHIPMENT");
+    created.put("purpose", "MISDELIVERY_RESHIPMENT");
+    created.put("caseId", case1);
+    created.put("mfcId", "MFC-M1");
+    publish("DeliveryCreated", rs, created);
+    await(
+        () ->
+            jdbc.queryForList(
+                "SELECT 1 FROM inquiry_misdelivery WHERE inquiry_id = ? AND reship_delivery_id = ?",
+                id1,
+                rs),
+        r -> !r.isEmpty());
+    assertThat(resultNotices(meTok, id1)).as("도착 전에는 안내 없음").isEmpty();
+    Map<String, Object> done = new LinkedHashMap<>();
+    done.put("deliveryId", rs);
+    done.put("orderId", o1);
+    done.put("riderId", "RD-M2");
+    done.put("method", "CONTACTLESS");
+    done.put("deliveredAt", Instant.now().toString());
+    publish("DeliveryCompleted", rs, done);
+    publish("DeliveryCompleted", rs, done); // 다시 와도 한 번
+    List<JsonNode> n1 = await(() -> resultNotices(meTok, id1), r -> !r.isEmpty());
+    Thread.sleep(500);
+    n1 = resultNotices(meTok, id1);
+    assertThat(n1).hasSize(1);
+    assertThat(n1.get(0).toString()).contains("다시 보내 드린 상품이 도착했어요");
+
+    // ② 환불 → 환불 의도 → 환불 성공
+    String o2 = "ORD-M-" + UUID.randomUUID().toString().substring(0, 8);
+    String d2 = delivery(o2, "FORWARD", true);
+    String id2 = notReceived(meTok, o2, d2).body().path("inquiryId").asString();
+    assertThat(
+            send(
+                    "POST",
+                    meTok,
+                    "/inquiries/" + id2 + "/misdelivery-choices",
+                    Map.of("resolution", "REFUND"))
+                .status())
+        .isEqualTo(200);
+    String ri = "RI-" + UUID.randomUUID().toString().substring(0, 8);
+    Map<String, Object> intent = new LinkedHashMap<>();
+    intent.put("refundIntentId", ri);
+    intent.put("claimId", "CLM-" + ri);
+    intent.put("orderId", o2);
+    intent.put("amount", 25020);
+    intent.put("kind", "ITEMS");
+    intent.put("createdAt", Instant.now().plusSeconds(1).toString());
+    publishTo("order.claim.v1", "RefundIntentCreated", "claim-service", "CLM-" + ri, intent);
+    await(
+        () ->
+            jdbc.queryForList(
+                "SELECT 1 FROM inquiry_misdelivery WHERE inquiry_id = ? AND refund_intent_id = ?",
+                id2,
+                ri),
+        r -> !r.isEmpty());
+    Map<String, Object> failed = new LinkedHashMap<>();
+    failed.put("refundIntentId", ri);
+    failed.put("amount", 25020);
+    failed.put("result", "FAILED");
+    publishTo("order.payment.v1", "RefundResult", "payment-service", "PA-" + ri, failed);
+    Map<String, Object> ok = new LinkedHashMap<>(failed);
+    ok.put("result", "SUCCESS");
+    publishTo("order.payment.v1", "RefundResult", "payment-service", "PA-" + ri, ok);
+    List<JsonNode> n2 = await(() -> resultNotices(meTok, id2), r -> !r.isEmpty());
+    assertThat(n2).hasSize(1);
+    assertThat(n2.get(0).toString()).contains("25,020원 환불을 마쳤어요");
+  }
+
   @Test
   void autoRefundAfterDeadlineStaffMayChooseAndUndeliveredStaysAgentInquiry() throws Exception {
     String me = "CU-" + UUID.randomUUID().toString().substring(0, 8);

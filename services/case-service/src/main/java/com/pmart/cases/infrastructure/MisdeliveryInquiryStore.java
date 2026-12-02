@@ -239,6 +239,55 @@ public class MisdeliveryInquiryStore {
         inquiryId);
   }
 
+  // ---------------------------------------------------------------- 결과 안내(0.44.0)
+
+  /** 재발송 배송이 생기면 그 사건의 다시 보내기 선택에 잇는다(처음 하나만). */
+  public void linkReshipDelivery(String caseId, String deliveryId) {
+    jdbc.update(
+        "UPDATE inquiry_misdelivery SET reship_delivery_id = ? WHERE case_id = ?"
+            + " AND resolution = 'RESHIP' AND cancelled_at IS NULL AND reship_delivery_id IS NULL",
+        deliveryId,
+        caseId);
+  }
+
+  /** 고른 뒤 그 주문에 생긴 상품 환불 의도를 환불 선택에 잇는다(가장 최근 선택 하나, 처음 하나만). */
+  public void linkRefundIntent(String orderId, String refundIntentId, Instant createdAt) {
+    jdbc.update(
+        "UPDATE inquiry_misdelivery SET refund_intent_id = ? WHERE inquiry_id = ("
+            + "SELECT inquiry_id FROM inquiry_misdelivery WHERE order_id = ? AND resolution = 'REFUND'"
+            + " AND cancelled_at IS NULL AND refund_intent_id IS NULL AND chosen_at <= ?"
+            + " ORDER BY chosen_at DESC LIMIT 1)",
+        refundIntentId,
+        orderId,
+        Timestamp.from(createdAt));
+  }
+
+  /** 재발송 배송 완료 → 아직 안내 안 한 문의 ID(안내 표시까지 같이). */
+  public Optional<String> noticeReshipDelivered(String deliveryId, Instant at) {
+    return jdbc
+        .queryForList(
+            "UPDATE inquiry_misdelivery SET result_noticed_at = ? WHERE reship_delivery_id = ?"
+                + " AND result_noticed_at IS NULL RETURNING inquiry_id",
+            String.class,
+            Timestamp.from(at),
+            deliveryId)
+        .stream()
+        .findFirst();
+  }
+
+  /** 환불 성공 → 아직 안내 안 한 문의 ID(안내 표시까지 같이). */
+  public Optional<String> noticeRefunded(String refundIntentId, Instant at) {
+    return jdbc
+        .queryForList(
+            "UPDATE inquiry_misdelivery SET result_noticed_at = ? WHERE refund_intent_id = ?"
+                + " AND result_noticed_at IS NULL RETURNING inquiry_id",
+            String.class,
+            Timestamp.from(at),
+            refundIntentId)
+        .stream()
+        .findFirst();
+  }
+
   private ChoiceRow choice(ResultSet rs, int i) throws SQLException {
     Timestamp at = rs.getTimestamp("chosen_at");
     return new ChoiceRow(
