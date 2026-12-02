@@ -340,6 +340,18 @@ class MisdeliveryInquiryIT extends PostgresKafkaContainerSupport {
         .isEqualTo("AWAITING_CHOICE");
     assertThat(case2).isNotBlank().isNotEqualTo(case1);
 
+    // 0.43.0 중복 막기: 열린 오배송 문의가 있으면 못 받았어요·다른 곳에 옴 모두 409(그 문의 ID)
+    Res dup = notReceived(meTok, orderId, d);
+    assertThat(dup.status()).as(dup.body().toString()).isEqualTo(409);
+    assertThat(dup.body().path("code").asString()).isEqualTo("DUPLICATE_OPEN_INQUIRY");
+    assertThat(dup.body().toString()).contains(again.body().path("inquiryId").asString());
+    Map<String, Object> mis = new LinkedHashMap<>();
+    mis.put("category", "DELIVERY");
+    mis.put("orderId", orderId);
+    mis.put("body", "다른 집에 놓였어요");
+    mis.put("deliveryIssue", "MISDELIVERED");
+    assertThat(send("POST", meTok, "/inquiries", mis).status()).isEqualTo(409);
+
     // 이 고침 전에 닫혀 남은 것: 문의만 CLOSED(선택 대기·사건 열림) → 정리 작업이 기한 전이라도 정리
     String id2 = again.body().path("inquiryId").asString();
     jdbc.update("UPDATE cs_inquiry SET status = 'CLOSED' WHERE inquiry_id = ?", id2);

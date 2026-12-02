@@ -78,6 +78,20 @@ public final class InquiryRules {
     return true;
   }
 
+  /**
+   * 같은 주문에 이미 열려 있으면 새로 받지 않는 배송 신고 묶음(0.43.0, 2026-12-02 사용자 "응" — 같은 주문 같은 이유 문의가 계속 쌓임). 늦어요는
+   * 늦어요끼리, 못 받았어요·다른 곳에 옴은 같은 오배송으로 본다. 배송 신고가 아닌 문의는 막지 않는다(빈 목록).
+   */
+  public static java.util.List<String> duplicateIssueGroup(@Nullable String deliveryIssue) {
+    if (DELIVERY_DELAYED.equals(deliveryIssue)) {
+      return java.util.List.of(DELIVERY_DELAYED);
+    }
+    if (opensMisdeliveryFlow(deliveryIssue)) {
+      return java.util.List.of(DELIVERY_NOT_RECEIVED, DELIVERY_MISDELIVERED);
+    }
+    return java.util.List.of();
+  }
+
   /** 고객 오배송 흐름(오배송 사건 자동·선택 안내 — R-16)을 여는 신고인가: 받지 못함·다른 곳에 옴(0.40.0). */
   public static boolean opensMisdeliveryFlow(@Nullable String deliveryIssue) {
     return DELIVERY_NOT_RECEIVED.equals(deliveryIssue)

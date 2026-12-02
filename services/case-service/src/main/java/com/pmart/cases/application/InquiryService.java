@@ -175,6 +175,8 @@ public class InquiryService {
                 cmd,
                 String.class,
                 () -> {
+                  // 0.43.0: 같은 주문에 같은 배송 신고(늦어요 / 못 받았어요·다른 곳에 옴)로 열린 문의가 있으면 새로 받지 않는다 — 그 문의로
+                  rejectDuplicateDeliveryIssue(requesterType, customerId, cmd);
                   Instant now = clock.instant();
                   String id = "INQ-" + UUID.randomUUID();
                   String caseId = "CASE-" + UUID.randomUUID();
@@ -508,6 +510,34 @@ public class InquiryService {
 
   private static PmartException notFound(String inquiryId) {
     return PmartException.notFound("INQUIRY_NOT_FOUND", "문의를 찾을 수 없습니다: " + inquiryId);
+  }
+
+  /**
+   * 0.43.0(2026-12-02 사용자 "응" — 같은 주문 같은 이유 문의가 계속 쌓여 오배송 흐름이 뒤 문의에 안 열렸다): 고객이 같은 주문에 같은 배송 신고
+   * 묶음으로 열린 문의를 두고 또 넣으면 409 DUPLICATE_OPEN_INQUIRY(details inquiryId = 열린 문의). 앞 문의가 닫힌 뒤에는 다시
+   * 받는다. 배송 신고가 아닌 문의·상담원 접수는 막지 않는다.
+   */
+  private void rejectDuplicateDeliveryIssue(
+      String requesterType, String customerId, CreateCommand cmd) {
+    String orderId = blankToNull(cmd.orderId());
+    List<String> group = InquiryRules.duplicateIssueGroup(cmd.deliveryIssue());
+    if (!InquiryRules.CUSTOMER.equals(requesterType)
+        || orderId == null
+        || group.isEmpty()
+        || CsIntakeRules.ORIGIN_STAFF_INTAKE.equals(InquiryRules.origin(cmd.origin()))) {
+      return;
+    }
+    store
+        .openDeliveryIssue(customerId, orderId, group)
+        .ifPresent(
+            open -> {
+              throw new PmartException(
+                  "DUPLICATE_OPEN_INQUIRY",
+                  HttpStatus.CONFLICT,
+                  "이 주문으로 접수한 같은 문의가 아직 진행 중이에요. 그 문의에서 이어서 확인해 주세요.",
+                  false,
+                  List.of(new PmartException.Detail("inquiryId", open.inquiryId())));
+            });
   }
 
   private static @Nullable String blankToNull(@Nullable String s) {

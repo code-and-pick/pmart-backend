@@ -189,6 +189,26 @@ public class InquiryStore {
         .findFirst();
   }
 
+  /** 그 고객·그 주문에서 아직 열린(닫히지 않은) 배송 신고 문의 중 이 종류들 하나(0.43.0 중복 막기). 상담원 접수(STAFF_INTAKE)는 보지 않는다. */
+  public Optional<InquiryRow> openDeliveryIssue(
+      String customerId, String orderId, java.util.Collection<String> issues) {
+    if (issues.isEmpty()) {
+      return Optional.empty();
+    }
+    return jdbc
+        .query(
+            SELECT
+                + " WHERE q.customer_id = ? AND q.order_id = ? AND q.status <> 'CLOSED'"
+                + " AND q.delivery_issue = ANY (?::varchar[]) AND q.origin <> 'STAFF_INTAKE'"
+                + " ORDER BY q.created_at DESC LIMIT 1",
+            this::row,
+            customerId,
+            orderId,
+            "{" + String.join(",", issues) + "}")
+        .stream()
+        .findFirst();
+  }
+
   public Optional<InquiryRow> lock(String inquiryId) {
     return jdbc
         .query(SELECT + " WHERE q.inquiry_id = ? FOR UPDATE OF q", this::row, inquiryId)
