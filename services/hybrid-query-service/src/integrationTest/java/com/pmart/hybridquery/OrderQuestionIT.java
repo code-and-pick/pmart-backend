@@ -967,6 +967,19 @@ class OrderQuestionIT extends com.pmart.common.test.PostgresContainerSupport {
     assertThat(listOrders(a, "?q= 라면 ", 200).path("items")) // 앞뒤 공백 — RestClient 가 한 번 인코딩
         .extracting(n -> n.path("orderId").asString())
         .containsExactly("ORD-A");
+    // 0.20.0 문장 이해(2026-12-02 사용자 "문장 이해 검색"): 상태 낱말 → 상태 조건, 군말은 빼고 상품 낱말만
+    JsonNode doneText = listOrders(a, "?q=배송 완료된 주문", 200);
+    assertThat(doneText.path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A2");
+    assertThat(doneText.path("queryLabel").asString()).isEqualTo("배송 완료");
+    JsonNode ramenText = listOrders(a, "?q=라면 주문 내역", 200);
+    assertThat(ramenText.path("items"))
+        .extracting(n -> n.path("orderId").asString())
+        .containsExactly("ORD-A");
+    assertThat(ramenText.path("queryLabel").asString()).isEqualTo("라면");
+    assertThat(listOrders(a, "?q=배송 완료된 라면", 200).path("items")).isEmpty();
+    assertThat(listOrders(a, "", 200).path("queryLabel").isNull()).isTrue();
     // 기간(둘 다 포함): 11-29 하루 — ORD-A2(11-29 18시 서울) 만
     assertThat(listOrders(a, "?from=2026-11-29&to=2026-11-29", 200).path("items"))
         .extracting(n -> n.path("orderId").asString())

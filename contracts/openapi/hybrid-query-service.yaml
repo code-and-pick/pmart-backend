@@ -1,8 +1,9 @@
 openapi: 3.1.0
 info:
   title: rag-query-service
-  version: 0.19.0
+  version: 0.20.0
   description: |
+    0.20.0(2026-12-02, 사용자 "씽킹 들어가게 해" → "문장 이해 검색"): 고객 주문내역 `GET /orders` 의 q 를 문장으로 알아듣는다(모델 없이 규칙 — 상태·기간·상품 낱말, 상품은 상품명 부분 일치 또는 상품 검색 상위 상품). 응답 `queryLabel`. 칸 추가만.
     0.19.0(2026-12-02, BR-118 — 사용자 "(나)로 표 먼저"·"이대로 만들고"): `POST /rag-searches` 근거 `Hit.appScreen`(고객 앱 안내 문서일 때 같은 내용의 앱 화면 이름, 없으면 null). 경로는 앱이 정한다. 칸 추가만.
     0.18.0(2026-12-02, BR-117 — 사용자 "BR 117 진행해줘"): `POST /rag-searches` 근거 `Hit.faqId`(FAQ 조각일 때만, `GET /rag-faqs/{faqId}` 와 같은 값). 고객앱 상담의 FAQ 안내 카드 → FAQ 상세. 칸 추가만.
     0.17.2(2026-12-01, 설명만 — 사용자 "(가)로 진행해줘"): `GET /search/products` 의 asOf 뜻을 바로 적음. 센터(mfcId)를 준 검색은 판매 가능 사본의 확인 시각, 센터 없는 검색은 **응답 시각**이며 원본 DB 의 최신성을 보장하지 않는다. 상품·가격 사본의 지연은 응답이 아니라 운영 경보(Kafka 소비 지연)로 본다. 요청·응답 모양 그대로.
@@ -597,6 +598,11 @@ paths:
         고객 토큰만(그 밖 403) — 고객 ID 는 토큰에서만(파라미터로 받지 않음). 본인·숨기지 않은 확정 주문만, 확정 시각 내림차순(같으면 orderId 내림차순).
         기간 from·to 는 Asia/Seoul 날짜(확정 시각, 둘 다 포함), **둘 다 없으면 최근 3개월**, 하나만 주면 그쪽만, from > to 400.
         q 는 어느 주문행이든 주문 당시 상품명 사본 부분 일치(대소문자 무시, 앞뒤 공백 제거, 비면 무시, 100자).
+        **(0.20.0, 2026-12-02 사용자 "씽킹 들어가게 해" → "문장 이해 검색") q 문장 이해**: 모델 없이 규칙으로(AI 상담 주문 목록 질문과 같은 해석) q 에서 상태(취소·배송 완료·진행 중)·
+        기간(오늘·어제·이번 달·지난달·최근 N일/주/개월)을 읽고, 남은 낱말을 상품 낱말로 쓴다 — 예 "지난달 취소된 아이스크림" = 상태 CANCELLED + 지난달 + 상품 "아이스크림".
+        status·from·to 파라미터를 주면 그것이 먼저(글에서 읽은 같은 종류 조건은 쓰지 않음). 글에서 읽은 기간이 있으면 기본 3개월 대신 그 기간.
+        상품 낱말은 상품명 부분 일치(띄어쓰기 무시 포함) **또는** 상품 검색(동의어·필요하면 벡터 보완 — `/search/products` 와 같은 검색) 상위 상품의 주문행.
+        응답 `queryLabel` = 해석 설명(예 "지난달 · 취소 · 아이스크림") — q 가 없으면 null.
         page.nextCursor 는 불투명 — 같은 고객·같은 status·from·to·q 에서만 쓸 수 있다(다르면 400). 기본 3개월 기간은 첫 쪽 날짜로 커서에 묶는다.
         asOf = 이 쪽 문서 중 가장 늦은 색인 시각(사본이 최신인지 보는 기준). 사본을 못 읽으면 503(빈 목록과 구분).
       x-added-in: '2026-12-01'
@@ -620,6 +626,7 @@ paths:
                   items: { type: array, items: { $ref: 'order-service.yaml#/components/schemas/OrderSummary' } }
                   page: { $ref: '_common.yaml#/components/schemas/Page' }
                   asOf: { type: [string, 'null'], format: date-time, description: '이 쪽 문서 중 가장 늦은 색인 시각' }
+                  queryLabel: { type: [string, 'null'], description: '(0.20.0) q 를 어떻게 알아들었나(예 "지난달 · 취소 · 아이스크림") — q 가 없으면 null' }
         '400': { $ref: '_common.yaml#/components/responses/BadRequest' }
         '403': { $ref: '_common.yaml#/components/responses/Forbidden' }
         '503': { $ref: '_common.yaml#/components/responses/DependencyUnavailable' }

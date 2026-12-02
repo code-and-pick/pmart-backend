@@ -64,16 +64,23 @@ public class OrderListController implements OrderListApi {
   private final RagQueryProperties props;
   private final EsOrders orders;
   private final ObjectProvider<SearchIndex> products;
+  private final ObjectProvider<com.pmart.hybridquery.product.application.ProductSearch>
+      productSearch;
   private final Clock clock;
+
+  /** 상품 낱말로 찾는 상품 검색 상위 수(주문행 productId 로 거른다). */
+  static final int KEYWORD_PRODUCTS = 30;
 
   public OrderListController(
       RagQueryProperties props,
       EsOrders orders,
       ObjectProvider<SearchIndex> products,
+      ObjectProvider<com.pmart.hybridquery.product.application.ProductSearch> productSearch,
       ObjectProvider<Clock> clock) {
     this.props = props;
     this.orders = orders;
     this.products = products;
+    this.productSearch = productSearch;
     this.clock = clock.getIfAvailable(Clock::systemUTC); // 시계 빈이 없는 구성(기능별 켬)도 있다
   }
 
@@ -118,12 +125,22 @@ public class OrderListController implements OrderListApi {
     } catch (OrderListRules.InvalidRequest e) {
       throw new PmartException(ErrorCode.VALIDATION_FAILED, e.getMessage());
     }
+    // 0.20.0 문장 이해(2026-12-02 사용자 "문장 이해 검색"): q 에서 상태·기간·상품 낱말 — 파라미터가 먼저, 첫 쪽 날짜 기준(커서와 같게)
+    com.pmart.hybridquery.domain.OrderSearchText.Parsed parsed =
+        query == null ? null : com.pmart.hybridquery.domain.OrderSearchText.parse(query, firstDay);
+    List<String> textStatuses = parsed != null && status == null ? parsed.statuses() : List.of();
+    if (parsed != null && from == null && to == null && parsed.from() != null) {
+      period = new OrderListRules.Period(parsed.from(), parsed.to());
+    }
+    String keyword = parsed == null ? null : parsed.keyword();
     List<Map<String, Object>> filter =
         new ArrayList<>(
             OrderScope.filter(true, p.subject(), List.of(), List.of())
                 .orElseThrow(() -> new PmartException(ErrorCode.FORBIDDEN, "회원 고객만 볼 수 있습니다.")));
     if (status != null) {
       filter.add(Map.of("term", Map.of("status", status)));
+    } else if (!textStatuses.isEmpty()) {
+      filter.add(Map.of("terms", Map.of("status", textStatuses)));
     }
     Map<String, Object> range = new HashMap<>();
     if (period.from() != null) {
@@ -135,7 +152,21 @@ public class OrderListController implements OrderListApi {
     if (!range.isEmpty()) {
       filter.add(Map.of("range", Map.of("confirmedAt", range)));
     }
-    if (query != null) {
+    if (keyword != null) {
+      // 상품 낱말: 상품명 부분 일치(그대로·띄어쓰기 없앤 것) 또는 상품 검색 상위 상품(동의어·벡터 보완)의 주문행
+      List<Map<String, Object>> should = new ArrayList<>();
+      for (String v : new java.util.LinkedHashSet<>(List.of(keyword, keyword.replace(" ", "")))) {
+        should.add(
+            Map.of(
+                "wildcard",
+                Map.of(
+                    "lines.productName.keyword",
+                    Map.of("value", OrderListRules.wildcard(v), "case_insensitive", true))));
+      }
+      List<String> ids = keywordProducts(keyword);
+      if (!ids.isEmpty()) {
+        should.add(Map.of("terms", Map.of("lines.productId", ids)));
+      }
       filter.add(
           Map.of(
               "nested",
@@ -143,15 +174,7 @@ public class OrderListController implements OrderListApi {
                   "path",
                   "lines",
                   "query",
-                  Map.of(
-                      "wildcard",
-                      Map.of(
-                          "lines.productName.keyword",
-                          Map.of(
-                              "value",
-                              OrderListRules.wildcard(query),
-                              "case_insensitive",
-                              true))))));
+                  Map.of("bool", Map.of("should", should, "minimum_should_match", 1)))));
     }
     List<EsOrders.Hit> hits;
     try {
@@ -184,14 +207,47 @@ public class OrderListController implements OrderListApi {
     }
     out.page(new SearchProducts200ResponsePage().nextCursor(next).size(page.size()));
     out.asOf(asOf == null ? null : OffsetDateTime.ofInstant(Instant.parse(asOf), ZoneOffset.UTC));
+    out.queryLabel(parsed == null ? null : parsed.label());
     log.info(
-        "고객 주문 목록 건수={} 다음쪽={} 상태조건={} 기간조건={} 검색어={}",
+        "고객 주문 목록 건수={} 다음쪽={} 상태조건={} 기간조건={} 검색어={} 글상태={} 글기간={} 상품낱말={}",
         page.size(),
         more,
         status != null,
         from != null || to != null,
-        query != null);
+        query != null,
+        !textStatuses.isEmpty(),
+        parsed != null && parsed.from() != null,
+        keyword != null);
     return ResponseEntity.ok(out);
+  }
+
+  /** 상품 낱말 → 상품 검색 상위 상품 ID(센터·취급 무관). 상품 검색이 꺼져 있거나 실패하면 빈 목록(상품명 부분 일치만). */
+  private List<String> keywordProducts(String keyword) {
+    var search = productSearch.getIfAvailable();
+    if (search == null) {
+      return List.of();
+    }
+    try {
+      return search
+          .search(
+              keyword,
+              null,
+              null,
+              true,
+              com.pmart.hybridquery.product.application.ProductSearch.PriceRange.ANY,
+              Map.of(),
+              false,
+              com.pmart.hybridquery.product.domain.SearchRules.Sort.RELEVANCE,
+              KEYWORD_PRODUCTS,
+              null)
+          .items()
+          .stream()
+          .map(com.pmart.hybridquery.product.application.ProductSearch.Hit::productId)
+          .toList();
+    } catch (RuntimeException e) {
+      log.warn("주문 검색 상품 낱말 — 상품 검색 실패, 상품명만: {}", e.getClass().getSimpleName());
+      return List.of();
+    }
   }
 
   /** 줄의 지금 상품 대표 사진(products 사본 imageUrl) — 상품 검색이 꺼져 있거나 못 읽으면 비운다(계약: 조회 실패면 null). */
