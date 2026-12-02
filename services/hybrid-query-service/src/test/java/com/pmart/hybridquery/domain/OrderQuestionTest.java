@@ -87,6 +87,16 @@ class OrderQuestionTest {
             Instant.parse("2026-11-30T14:00:00Z"),
             Instant.parse("2026-11-30T15:00:00Z"));
     assertThat(OrderAnswer.line(midnight)).endsWith("도착 예정 11월 30일 23:00~24:00.");
+    // 2026-12-02 사용자 "(가)로": "언제 도착해요?"에 상태만 답하던 것 — 끝난 주문은 완료 시각, 시간대 없는 주문은 아직 없음
+    var delivered =
+        new OrderAnswer.Item(
+            "87654321", "COMPLETED", "두부", 1, null, null, Instant.parse("2026-12-01T05:05:00Z"));
+    assertThat(OrderAnswer.line(delivered)).isEqualTo("주문번호 87654321(두부): 배송 완료. 12월 1일 14:05 도착.");
+    var noWindow = new OrderAnswer.Item("2", "PREPARING", "두부", 1, null, null);
+    assertThat(OrderAnswer.line(noWindow))
+        .isEqualTo("주문번호 2(두부): 상품 준비 중. 도착 예정 시간은 아직 정해지지 않았어요.");
+    var cancelled = new OrderAnswer.Item("3", "CANCELLED", "두부", 1, null, null);
+    assertThat(OrderAnswer.line(cancelled)).isEqualTo("주문번호 3(두부): 주문 취소.");
     assertThat(OrderAnswer.answer(List.of(open, done))).endsWith("최근 주문 2건을 함께 보여 드려요.");
     assertThat(OrderAnswer.answer(List.of())).isEqualTo(OrderAnswer.NO_MATCH);
     assertThat(OrderAnswer.label("PARTIALLY_HANDED_OVER")).isEqualTo("배송 준비");

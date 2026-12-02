@@ -220,7 +220,8 @@ final class OrderQuestions {
         h.path("lines").path(0).path("productName").asString(null),
         h.path("lines").size(),
         instant(h.path("arrivalWindow").path("start").asString(null)),
-        instant(h.path("arrivalWindow").path("end").asString(null)));
+        instant(h.path("arrivalWindow").path("end").asString(null)),
+        instant(h.path("completedAt").asString(null)));
   }
 
   private static OrderCard card(JsonNode h) {

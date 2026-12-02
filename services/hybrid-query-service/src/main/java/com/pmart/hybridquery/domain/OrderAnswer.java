@@ -35,14 +35,33 @@ public final class OrderAnswer {
   static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일");
   static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
 
-  /** 답에 쓰는 주문 하나. */
+  /**
+   * 답에 쓰는 주문 하나.
+   *
+   * @param completedAt 배송 완료 시각(주문 사본 completedAt — 끝난 주문의 "언제 왔나"에 답한다, 2026-12-02)
+   */
   public record Item(
       @Nullable String orderNumber,
       String status,
       @Nullable String firstProductName,
       int lineCount,
       @Nullable Instant arrivalStart,
-      @Nullable Instant arrivalEnd) {}
+      @Nullable Instant arrivalEnd,
+      @Nullable Instant completedAt) {
+
+    public Item(
+        @Nullable String orderNumber,
+        String status,
+        @Nullable String firstProductName,
+        int lineCount,
+        @Nullable Instant arrivalStart,
+        @Nullable Instant arrivalEnd) {
+      this(orderNumber, status, firstProductName, lineCount, arrivalStart, arrivalEnd, null);
+    }
+  }
+
+  /** 끝나지 않은 주문인데 도착 시간대가 아직 없을 때(사용자 2026-12-02 "(가)로" — "언제 도착해요?"에 상태만 답하던 것). */
+  static final String NO_WINDOW = " 도착 예정 시간은 아직 정해지지 않았어요.";
 
   private OrderAnswer() {}
 
@@ -50,7 +69,10 @@ public final class OrderAnswer {
     return LABELS.getOrDefault(status, "확인 중");
   }
 
-  /** 주문 하나의 한 줄. 예: "주문번호 12345678(매운 라면 외 1건): 배송 중. 도착 예정 11월 30일 13:00~14:00." */
+  /**
+   * 주문 하나의 한 줄. 예: "주문번호 12345678(매운 라면 외 1건): 배송 중. 도착 예정 11월 30일 13:00~14:00." — 끝나지 않았는데 시간대가
+   * 없으면 {@link #NO_WINDOW}, 배송 완료(일부 전달 포함)면 완료 시각 "12월 1일 14:05 도착."
+   */
   public static String line(Item it) {
     StringBuilder b = new StringBuilder("주문번호 ");
     b.append(it.orderNumber() == null ? "(번호 없음)" : it.orderNumber());
@@ -73,6 +95,13 @@ public final class OrderAnswer {
           .append('~')
           .append(end)
           .append('.');
+    } else if (OPEN.contains(it.status()) && !"PARTIALLY_DELIVERED".equals(it.status())) {
+      b.append(NO_WINDOW);
+    }
+    if (("COMPLETED".equals(it.status()) || "PARTIALLY_DELIVERED".equals(it.status()))
+        && it.completedAt() != null) {
+      var c = it.completedAt().atZone(SEOUL);
+      b.append(' ').append(DAY.format(c)).append(' ').append(HM.format(c)).append(" 도착.");
     }
     return b.toString();
   }
