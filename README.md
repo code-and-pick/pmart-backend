@@ -12,7 +12,7 @@
 
 <br>
 
-<img src="docs/images/readme/order-flow.gif" width="820" alt="고객 주문, MFC PDA 피킹, 라이더 픽업, 고객 앱 실시간 위치">
+<img src="docs/images/readme/order-flow.webp" width="820" alt="고객 주문, MFC PDA 피킹, 라이더 픽업, 고객 앱 실시간 위치">
 
 <sub>↑ 이 화면들은 모두 이 저장소의 서버를 상대로 찍었습니다</sub>
 
@@ -26,25 +26,25 @@
 
 <table>
 <tr>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 🛒 주문 · 결제
 <sub>상품 · 검색 · 장바구니<br>주문 사가 · 토스페이먼츠</sub>
 
 </td>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 📦 MFC 이행
 <sub>재고 예약 · 작업 배정<br>피킹 · 포장 · 인계</sub>
 
 </td>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 🛵 배송
 <sub>배차(OR-Tools) · 라이더<br>위치 추적 · 배달 완료</sub>
 
 </td>
-<td align="center" width="25%">
+<td align="center" width="200">
 
 ### 🚚 재고 보충
 <sub>DC 출고 · 간선 운송<br>MFC 입고 · 재고 원장</sub>
@@ -57,7 +57,7 @@
 
 | 🧩 업무 서비스 | 🚪 플랫폼 앱 | 📚 공통 라이브러리 | 📜 API 규격 | 📨 이벤트 종류 | 📝 결정 기록 |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| **46** | **4** | **6** | **58** | **226** | **91** |
+| **50** | **4** | **6** | **61** | **231** | **106** |
 
 > [!NOTE]
 > 2026-10-23 첫 커밋, 다음 주부터 사무실 PC 5대(LAN)에 나눠 올려 **지금도 실제로 돌고 있습니다.** 앱 · PDA · 시뮬레이터가 이 서버에 붙어 씁니다.
@@ -70,13 +70,13 @@ MFC 보충 요청을 DC 가 **Wave** 로 묶어 피킹 · 상차 → 간선 운�
 
 <br>
 
-<img src="docs/images/readme/transfer.gif" width="760" alt="DC Wave 피킹·상차부터 MFC 입고·재고 반영까지">
+<img src="docs/images/readme/transfer.webp" width="760" alt="DC Wave 피킹·상차부터 MFC 입고·재고 반영까지">
 
 </div>
 
 ## 🗂️ 서비스 영역
 
-서버는 하는 일에 따라 **46개 작은 서비스**로 나뉘어 있습니다. 서비스마다 자기 데이터베이스를 따로 갖고, 서로의 데이터는 API 나 이벤트로만 주고받습니다.
+**MSA(마이크로서비스 아키텍처)** 로 만들었습니다. 서버를 하는 일에 따라 **업무 서비스 50개**로 나누고, 서비스마다 자기 데이터베이스를 따로 둡니다. 서로의 데이터는 API 나 이벤트로만 주고받습니다.
 
 | 영역 | 맡은 일 |
 |---|---|
@@ -101,7 +101,7 @@ flowchart LR
         BO[백오피스 웹 5종]
     end
     Client --> GW[api-gateway<br/>토큰 확인 · 처리율 제한]
-    GW --> SVC[업무 서비스 46개<br/>서비스마다 자기 DB]
+    GW --> SVC[업무 서비스 50개<br/>서비스마다 자기 DB]
     SVC -->|같은 트랜잭션| OB[(outbox)]
     OB --> DBZ[Debezium] --> K{{Kafka 3노드}}
     K --> SVC
@@ -176,11 +176,11 @@ API 를 바꿀 때는 **규격 문서(OpenAPI)부터** 고치고, 서버 · 앱 
 </tr>
 </table>
 
-<sub>결정마다 이유를 기록해 두었습니다 — [`docs/adr/`](docs/adr/) (결정 기록 91개)</sub>
+<sub>결정마다 이유를 기록해 두었습니다 — [`docs/adr/`](docs/adr/) (결정 기록 106개)</sub>
 
 ## 📈 얼마나 버티나 — 부하 시험
 
-2026-11-27, 사무실 서버에 **로그인 안 한 고객**이 상품을 둘러보고 · 검색하고 · 장바구니에 담는 상황을 JMeter 로 만들어 걸었습니다.
+2026-11-27, 사무실 서버에 **비회원 고객**이 상품을 둘러보고 · 검색하고 · 장바구니에 담는 부하를 JMeter 로 걸었습니다.
 
 | 동시 사용자 | 초당 처리 | 오류 | 응답 시간 (95%) |
 |---:|---:|---:|---:|
@@ -215,7 +215,7 @@ JDK 21 과 Docker 가 필요합니다. (Windows 는 `./gradlew` 대신 `.\gradle
 ## 📂 폴더 구성
 
 ```
-services/            업무 서비스 46개 (각자 독립된 Spring Boot 앱)
+services/            업무 서비스 50개 (각자 독립된 Spring Boot 앱)
 platform-services/   게이트웨이 · 설정 서버 · 서비스 목록(Eureka)
 libraries/           여러 서비스가 함께 쓰는 코드 (보안 · 메시징 · 로그 등)
 contracts/           API 규격(OpenAPI)과 이벤트 규격
@@ -228,7 +228,7 @@ docs/                업무 정책 · 설계 · 결정 기록 · 작업 일지
 | 문서 | 볼 수 있는 것 |
 |---|---|
 | [업무 정책](docs/business/overview.md) | 주문부터 배송까지 팀이 확정한 업무 규칙 |
-| [서비스 지도](docs/architecture/service-map.md) | 46개 서비스가 각자 맡는 일과 경계 |
+| [서비스 지도](docs/architecture/service-map.md) | 50개 서비스가 각자 맡는 일과 경계 |
 | [아키텍처 설계](docs/architecture/architecture-design.md) | 서비스 간 통신 · 사가 · 단계별 구축 계획 |
 | [결정 기록(ADR)](docs/adr/) | 기술을 고를 때마다 남긴 이유와 대안 |
 | [작업 일지](docs/worklog/) | 날마다 무엇을 만들고 어떻게 검증했는지 |
