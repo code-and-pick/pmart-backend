@@ -223,17 +223,20 @@ deploy/              로컬 · 사무실(LAN) 배포 스크립트
 docs/                업무 정책 · 설계 · 결정 기록 · 작업 일지
 ```
 
-## 📚 더 읽을거리
+## 📑 설계 · 개발 기록
 
-- [전체 업무 흐름](docs/business/overview.md) — 주문부터 배송까지 어떤 규칙으로 도는지
-- [서비스 지도](docs/architecture/service-map.md) — 어느 서비스가 무엇을 맡는지
-- [아키텍처 설계](docs/architecture/architecture-design.md) · [결정 기록](docs/adr/)
-- [작업 일지](docs/worklog/) — 날짜별 진행 기록
+| 문서 | 볼 수 있는 것 |
+|---|---|
+| [업무 정책](docs/business/overview.md) | 주문부터 배송까지 팀이 확정한 업무 규칙 |
+| [서비스 지도](docs/architecture/service-map.md) | 46개 서비스가 각자 맡는 일과 경계 |
+| [아키텍처 설계](docs/architecture/architecture-design.md) | 서비스 간 통신 · 사가 · 단계별 구축 계획 |
+| [결정 기록(ADR)](docs/adr/) | 기술을 고를 때마다 남긴 이유와 대안 |
+| [작업 일지](docs/worklog/) | 날마다 무엇을 만들고 어떻게 검증했는지 |
 
 ## 👥 팀
 
 <table>
-<tr><th width="80">이름</th><th width="190">비즈니스 로직</th><th>개발</th></tr>
+<tr><th width="80">이름</th><th width="240">비즈니스 로직</th><th>개발</th></tr>
 <tr><td align="center">배희지</td><td>Commerce</td><td>플랫폼(로그인·인증, 인사, 승인, API 게이트웨이, 공통 라이브러리, LAN 배포), 커머스·주문·결제·검색 서비스</td></tr>
 <tr><td align="center">오화실</td><td>SCM</td><td>AI 상담(RAG)</td></tr>
 <tr><td align="center">윤서영</td><td>Delivery, TMS, MFC·DC 규모</td><td>라스트마일 배송·라이더 서비스, CDC(중앙 물류센터) 서비스</td></tr>
