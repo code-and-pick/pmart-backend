@@ -6,9 +6,9 @@
 
 **동네 MFC 에서 바로 꺼내 배달하는 퀵 커머스 — 그 뒤에서 도는 서버 전부**
 
-<img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
+<a href="https://github.com/code-and-pick"><img src="https://img.shields.io/badge/PMart_%EC%86%8C%EA%B0%9C-7C5CFF?style=for-the-badge&logo=github&logoColor=white" alt="PMart 소개"></a> <a href="https://github.com/code-and-pick/pmart-clients"><img src="https://img.shields.io/badge/%EC%95%B1%C2%B7%EC%9B%B9-2B3150?style=for-the-badge&logo=flutter&logoColor=white" alt="앱·웹"></a> <a href="https://github.com/code-and-pick/pmart-config"><img src="https://img.shields.io/badge/%EC%84%A4%EC%A0%95-2B3150?style=for-the-badge&logo=spring&logoColor=white" alt="설정"></a>
 
-[PMart 소개](https://github.com/code-and-pick) &nbsp;·&nbsp; [앱·웹](https://github.com/code-and-pick/pmart-clients) &nbsp;·&nbsp; [설정](https://github.com/code-and-pick/pmart-config)
+<img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
 <br>
 
