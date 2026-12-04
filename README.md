@@ -1,49 +1,96 @@
 <div align="center">
 
-<sub>[동성인재개발교육원](https://www.dshrd.or.kr/) · [클라우드 AI기반 마이크로서비스 풀스택(리액트/자바) 개발](https://www.work24.go.kr/hr/a/a/3100/selectTracseDetl.do?tracseId=AIG20250000501497&tracseTme=2&cstmConsTme=&crseTracseSe=C0061&trainstCstmrId=&tracseReqstsCd=&focusId=)</sub>
+<sub><a href="https://github.com/code-and-pick">PMart</a> · 서버</sub>
 
-# PMart Backend
+# ⚙️ PMart Backend
 
-**동네 MFC(도심 소형 물류센터)에서 바로 꺼내 배달하는 퀵 커머스 — 그 뒤에서 도는 서버 전부**
+**동네 MFC 에서 바로 꺼내 배달하는 퀵 커머스 — 그 뒤에서 도는 서버 전부**
 
-<img src="https://img.shields.io/badge/Java-21-007396?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21">
-<img src="https://img.shields.io/badge/Spring_Boot-4.0.9-6DB33F?style=flat-square&logo=springboot&logoColor=white" alt="Spring Boot 4.0.9">
-<img src="https://img.shields.io/badge/Spring_Cloud-2025.1-6DB33F?style=flat-square&logo=spring&logoColor=white" alt="Spring Cloud 2025.1">
-<img src="https://img.shields.io/badge/Gradle-Kotlin_DSL-02303A?style=flat-square&logo=gradle&logoColor=white" alt="Gradle Kotlin DSL">
-<img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 17">
-<img src="https://img.shields.io/badge/Apache_Kafka-4.1-231F20?style=flat-square&logo=apachekafka&logoColor=white" alt="Apache Kafka 4.1">
-<img src="https://img.shields.io/badge/Elasticsearch-8.18-005571?style=flat-square&logo=elasticsearch&logoColor=white" alt="Elasticsearch 8.18">
-<img src="https://img.shields.io/badge/Google_OR--Tools-9.15-4285F4?style=flat-square&logo=google&logoColor=white" alt="Google OR-Tools 9.15">
+<img src="docs/images/readme/tech-stack.png" width="820" alt="아키텍처 — 기술 스택">
 
-[앱·웹(pmart-clients)](https://github.com/code-and-pick/pmart-clients) &nbsp;·&nbsp; [설정(pmart-config)](https://github.com/code-and-pick/pmart-config) &nbsp;·&nbsp; [프로젝트 소개(code-and-pick)](https://github.com/code-and-pick)
+[PMart 소개](https://github.com/code-and-pick) &nbsp;·&nbsp; [앱·웹](https://github.com/code-and-pick/pmart-clients) &nbsp;·&nbsp; [설정](https://github.com/code-and-pick/pmart-config)
+
+<br>
+
+<img src="docs/images/readme/order-flow.gif" width="820" alt="고객 주문, MFC PDA 피킹, 라이더 픽업, 고객 앱 실시간 위치">
+
+<sub>↑ 이 화면들은 모두 이 저장소의 서버를 상대로 찍었습니다</sub>
 
 </div>
 
 <br>
 
-고객이 앱에서 주문하면 가까운 MFC 가 재고를 잡고, 작업자가 PDA 로 피킹·포장하고, 라이더가 받아 집 앞까지 갖다 줍니다. MFC 재고는 중앙 물류센터(CDC)에서 간선 차량으로 채웁니다. 이 저장소에는 그 과정에 필요한 서버가 모두 들어 있습니다 — 상품·주문·결제부터 물류센터 재고, 배차, 직원 로그인과 승인, AI 상담까지.
+> 주문 한 건이 고객 앱 → MFC → 라이더를 거쳐 집 앞까지 가는 동안 필요한 **모든 서버**가 이 저장소에 있습니다.
 
-2026년 10월 23일 첫 커밋 뒤 다음 주에 API 게이트웨이를 세우고 사무실 PC 5대(LAN)에 나눠 올렸습니다. 지금도 모든 서비스가 그 PC 들에서 돌고, 앱과 시뮬레이터가 실제로 붙어 씁니다.
+<table>
+<tr>
+<td align="center" width="25%">
 
-| 업무 서비스 | 플랫폼 앱 | 공통 라이브러리 | REST 계약 | 이벤트 스키마 | 결정 기록(ADR) |
+### 🛒 주문 · 결제
+<sub>상품 · 검색 · 장바구니<br>주문 사가 · 토스페이먼츠</sub>
+
+</td>
+<td align="center" width="25%">
+
+### 📦 MFC 이행
+<sub>재고 예약 · 작업 배정<br>피킹 · 포장 · 인계</sub>
+
+</td>
+<td align="center" width="25%">
+
+### 🛵 배송
+<sub>배차(OR-Tools) · 라이더<br>위치 추적 · 배달 완료</sub>
+
+</td>
+<td align="center" width="25%">
+
+### 🚚 재고 보충
+<sub>DC 출고 · 간선 운송<br>MFC 입고 · 재고 원장</sub>
+
+</td>
+</tr>
+</table>
+
+<sub>📖 <b>MFC</b> 동네 소형 물류센터 &nbsp;·&nbsp; <b>DC/CDC</b> 중앙 물류센터 &nbsp;·&nbsp; <b>사가</b> 여러 서비스에 걸친 작업을 순서대로 잇고, 실패하면 되돌리는 방식</sub>
+
+## 📊 한눈에
+
+| 🧩 업무 서비스 | 🚪 플랫폼 앱 | 📚 공통 라이브러리 | 📜 API 규격 | 📨 이벤트 종류 | 📝 결정 기록 |
 |:---:|:---:|:---:|:---:|:---:|:---:|
-| 46 | 4 | 6 | 58 | 226 | 91 |
+| **46** | **4** | **6** | **58** | **226** | **91** |
 
-## 서비스 영역
+> [!NOTE]
+> 2026-10-23 첫 커밋, 다음 주부터 사무실 PC 5대(LAN)에 나눠 올려 **지금도 실제로 돌고 있습니다.** 앱 · PDA · 시뮬레이터가 이 서버에 붙어 씁니다.
 
-| 영역 | 하는 일 |
+## 🚚 DC → MFC 재고 이동
+
+<div align="center">
+
+MFC 보충 요청을 DC 가 **Wave** 로 묶어 피킹 · 상차 → 간선 운송 → MFC 가 하차 · 검수 · 적치 → 재고 원장 반영
+
+<br>
+
+<img src="docs/images/readme/transfer.gif" width="760" alt="DC Wave 피킹·상차부터 MFC 입고·재고 반영까지">
+
+</div>
+
+## 🗂️ 서비스 영역
+
+서버는 하는 일에 따라 **46개 작은 서비스**로 나뉘어 있습니다. 서비스마다 자기 데이터베이스를 따로 갖고, 서로의 데이터는 API 나 이벤트로만 주고받습니다.
+
+| 영역 | 맡은 일 |
 |---|---|
-| Commerce | 상품·상품 콘텐츠·고객·장바구니·검색·홈 진열·가격·프로모션·리뷰 |
-| Order & Payment | 주문·주문 사가 조정·이행 경로·취소/반품 클레임·결제(토스페이먼츠) |
-| CDC WMS | 중앙 물류센터 재고·입고·위치·출고·품질 |
-| MFC | 도심 소형 풀필먼트 센터 재고·피킹/포장·입고·처리 능력·위치·품질 |
-| Middle-mile TMS | CDC → MFC 간선 운송 계획·실행 |
-| Last-mile Delivery | 배송 가능 지역·배차·배송 실행·라이더·추적 |
-| Platform & Support | API 게이트웨이·인증(고객·라이더·직원)·인사·승인·알림·감사·상담·AI 상담(RAG)·설정 서버 |
+| 🛍️ **커머스** | 상품 · 검색 · 장바구니 · 가격 · 쿠폰 · 리뷰 |
+| 💳 **주문 · 결제** | 주문 접수와 진행, 취소 · 반품, 토스페이먼츠 결제 |
+| 📦 **MFC** | 동네 센터의 재고 · 피킹 · 포장 · 입고 |
+| 🏭 **DC** | 중앙 물류센터의 재고 · 입고 · 출고 |
+| 🚚 **간선 운송** | DC → MFC 트럭 계획과 운행 기록 |
+| 🛵 **배송** | 배달 가능 지역 · 배차 · 라이더 · 위치 추적 |
+| 🔐 **플랫폼** | 로그인(고객 · 라이더 · 직원) · 인사 · 승인 · 알림 · AI 상담 · 설정 |
 
-서비스마다 맡는 일과 경계는 [`docs/architecture/service-map.md`](docs/architecture/service-map.md) 에 정리해 두었습니다.
+<sub>서비스별 경계는 [`docs/architecture/service-map.md`](docs/architecture/service-map.md) 에 자세히 있습니다.</sub>
 
-## 구조
+## 🧩 구조
 
 ```mermaid
 flowchart LR
@@ -64,80 +111,126 @@ flowchart LR
     EU[eureka] -.위치.-> GW
 ```
 
-주문처럼 여러 서비스를 거치는 일은 `order-orchestration-service` 가 사가로 순서를 잡고, 중간에 실패하면 이번에 잡은 것만 되돌립니다(2PC 는 쓰지 않습니다). 확정된 사실은 이벤트로 퍼집니다.
+1. 앱과 웹은 모두 **API 게이트웨이** 한 곳으로 들어옵니다. 여기서 로그인 토큰을 확인합니다.
+2. 게이트웨이가 요청을 맞는 서비스로 보냅니다.
+3. 서비스가 일을 끝내면 **"무슨 일이 있었는지"를 이벤트로 남기고**, Kafka 가 그 소식을 필요한 서비스에 전합니다.
 
-## 핵심 설계
+## 💡 이렇게 만들었습니다
 
-| 주제 | 방식 | 근거 |
-|---|---|---|
-| 여러 서비스에 걸친 거래 | 주문·취소·시간 변경은 사가로 조정(보상 포함), 확정 사실은 이벤트로 전파 | [ADR-0003](docs/adr/0003-order-saga-orchestration.md), [`docs/business/flows/`](docs/business/flows/) |
-| 이벤트 발행·소비 | Outbox → Debezium → Kafka(KRaft 3노드), 소비는 Spring Cloud Stream + Inbox 로 한 번만 반영, 실패는 DLT + 재처리 API | ADR-0035·0037, [`events.md`](docs/architecture/events.md) |
-| 계약 | REST 는 `contracts/openapi/` 에서 코드 생성, 이벤트는 `contracts/events/` JSON Schema 로 발행 전에 검사(필드 추가만 허용) | ADR-0009 |
-| 데이터 소유 | 서비스마다 자기 DB 와 Flyway. 다른 서비스 테이블은 읽지도 않고 API 나 이벤트로만 | — |
-| 설정 | Spring Cloud Config, 정본은 [pmart-config](https://github.com/code-and-pick/pmart-config). 서비스 `application.yml` 에는 부트스트랩만, 비밀값은 `{cipher}` | ADR-0029 |
-| 인증 | 고객 `auth-service`(Google·카카오·네이버), 라이더 `rider-auth-service`, 직원 `employee-auth-service` + Keycloak. 게이트웨이가 사용자 종류별로 경로를 확인 | ADR-0054·0056 |
-| 최적화 | 배차·MFC 작업 배정·피킹 순서는 Google OR-Tools(CP-SAT·Routing). 이 서비스들은 네이티브 이미지 대신 JVM 으로 | ADR-0053 |
-| 검색 | Elasticsearch — 형태소·초성·띄어쓰기·동의어·오타 교정, 여기에 벡터 의미 검색("빨간 라면" → 신라면) | ADR-0072·0073·0088 |
-| AI 상담 | 운영자·고객 상담을 RAG 로 — Ollama(로컬 모델) + pgvector | ADR-0051 |
-| 관측 | JSON 로그 → Elastic Stack, Micrometer → Prometheus·Grafana, OpenTelemetry → Zipkin | ADR-0030·0031 |
-| 이미지·배포 | Jib 으로 이미지(Dockerfile 없음) → Docker Hub, git SHA 태그·digest 로 배포. LAN 배포 스크립트 `deploy/lan/` | ADR-0012·0028 |
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## 부하 시험 (2026-11-27, LAN)
+#### 🔁 주문이 중간에 실패해도 꼬이지 않게
+결제 · 재고 · 배송처럼 여러 서비스를 거치는 일은 **순서를 정해 하나씩** 진행하고, 중간에 실패하면 **이미 한 일만 되돌립니다**(사가 패턴).
 
-JMeter 로 게이트웨이에 비회원 고객 부하를 걸었습니다(둘러보기 40 · 검색 30 · 장바구니 20 · 배송·쿠폰 10, 요청 사이 1~3초).
+</td>
+<td width="50%" valign="top">
 
-| 동시 사용자 | 처리량 | 오류 | p95 |
+#### 📨 이벤트를 잃어버리지 않게
+데이터 저장과 이벤트 기록을 **한 번에 같이** 하고(Outbox), 따로 읽어서 Kafka 로 보냅니다. 받는 쪽은 같은 이벤트가 두 번 와도 **한 번만 반영**합니다.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+#### 📜 API 규격이 먼저
+API 를 바꿀 때는 **규격 문서(OpenAPI)부터** 고치고, 서버 · 앱 코드는 그 문서에서 자동으로 만듭니다. 서로 말이 안 맞을 일이 없습니다.
+
+</td>
+<td valign="top">
+
+#### 🧮 배차 · 작업 배정은 최적화로
+어느 라이더에게 맡길지, MFC 작업자에게 어떤 순서로 일을 줄지는 **Google OR-Tools** 로 계산합니다.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+#### 🔍 사람처럼 알아듣는 검색
+초성 · 띄어쓰기 · 오타를 고쳐 찾고, **뜻으로도 찾습니다** — "빨간 라면" 을 치면 신라면이 나옵니다.
+
+</td>
+<td valign="top">
+
+#### 🤖 AI 상담
+운영자 · 고객 상담에 **사내 문서를 찾아 답하는 AI(RAG)** 를 씁니다. 모델은 외부가 아니라 **로컬(Ollama)** 에서 돌립니다.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+#### 🔐 사용자마다 다른 로그인
+고객(Google · 카카오 · 네이버), 라이더, 직원(Keycloak SSO) 로그인을 따로 두고, 게이트웨이가 **누가 어디까지 들어올 수 있는지** 확인합니다.
+
+</td>
+<td valign="top">
+
+#### 📈 지켜보기
+로그는 Elastic Stack, 지표는 Prometheus · Grafana, 요청 흐름은 Zipkin 으로 봅니다.
+
+</td>
+</tr>
+</table>
+
+<sub>결정마다 이유를 기록해 두었습니다 — [`docs/adr/`](docs/adr/) (결정 기록 91개)</sub>
+
+## 📈 얼마나 버티나 — 부하 시험
+
+2026-11-27, 사무실 서버에 **로그인 안 한 고객**이 상품을 둘러보고 · 검색하고 · 장바구니에 담는 상황을 JMeter 로 만들어 걸었습니다.
+
+| 동시 사용자 | 초당 처리 | 오류 | 응답 시간 (95%) |
 |---:|---:|---:|---:|
-| 100명 | 44.6 건/초 | 0% | 54ms |
-| 200명 | 88.8 건/초 | 0% | 59ms |
-| 300명 | 132.7 건/초 | 0% | 72ms |
+| 100명 | 44.6건 | 0% | 54ms |
+| 200명 | 88.8건 | 0% | 59ms |
+| 300명 | 132.7건 | 0% | 72ms |
 
-같은 300명이 0.2~0.5초 간격으로 몰아치면 초당 260건 근처에서 장바구니·상세가 초 단위로 느려졌습니다. CPU 는 여유가 있었고, 서비스당 DB 연결 5개(LAN 설정)가 먼저 찼습니다. 100명 부하 중에 넣은 시험 주문은 결제 승인부터 주문 확정까지 약 1.1초로 부하가 없을 때와 같았습니다. 자세한 내용: [`docs/operations/2026-11-27-jmeter-load-test-result.md`](docs/operations/2026-11-27-jmeter-load-test-result.md)
+- ✅ **300명까지 오류 없이** 0.1초 안에 응답했습니다.
+- ⚠️ 같은 300명이 쉬지 않고 몰아치면(초당 260건 근처) 장바구니 · 상세가 느려졌습니다. CPU 가 아니라 **서비스당 DB 연결 수(5개)** 가 먼저 찼습니다.
+- 🧾 부하 중에 넣은 주문도 결제부터 주문 확정까지 **약 1.1초** — 평소와 같았습니다.
 
-## 시작하기
+<sub>자세한 결과: [`docs/operations/2026-11-27-jmeter-load-test-result.md`](docs/operations/2026-11-27-jmeter-load-test-result.md)</sub>
 
-JDK 21 과 Docker(통합 시험용 Testcontainers)가 필요합니다.
+## 🚀 시작하기
+
+JDK 21 과 Docker 가 필요합니다. (Windows 는 `./gradlew` 대신 `.\gradlew.bat`)
 
 ```bash
-./gradlew build                            # 전체 (Windows: .\gradlew.bat)
-./gradlew :services:<name>:test            # 단위 시험
-./gradlew :services:<name>:check           # 단위 + 통합 + 계약 검사 + 형식
-./gradlew check -PskipIntegration=true     # Docker 없이
-./gradlew :services:<name>:bootJar         # 실행 jar
-./gradlew :services:<name>:jibBuildTar     # 컨테이너 이미지 tar (Docker 데몬 불필요)
+./gradlew build                            # 전체 빌드
+./gradlew :services:<이름>:test            # 서비스 하나 테스트
+./gradlew :services:<이름>:check           # 단위 + 통합 + 규격 검사
+./gradlew check -PskipIntegration=true     # Docker 없이 검사
 ```
 
-로컬에서 서비스를 띄울 때는 설정 서버부터 올립니다.
+서비스를 띄울 때는 **설정 서버를 먼저** 올립니다.
 
 ```bash
 ./gradlew :platform-services:config-server:bootRun --args='--spring.profiles.active=local'
-./gradlew :services:<name>:bootRun --args='--spring.profiles.active=local'
+./gradlew :services:<이름>:bootRun --args='--spring.profiles.active=local'
 ```
 
-## 저장소 구성
+## 📂 폴더 구성
 
 ```
-services/            업무 마이크로서비스 46개 (각자 Spring Boot 앱)
-platform-services/   api-gateway · config-server · eureka-server · mail-provisioner
-libraries/           공통 라이브러리 (web · messaging · security · jwt · observability · test)
-contracts/           openapi/ (REST) · events/ (Kafka 이벤트 JSON Schema)
-build-logic/         Gradle convention plugin
-deploy/              local · lan · remote · helm
-demos/               운영과 따로 도는 데모 (수요 예측·보충)
-docs/                업무 정책 · 아키텍처 · ADR · 흐름 · 작업 일지
+services/            업무 서비스 46개 (각자 독립된 Spring Boot 앱)
+platform-services/   게이트웨이 · 설정 서버 · 서비스 목록(Eureka)
+libraries/           여러 서비스가 함께 쓰는 코드 (보안 · 메시징 · 로그 등)
+contracts/           API 규격(OpenAPI)과 이벤트 규격
+deploy/              로컬 · 사무실(LAN) 배포 스크립트
+docs/                업무 정책 · 설계 · 결정 기록 · 작업 일지
 ```
 
-서비스 안 패키지는 `com.pmart.<domain>.{api, application, domain, infrastructure}` 로 나눕니다.
+## 📚 더 읽을거리
 
-## 문서
+- [전체 업무 흐름](docs/business/overview.md) — 주문부터 배송까지 어떤 규칙으로 도는지
+- [서비스 지도](docs/architecture/service-map.md) — 어느 서비스가 무엇을 맡는지
+- [아키텍처 설계](docs/architecture/architecture-design.md) · [결정 기록](docs/adr/)
+- [작업 일지](docs/worklog/) — 날짜별 진행 기록
 
-- 전체 업무 흐름과 확정 정책: [`docs/business/overview.md`](docs/business/overview.md)
-- 서비스 책임 경계: [`docs/architecture/service-map.md`](docs/architecture/service-map.md)
-- 아키텍처: [`docs/architecture/architecture-design.md`](docs/architecture/architecture-design.md), 결정 기록 [`docs/adr/`](docs/adr/)
-- 사가·보상 흐름: [`docs/business/flows/`](docs/business/flows/)
-- 작업 일지: [`docs/worklog/`](docs/worklog/)
-
-## 팀
+## 👥 팀
 
 | 이름 | 비즈니스 로직 | 개발 |
 |---|---|---|
@@ -154,6 +247,6 @@ docs/                업무 정책 · 아키텍처 · ADR · 흐름 · 작업 �
 
 <div align="center">
 
-<sub><a href="https://www.dshrd.or.kr/">동성인재개발교육원</a> · 지도: 서성원 훈련 교사</sub>
+<sub>지도: 서성원 훈련 교사</sub>
 
 </div>
