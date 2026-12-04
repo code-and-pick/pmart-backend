@@ -232,14 +232,15 @@ docs/                업무 정책 · 설계 · 결정 기록 · 작업 일지
 
 ## 👥 팀
 
-| 이름 | 비즈니스 로직 | 개발 |
-|---|---|---|
-| 배희지 | Commerce | 플랫폼(로그인·인증, 인사, 승인, API 게이트웨이, 공통 라이브러리, LAN 배포), 커머스·주문·결제·검색 서비스 |
-| 오화실 | SCM | AI 상담(RAG) |
-| 윤서영 | Delivery, TMS, MFC·DC 규모 | 라스트마일 배송·라이더 서비스, CDC(중앙 물류센터) 서비스 |
-| 이유현 | MFC | MFC 서비스 |
-| 이종근 | WMS | 백오피스 서버(backoffice-bff)·상담/사건 서비스 |
-| 전소영 | OMS | AI 상담(RAG) |
+<table>
+<tr><th width="80">이름</th><th width="190">비즈니스 로직</th><th>개발</th></tr>
+<tr><td align="center">배희지</td><td>Commerce</td><td>플랫폼(로그인·인증, 인사, 승인, API 게이트웨이, 공통 라이브러리, LAN 배포), 커머스·주문·결제·검색 서비스</td></tr>
+<tr><td align="center">오화실</td><td>SCM</td><td>AI 상담(RAG)</td></tr>
+<tr><td align="center">윤서영</td><td>Delivery, TMS, MFC·DC 규모</td><td>라스트마일 배송·라이더 서비스, CDC(중앙 물류센터) 서비스</td></tr>
+<tr><td align="center">이유현</td><td>MFC</td><td>MFC 서비스</td></tr>
+<tr><td align="center">이종근</td><td>WMS</td><td>백오피스 서버(backoffice-bff)·상담/사건 서비스</td></tr>
+<tr><td align="center">전소영</td><td>OMS</td><td>AI 상담(RAG)</td></tr>
+</table>
 
 앱·웹 담당까지 넣은 전체 팀 구성은 [code-and-pick](https://github.com/code-and-pick#팀) 에 있습니다.
 
